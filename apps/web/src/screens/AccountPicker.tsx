@@ -18,6 +18,7 @@ import {
 } from "@/components/Panes"
 import { EmptyState, ErrorState } from "@/components/States"
 import { queries } from "@/lib/queries"
+import { BottomNav } from "@/screens/home/Home"
 import { PARTY_ORDER, party } from "@/lib/riksdag"
 
 const normalize = (s: string) =>
@@ -30,7 +31,7 @@ function matches(a: Account, query: string, partyCode: string) {
   return normalize(a.name).includes(q) || normalize(a.valkrets).includes(q)
 }
 
-/** Home: pick whose phone to read. */
+/** Ledamöter: pick whose phone to read. */
 export function AccountPicker() {
   const accounts = useQuery(queries.accounts())
   const [query, setQuery] = useState("")
@@ -131,6 +132,7 @@ export function AccountPicker() {
             </ul>
           )}
         </section>
+        <BottomNav current="people" />
       </ListPane>
       <ConversationPane open={false}>
         <EmptyConversation title="RiksApp">

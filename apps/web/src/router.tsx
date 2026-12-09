@@ -8,12 +8,22 @@ import {
 } from "@tanstack/react-router"
 import { PhoneFrame } from "@/components/PhoneFrame"
 import { queries } from "@/lib/queries"
-import { CURRENT_RM, PhoneSearch, RootSearch } from "@/lib/search"
+import {
+  CURRENT_RM,
+  HomeSearch,
+  PhoneSearch,
+  RootSearch,
+  StorySearch,
+} from "@/lib/search"
 import { AccountPicker } from "@/screens/AccountPicker"
+import { CaseScreen } from "@/screens/CaseScreen"
 import { ChatScreen } from "@/screens/ChatScreen"
+import { DmScreen } from "@/screens/DmScreen"
+import { Home } from "@/screens/home/Home"
 import { NotFound } from "@/screens/NotFound"
 import { Phone } from "@/screens/Phone"
 import { RouteError } from "@/screens/RouteError"
+import { StoryScreen } from "@/screens/StoryScreen"
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The riksmöte travels with every link once picked.
@@ -27,9 +37,53 @@ const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   notFoundComponent: NotFound,
 })
 
+// The front door, for anyone: the list of cases and questions, with the
+// open one beside it. Static paths here win over an MP's `/$iid`.
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "home",
+  validateSearch: HomeSearch,
+  search: { middlewares: [retainSearchParams(["kind"])] },
+  component: Home,
+  errorComponent: RouteError,
+})
+
+const feedRoute = createRoute({
+  getParentRoute: () => homeRoute,
+  path: "/",
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(queries.today())
+  },
+})
+
+const caseRoute = createRoute({
+  getParentRoute: () => homeRoute,
+  path: "arende/$dokId",
+  loader: ({ context: { queryClient }, params }) => {
+    void queryClient.prefetchQuery(queries.case(params.dokId))
+  },
+  component: CaseScreen,
+})
+
+const dmRoute = createRoute({
+  getParentRoute: () => homeRoute,
+  path: "dm/$dokId",
+  loader: ({ context: { queryClient }, params }) => {
+    void queryClient.prefetchQuery(queries.dm(params.dokId))
+  },
+  component: DmScreen,
+})
+
+const storyRoute = createRoute({
+  getParentRoute: () => homeRoute,
+  path: "idag",
+  validateSearch: StorySearch,
+  component: StoryScreen,
+})
+
 const pickerRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/",
+  path: "ledamoter",
   component: AccountPicker,
 })
 
@@ -61,6 +115,7 @@ const chatRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
+  homeRoute.addChildren([feedRoute, caseRoute, dmRoute, storyRoute]),
   pickerRoute,
   phoneRoute.addChildren([chatRoute]),
 ])

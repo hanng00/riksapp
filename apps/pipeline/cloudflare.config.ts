@@ -17,6 +17,8 @@ export default defineConfig({
     },
     env: {
       DATA: bindings.r2({ name: "riksapp-data" }), // = BUCKET in @workspace/shared
+      // The search index the Workflow fills. `cf deploy` creates it.
+      SEARCH: bindings.d1({ name: "riksapp-search" }), // = SEARCH_DB in @workspace/shared
     },
   },
 })

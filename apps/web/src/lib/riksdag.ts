@@ -1,5 +1,5 @@
 /** Presentation facts about the Riksdag: parties, committees, votes, dates. */
-import type { VoteChoice } from "@workspace/shared"
+import { committeeName, type VoteChoice } from "@workspace/shared"
 
 export interface PartyMeta {
   name: string
@@ -31,26 +31,7 @@ export const party = (code: string): PartyMeta =>
     ink: "#5C6573",
   }
 
-const COMMITTEES: Record<string, string> = {
-  AU: "Arbetsmarknadsutskottet",
-  CU: "Civilutskottet",
-  FiU: "Finansutskottet",
-  FöU: "Försvarsutskottet",
-  JuU: "Justitieutskottet",
-  KU: "Konstitutionsutskottet",
-  KrU: "Kulturutskottet",
-  MJU: "Miljö- och jordbruksutskottet",
-  NU: "Näringsutskottet",
-  SkU: "Skatteutskottet",
-  SfU: "Socialförsäkringsutskottet",
-  SoU: "Socialutskottet",
-  TU: "Trafikutskottet",
-  UbU: "Utbildningsutskottet",
-  UU: "Utrikesutskottet",
-  EUN: "EU-nämnden",
-}
-
-export const committee = (code: string) => COMMITTEES[code] ?? code
+export const committee = committeeName
 
 /** Vote choices in display order, with their colour token. */
 export const VOTES: { choice: VoteChoice; color: string }[] = [

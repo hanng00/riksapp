@@ -145,3 +145,215 @@ export const Post = z.object({
   url: z.string(),
 })
 export type Post = z.infer<typeof Post>
+
+// ---- ärenden, DMs, stories and search: what anyone can read, no MP needed --
+
+/** Someone in a case or a DM. `id` is `intressent_id`, empty for "Regeringen". */
+export const Person = z.object({
+  id: z.string(),
+  name: z.string(),
+  party: z.string(),
+  /** "Finansminister", for a minister. */
+  role: z.string().optional(),
+})
+export type Person = z.infer<typeof Person>
+
+/** One party's votes on a point, from Riksdagen's own vote table. */
+export const PartyVote = z.object({
+  party: z.string(),
+  Ja: z.number(),
+  Nej: z.number(),
+  Avstår: z.number(),
+  Frånvarande: z.number(),
+})
+export type PartyVote = z.infer<typeof PartyVote>
+
+/**
+ * A first-round vote: with two or more reservations on a point, the chamber
+ * first picks which one gets to challenge the committee's proposal.
+ */
+export const PreliminaryVote = z.object({
+  options: z.array(z.object({ label: z.string(), votes: z.number() })),
+  abstained: z.number(),
+  absent: z.number(),
+  /** "res. 1" */
+  winner: z.string().nullable(),
+})
+export type PreliminaryVote = z.infer<typeof PreliminaryVote>
+
+/** One point of the committee's proposal and how the chamber decided it. */
+export const CasePoint = z.object({
+  punkt: z.string(),
+  title: z.string(),
+  /** What the committee proposed, as Riksdagen wrote it. */
+  proposal: z.string(),
+  /** False: decided without a vote, by acclamation. */
+  voted: z.boolean(),
+  /** The reservation that challenged the committee in the final vote. */
+  against: z
+    .object({ nr: z.string(), parties: z.array(z.string()) })
+    .nullable(),
+  /** Who won, once decided: "utskottet" or "reservation". */
+  winner: z.string().nullable(),
+  totals: VoteTotals,
+  byParty: z.array(PartyVote),
+  preliminary: z.array(PreliminaryVote),
+  /** "X (M) anmälde att han avsett att avstå …" from the protocol. */
+  notes: z.array(z.string()),
+})
+export type CasePoint = z.infer<typeof CasePoint>
+
+export const Motion = z.object({
+  id: z.string(),
+  /** "3322" */
+  nr: z.string(),
+  date: z.string().nullable(),
+  by: Person,
+  /** The motion's first proposal, e.g. "Riksdagen avslår proposition …". */
+  text: z.string().nullable(),
+})
+export type Motion = z.infer<typeof Motion>
+
+export const TimelineStep = z.object({
+  date: z.string(),
+  /** Last day, for a period such as the committee's work. */
+  until: z.string().optional(),
+  label: z.string(),
+  detail: z.string(),
+})
+export type TimelineStep = z.infer<typeof TimelineStep>
+
+/**
+ * An ärende (a committee report and everything that led to it), told as one
+ * group chat: proposition, motions, committee, debate, vote.
+ */
+export const Case = z.object({
+  /** The report's dok_id, e.g. "HC01SoU24". */
+  id: z.string(),
+  rm: z.string(),
+  /** "SoU24" */
+  bet: z.string(),
+  committee: z.string(),
+  title: z.string(),
+  /** Riksdagen's own neutral headline, e.g. "Småskalig gårdsförsäljning … tillåts". */
+  headline: z.string().nullable(),
+  /** "Beslut i korthet" (or the committee's summary before the decision), as paragraphs. */
+  summary: z.array(z.string()),
+  decided: z.string().nullable(),
+  /** "Kammaren biföll utskottets förslag." */
+  decision: z.string().nullable(),
+  propositions: z.array(
+    z.object({
+      id: z.string(),
+      nr: z.string(),
+      title: z.string(),
+      date: z.string(),
+      ministers: z.array(Person),
+      proposals: z.array(z.string()),
+    })
+  ),
+  /** The first motion of each party (see `firstMotionPerParty`). */
+  motions: z.array(Motion),
+  /** Every motion the report covers, counted by party. */
+  motionCount: z.number(),
+  motionParties: z.array(z.string()),
+  report: z.object({
+    date: z.string(),
+    text: z.array(z.string()),
+    reservations: z.array(
+      z.object({
+        nr: z.string(),
+        parties: z.array(z.string()),
+        punkt: z.string(),
+      })
+    ),
+  }),
+  debate: z
+    .object({
+      date: z.string(),
+      messages: z.array(Message),
+      /** Speeches shown before "show all": each party's first (see `partyFirstSpeeches`). */
+      highlights: z.array(z.number()),
+    })
+    .nullable(),
+  points: z.array(CasePoint),
+  timeline: z.array(TimelineStep),
+})
+export type Case = z.infer<typeof Case>
+
+export const DmKind = z.enum(["fr", "ip"])
+export type DmKind = z.infer<typeof DmKind>
+
+/** One written question or interpellation, with its answer. */
+export const DmQuestion = z.object({
+  id: z.string(),
+  kind: DmKind,
+  /** "2025/26:811" */
+  nr: z.string(),
+  title: z.string(),
+  date: z.string(),
+  text: z.array(z.string()),
+  answer: z
+    .object({
+      date: z.string(),
+      by: Person,
+      text: z.array(z.string()),
+      days: z.number(),
+      /** An interpellation is answered in a debate: how many speeches, and who joined. */
+      speeches: z.number().optional(),
+      joined: z.array(Person).optional(),
+    })
+    .nullable(),
+})
+export type DmQuestion = z.infer<typeof DmQuestion>
+
+/** Everything one MP asked one minister, oldest first: a DM. */
+export const Dm = z.object({
+  asker: Person,
+  minister: Person,
+  questions: z.array(DmQuestion),
+})
+export type Dm = z.infer<typeof Dm>
+
+export const DocKind = z.enum(["bet", "prop", "ip", "fr"])
+export type DocKind = z.infer<typeof DocKind>
+
+/** A row of the home list or a search hit. Read from the D1 index. */
+export const FeedItem = z.object({
+  id: z.string(),
+  kind: DocKind,
+  title: z.string(),
+  /** Riksdagen's headline or the start of the text. */
+  preview: z.string(),
+  date: z.string(),
+  /** When it was decided or answered. */
+  done: z.string().nullable(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  /** Search only: the matching text with «» around the hit. */
+  snippet: z.string().optional(),
+})
+export type FeedItem = z.infer<typeof FeedItem>
+
+/** A bubble in "Idag i Riksdagen". */
+export const Story = z.object({
+  kind: z.enum(["vote", "debate", "ip", "fr", "prop"]),
+  label: z.string(),
+  title: z.string(),
+  detail: z.string(),
+  count: z.number(),
+  /** Where tapping goes: a case or a DM, by dok_id. */
+  link: z.object({ to: z.enum(["case", "dm"]), id: z.string() }).nullable(),
+  /** A vote's result, for the story card. */
+  vote: z
+    .object({
+      totals: VoteTotals,
+      byParty: z.array(PartyVote),
+      against: z.array(z.string()),
+    })
+    .nullable(),
+})
+export type Story = z.infer<typeof Story>
+
+export const Today = z.object({ date: z.string(), stories: z.array(Story) })
+export type Today = z.infer<typeof Today>

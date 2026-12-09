@@ -29,7 +29,7 @@ export function ProfileTab({ account, rm }: { account: Account; rm: string }) {
         </p>
         <div className="mt-3 flex items-center gap-1.5">
           <Link
-            to="/"
+            to="/ledamoter"
             search={(s) => ({ rm: s.rm })}
             className="flex h-8 items-center rounded-full border px-3 text-sm text-primary"
           >

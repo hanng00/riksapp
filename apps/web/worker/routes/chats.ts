@@ -10,13 +10,12 @@ import {
   chamberVotes,
   chatHeader,
   chatId,
-  Debate,
-  debateKey,
   toMessages,
   type Chat,
   type RawSpeech,
 } from "@workspace/shared"
 import { riksmoteOf, type AppContext, type AppEnv } from "../env.ts"
+import { readDebate } from "../debates.ts"
 import { riksdagen } from "../riksdagen.ts"
 
 export const chats = new Hono<AppEnv>()
@@ -43,8 +42,8 @@ chats.get("/:iid/chats/:chatId", async (c) => {
 })
 
 async function storedDebate(c: AppContext, rm: string, id: string) {
-  const obj = await c.env.DATA.get(debateKey(rm, id))
-  return obj && { ...Debate.parse(await obj.json()), complete: true }
+  const debate = await readDebate(c.env.DATA, rm, id)
+  return debate && { ...debate, complete: true }
 }
 
 /** The MP's speeches plus the one before and after each: who they answered, who answered them. */

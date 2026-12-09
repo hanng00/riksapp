@@ -6,6 +6,9 @@
  *   silver  one row per speech, gzipped NDJSON          silver/speeches/rm=202526/HD0910.ndjson.gz
  *   gold    one JSON file per debate, as the app reads  debates/202526/{chatId}.json
  *           and a summary of them all for chat lists    debates/202526/index.json
+ *           and which debates each document had        debates/202526/by-doc.json
+ *   index   reports, propositions, interpellations and written questions,
+ *           searchable, in D1 (see SEARCH_SCHEMA)
  *
  * Riksdagen rebuilds each year's zip as speeches arrive, so a run rewrites
  * the whole year. Writes are idempotent; a run takes about 10 s per year.
@@ -18,6 +21,15 @@ import {
 import {
   chatHeader,
   debateIndexKey,
+  debatesByDoc,
+  debatesByDocKey,
+  INDEXED_KINDS,
+  ListedDocs,
+  SEARCH_SCHEMA,
+  toIndexRow,
+  UPSERT_SQL,
+  upsertParams,
+  upstream,
   debateKey,
   riksmoteFor,
   Riksmote,
@@ -94,7 +106,10 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
     ).map((rm) => Riksmote.parse(rm))
     const results = []
     for (const rm of rms)
-      results.push(await this.ingest(rm, !!params.force, step))
+      results.push({
+        ...(await this.ingest(rm, !!params.force, step)),
+        indexed: await this.index(rm, step),
+      })
     return results
   }
 
@@ -121,6 +136,7 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
       let protocol = ""
       let speeches: RawSpeech[] = []
       const index: DebateSummary[] = []
+      const byDoc: { id: string; bet?: string }[] = []
 
       // Files are sorted by name, so one protocol's speeches come together:
       // only one protocol (a day in the chamber) is held in memory.
@@ -134,6 +150,7 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
         for (const d of toDebates(speeches)) {
           await this.env.DATA.put(debateKey(rm, d.id), JSON.stringify(d), json)
           index.push(summarize(d))
+          byDoc.push({ id: d.id, bet: d.bet })
           counts.debates++
         }
         counts.protocols++
@@ -153,8 +170,49 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
       }
       await flush()
       await this.env.DATA.put(debateIndexKey(rm), JSON.stringify(index), json)
+      await this.env.DATA.put(
+        debatesByDocKey(rm),
+        JSON.stringify(debatesByDoc(byDoc)),
+        json
+      )
       return counts
     })
     return { rm, bronze, ...built }
+  }
+
+  /**
+   * Every report, proposition, interpellation and written question of the
+   * year into the search index, one step per document type. Riksdagen's
+   * lists give 200 rows a page; a year is about 15 pages. Rows are upserted,
+   * so a document that changes (gets answered, gets decided) is updated.
+   */
+  private async index(rm: string, step: WorkflowStep) {
+    await step.do(`${rm} index: schema`, () =>
+      this.env.SEARCH.batch(
+        SEARCH_SCHEMA.map((sql) => this.env.SEARCH.prepare(sql))
+      ).then(() => true)
+    )
+    const counts: Record<string, number> = {}
+    for (const kind of INDEXED_KINDS)
+      counts[kind] = await step.do(`${rm} index: ${kind}`, async () => {
+        const upsert = this.env.SEARCH.prepare(UPSERT_SQL)
+        let rows = 0
+        for (let page = 1, pages = 1; page <= pages; page++) {
+          const res = await fetch(upstream.documents(kind, rm, page))
+          if (!res.ok) throw new Error(`${kind} ${rm} p${page}: ${res.status}`)
+          const list = ListedDocs.parse(
+            JSON.parse((await res.text()).replace(/^\uFEFF/, ""))
+          ).dokumentlista
+          pages = list["@sidor"]
+          const docs = list.dokument.filter((d) => d.doktyp === kind)
+          if (docs.length)
+            await this.env.SEARCH.batch(
+              docs.map((d) => upsert.bind(...upsertParams(toIndexRow(d))))
+            )
+          rows += docs.length
+        }
+        return rows
+      })
+    return counts
   }
 }

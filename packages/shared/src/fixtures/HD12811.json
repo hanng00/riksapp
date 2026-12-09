@@ -1,0 +1,87 @@
+{
+ "dokumentstatus": {
+  "dokument": {
+   "hangar_id": "5290091",
+   "dok_id": "HD12811",
+   "rm": "2025/26",
+   "beteckning": "811",
+   "typ": "frs",
+   "subtyp": "",
+   "doktyp": "frs",
+   "typrubrik": "Svar på skriftlig fråga 2025/26:811 besvarad av Finansminister Elisabeth Svantesson (M)",
+   "dokumentnamn": "Svar på skriftlig fråga",
+   "debattnamn": "Svar på skriftlig fråga",
+   "tempbeteckning": "",
+   "organ": "",
+   "mottagare": "Finansminister Elisabeth Svantesson (M)",
+   "nummer": "811",
+   "slutnummer": "0",
+   "datum": "2026-05-20 00:00:00",
+   "systemdatum": "2026-05-20 14:52:24",
+   "publicerad": "2026-05-20 00:00:00",
+   "titel": "Moms på återlämnade dryckesförpackningar",
+   "subtitel": "Finansminister Elisabeth Svantesson (M)",
+   "status": "Inkommen",
+   "htmlformat": "html",
+   "relaterat_id": "",
+   "source": "Frips",
+   "sourceid": "",
+   "dokument_url_text": "https://data.riksdagen.se/dokument/HD12811/text",
+   "dokument_url_html": "https://data.riksdagen.se/dokument/HD12811",
+   "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HD12811",
+   "html": "<h2>Svar på fråga 2025/26:811 Moms på återlämnade dryckesförpackningar</h2>\r\n<p class=\"Till\">till Finansminister Elisabeth Svantesson (M)</p>\r\n<p>&nbsp;</p>\r\n\r\n\t\t<div class=\"Section1\">\r\n\t\t\t<p class=\"Title\">\r\n\t\t\t\t<a name=\"Start\"></a><span>Svar på fråga 2025/26:811 av Marie Olsson (S)</span><br><span>Moms på återlämnade dryckesförpackningar</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span>Marie Olsson har frågat mig om jag avser att vidta åtgärder för att säkerställa att insamlingsorganisationer inte beläggs med momskostnader på ett sätt som försvårar utvecklingen av återvinningen i Sverige.</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span>Jag delar frågeställarens uppfattning att det är angeläget att det finns ett välfungerande system för insamling och återvinning av förpackningar. De nuvarande momsreglerna innebär att en insamlingsorganisation kan få en kostnad avseende moms när pantbeloppet för en returförpackning återbetalas av insamlingsorganisationen direkt till den som returnerar förpackningen. Returpack Svenska AB har kommit in med en hemställan om att regeringen ska vidta åtgärder i syfte att någon sådan momskostnad inte ska uppkomma för insamlingsorganisationer.</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span>Ärendet bereds för närvarande inom Regeringskansliet.</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span>Stockholm den </span><span style=\"-aw-sdt-tag:''\"><span>20 maj 2026</span></span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"Brdtextutanavstnd\">\r\n\t\t\t\t<span style=\"-aw-import:ignore\">&#xa0;</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"Brdtextutanavstnd\">\r\n\t\t\t\t<span style=\"-aw-import:ignore\">&#xa0;</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"Brdtextutanavstnd\">\r\n\t\t\t\t<span style=\"-aw-import:ignore\">&#xa0;</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span>Elisabeth Svantesson</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span style=\"-aw-import:ignore\">&#xa0;</span>\r\n\t\t\t</p>\r\n\t\t\t<p class=\"BodyText\">\r\n\t\t\t\t<span style=\"-aw-import:ignore\">&#xa0;</span>\r\n\t\t\t</p>\r\n\t\t</div>\r\n\t"
+  },
+  "dokintressent": {
+   "intressent": [
+    {
+     "intressent_id": "010392780417",
+     "namn": "Marie Olsson",
+     "partibet": "S",
+     "ordning": "1",
+     "roll": "fragestallare"
+    },
+    {
+     "intressent_id": "0899112324519",
+     "namn": "Finansminister Elisabeth Svantesson",
+     "partibet": "M",
+     "ordning": "1",
+     "roll": "besvaradav"
+    },
+    {
+     "intressent_id": "0899112324519",
+     "namn": "Finansminister Elisabeth Svantesson",
+     "partibet": "M",
+     "ordning": "1",
+     "roll": "stalldtill"
+    }
+   ]
+  },
+  "dokbilaga": {
+   "bilaga": [
+    {
+     "dok_id": "HD12811",
+     "subtitel": "Finansminister Elisabeth Svantesson (M)",
+     "filnamn": "frs_202526__811.pdf",
+     "filstorlek": "58632",
+     "filtyp": "pdf",
+     "titel": "Moms på återlämnade dryckesförpackningar",
+     "fil_url": "https://data.riksdagen.se/fil/E37604B1-5137-4526-B21D-C24FC1626FE6"
+    }
+   ]
+  },
+  "dokreferens": {
+   "referens": {
+    "referenstyp": "fråga",
+    "uppgift": "Skriftlig fråga 2025/26:811 Moms på återlämnade dryckesförpackningar",
+    "ref_dok_id": "HD11811",
+    "ref_dok_typ": "fr",
+    "ref_dok_rm": "2025/26",
+    "ref_dok_bet": "811",
+    "ref_dok_titel": "Moms på återlämnade dryckesförpackningar",
+    "ref_dok_subtitel": "Marie Olsson (S)",
+    "ref_dok_subtyp": "",
+    "ref_dok_dokumentnamn": "Skriftlig fråga"
+   }
+  }
+ }
+}

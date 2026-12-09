@@ -1,0 +1,246 @@
+import { useState } from "react"
+import { partyLine, type CasePoint, type VoteChoice } from "@workspace/shared"
+import { cn } from "@workspace/ui/lib/utils"
+
+import { PartyFaces } from "@/components/PartyFaces"
+import { Term } from "@/components/Term"
+import { excerpt, formatNumber, voteColor } from "@/lib/riksdag"
+
+type Choice = Exclude<VoteChoice, "Frånvarande">
+
+const stored = (key: string): Choice | null => {
+  const v = localStorage.getItem(key)
+  return v === "Ja" || v === "Nej" || v === "Avstår" ? v : null
+}
+
+/**
+ * One point of a report as a poll. Answering is optional: "Hur hade du
+ * röstat?" invites you in, "Visa resultat" lets you skip straight to how the
+ * chamber voted. Your answer stays on this device only.
+ */
+export function PollCard({
+  caseId,
+  point,
+  of,
+}: {
+  caseId: string
+  point: CasePoint
+  /** How many points the report has. */
+  of: number
+}) {
+  const key = `riksapp:poll:${caseId}:${point.punkt}`
+  const [answer, setAnswer] = useState<Choice | null>(() => stored(key))
+  const [revealed, setRevealed] = useState(false)
+  const [proposalOpen, setProposalOpen] = useState(false)
+  const showResult = answer !== null || revealed
+
+  const choose = (c: Choice | null) => {
+    if (c) localStorage.setItem(key, c)
+    else localStorage.removeItem(key)
+    setAnswer(c)
+  }
+
+  const reservation = point.against
+  const options: { choice: Choice; label: string; detail: string }[] = [
+    {
+      choice: "Ja",
+      label: "Ja · Utskottets förslag",
+      detail: excerpt(point.proposal, 110),
+    },
+    {
+      choice: "Nej",
+      label: reservation ? `Nej · Reservation ${reservation.nr}` : "Nej",
+      detail: reservation
+        ? `Partiernas eget förslag (${reservation.parties.join(", ")})`
+        : "Mot utskottets förslag",
+    },
+    { choice: "Avstår", label: "Avstår", detail: "Varken ja eller nej" },
+  ]
+
+  // Each party under the option most of its members chose.
+  const partiesFor = (c: Choice) =>
+    point.byParty
+      .filter((p) => p.party !== "-" && partyLine(p) === c)
+      .map((p) => p.party)
+  const total = (c: Choice) => point.totals[c] ?? 0
+  const present = total("Ja") + total("Nej") + total("Avstår")
+
+  return (
+    <article className="mt-2 rounded-2xl bg-card p-4 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
+      <p className="text-xs text-muted-foreground">Talmannen · Omröstning</p>
+      <p className="mt-1 text-[11px] font-semibold tracking-wide text-[#8a6a1f] uppercase">
+        <Term word="punkt">Punkt</Term> {point.punkt} av {of}
+      </p>
+      <h3 className="text-[17px] leading-snug font-semibold">{point.title}</h3>
+
+      <p className="mt-1 text-sm text-muted-foreground">
+        <Term word="utskottets förslag">Utskottets förslag</Term>
+        {reservation && (
+          <>
+            {" "}
+            mot <Term word="reservation">reservation</Term> {reservation.nr} (
+            {reservation.parties.join(", ")})
+          </>
+        )}
+        .{" "}
+        <button
+          type="button"
+          onClick={() => setProposalOpen(!proposalOpen)}
+          className="text-primary"
+        >
+          {proposalOpen ? "Dölj förslaget" : "Läs förslaget"}
+        </button>
+      </p>
+      {proposalOpen && (
+        <p className="mt-2 rounded-lg bg-muted p-2.5 text-sm">
+          {point.proposal}
+        </p>
+      )}
+
+      {point.preliminary.map((round, i) => {
+        const [a, b] = [...round.options].sort((x, y) => y.votes - x.votes)
+        return (
+          <p key={i} className="mt-2 text-sm">
+            Först röstade kammaren om vilken reservation som fick möta utskottet
+            (<Term word="förberedande votering">förberedande votering</Term>):{" "}
+            <b className="font-semibold">
+              {round.winner ?? a?.label} vann
+              {b && ` över ${b.label}`}, {a?.votes}–{b?.votes}
+            </b>
+            .
+          </p>
+        )
+      })}
+
+      {!showResult ? (
+        <fieldset className="mt-3">
+          <legend className="text-sm text-muted-foreground">
+            Hur hade du röstat?
+          </legend>
+          <div className="mt-2 flex flex-col gap-2">
+            {options.map((o) => (
+              <button
+                key={o.choice}
+                type="button"
+                onClick={() => choose(o.choice)}
+                className="flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-muted"
+              >
+                <span
+                  aria-hidden
+                  className="size-5 shrink-0 rounded-full border-2 border-muted-foreground/50"
+                />
+                <span className="min-w-0">
+                  <span className="block font-semibold">{o.label}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {o.detail}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setRevealed(true)}
+            className="mt-2 min-h-11 text-sm text-primary"
+          >
+            Visa resultat utan att svara
+          </button>
+        </fieldset>
+      ) : (
+        <div className="mt-3 flex flex-col gap-3">
+          {options.map((o) => {
+            const n = total(o.choice)
+            const parties = partiesFor(o.choice)
+            return (
+              <div key={o.choice}>
+                <p className="flex items-center gap-2 text-sm">
+                  <span className="flex-1 font-medium">{o.label}</span>
+                  {answer === o.choice && (
+                    <span className="rounded bg-accent px-1.5 text-[11px] font-bold text-primary">
+                      DU
+                    </span>
+                  )}
+                  <b className="tabular-nums">{formatNumber(n)}</b>
+                </p>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${present ? (n / present) * 100 : 0}%`,
+                      backgroundColor: voteColor(o.choice),
+                    }}
+                  />
+                </div>
+                {parties.length > 0 && (
+                  <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <PartyFaces parties={parties} />
+                    {parties.join(", ")}
+                  </p>
+                )}
+              </div>
+            )
+          })}
+          <p className={cn("text-sm font-semibold")}>
+            {point.winner === "utskottet"
+              ? "Utskottets förslag vann."
+              : point.winner
+                ? `${reservation ? `Reservation ${reservation.nr}` : "Reservationen"} vann.`
+                : ""}
+          </p>
+          <Footnotes
+            point={point}
+            onUndo={answer ? () => choose(null) : undefined}
+          />
+        </div>
+      )}
+    </article>
+  )
+}
+
+function Footnotes({
+  point,
+  onUndo,
+}: {
+  point: CasePoint
+  onUndo?: () => void
+}) {
+  const [notesOpen, setNotesOpen] = useState(false)
+  const absent = point.totals.Frånvarande ?? 0
+  return (
+    <div className="text-xs text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-1">
+        <span>{formatNumber(absent)} frånvarande</span>
+        {point.notes.length > 0 && (
+          <>
+            ·
+            <button
+              type="button"
+              onClick={() => setNotesOpen(!notesOpen)}
+              className="underline decoration-dotted underline-offset-2"
+            >
+              {point.notes.length === 1
+                ? "en anmälan om fel knapp"
+                : `${point.notes.length} anmälningar om fel knapp`}
+            </button>
+          </>
+        )}
+        {onUndo && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className="ml-auto min-h-8 text-sm text-primary"
+          >
+            Ändra mitt svar
+          </button>
+        )}
+      </p>
+      {notesOpen && (
+        <ul className="mt-1 list-disc pl-4">
+          {point.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

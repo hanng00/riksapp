@@ -19,3 +19,15 @@ export const useRiksmote = () =>
 
 export const usePhoneTab = (): PhoneTab =>
   useSearch({ strict: false, select: (s) => s.tab ?? "chats" })
+
+/** The home list: `?kind=` filters it to cases or questions. */
+export const FeedKind = z.enum(["arenden", "fragor"])
+export type FeedKind = z.infer<typeof FeedKind>
+export const HomeSearch = z.object({
+  kind: FeedKind.optional().catch(undefined),
+})
+
+/** Which story "Idag i Riksdagen" shows, from 0. */
+export const StorySearch = z.object({
+  i: z.coerce.number().int().min(0).optional().catch(undefined),
+})

@@ -1,0 +1,237 @@
+{
+ "dokumentstatus": {
+  "dokument": {
+   "hangar_id": "5234626",
+   "dok_id": "HC0386",
+   "rm": "2024/25",
+   "beteckning": "86",
+   "typ": "prop",
+   "subtyp": "prop",
+   "doktyp": "prop",
+   "typrubrik": "Proposition 2024/25:86",
+   "dokumentnamn": "Proposition",
+   "debattnamn": "Proposition",
+   "tempbeteckning": "",
+   "organ": "Socialdepartementet",
+   "mottagare": "SoU",
+   "nummer": "86",
+   "slutnummer": "0",
+   "datum": "2025-01-21 00:00:00",
+   "systemdatum": "2025-04-23 16:16:22",
+   "publicerad": "2025-01-21 00:00:00",
+   "titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+   "subtitel": "",
+   "status": "Klar",
+   "htmlformat": "html-ec",
+   "relaterat_id": "",
+   "source": "prop-RIM",
+   "sourceid": "290effd8-1db6-434a-baa1-c1dd7e8468e0",
+   "dokument_url_text": "https://data.riksdagen.se/dokument/HC0386/text",
+   "dokument_url_html": "https://data.riksdagen.se/dokument/HC0386",
+   "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HC0386",
+   "html": ""
+  },
+  "dokforslag": {
+   "forslag": [
+    {
+     "nummer": "1",
+     "beteckning": "1",
+     "lydelse": "Riksdagen antar regeringens förslag till lag om ändring i alkohollagen (2010:1622).",
+     "lydelse2": "",
+     "utskottet": "Bifall",
+     "kammaren": "Bifall",
+     "behandlas_i": "2024/25:SoU24",
+     "behandlas_i_punkt": "",
+     "kammarbeslutstyp": "",
+     "intressent": "SoU",
+     "avsnitt": "",
+     "grundforfattning": "",
+     "andringsforfattning": ""
+    },
+    {
+     "nummer": "2",
+     "beteckning": "2",
+     "lydelse": "Riksdagen antar regeringens förslag till lag om ändring i alkohollagen (2010:1622).",
+     "lydelse2": "",
+     "utskottet": "Bifall",
+     "kammaren": "Bifall",
+     "behandlas_i": "2024/25:SoU24",
+     "behandlas_i_punkt": "",
+     "kammarbeslutstyp": "",
+     "intressent": "SoU",
+     "avsnitt": "",
+     "grundforfattning": "",
+     "andringsforfattning": ""
+    }
+   ]
+  },
+  "dokaktivitet": {
+   "aktivitet": [
+    {
+     "kod": "B",
+     "namn": "Bordlagd",
+     "datum": "2025-01-21 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    },
+    {
+     "kod": "INL",
+     "namn": "Inlämnad",
+     "datum": "2025-01-21 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    },
+    {
+     "kod": "HÄN",
+     "namn": "Hänvisad",
+     "datum": "2025-01-22 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    },
+    {
+     "kod": "MOT",
+     "namn": "Motionstid slutar",
+     "datum": "2025-02-05 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    }
+   ]
+  },
+  "dokintressent": {
+   "intressent": [
+    {
+     "intressent_id": "0222691314314",
+     "namn": "Ulf Kristersson",
+     "partibet": "M",
+     "ordning": "1",
+     "roll": "Statsråd1"
+    },
+    {
+     "intressent_id": "0982795248728",
+     "namn": "Jakob Forssmed",
+     "partibet": "KD",
+     "ordning": "2",
+     "roll": "Statsråd2"
+    }
+   ]
+  },
+  "dokuppgift": {
+   "uppgift": [
+    {
+     "kod": "inlamnatav",
+     "namn": "Inlämnat av",
+     "text": "Socialdepartementet",
+     "dok_id": "HC0386",
+     "systemdatum": "2025-04-23 16:16:11"
+    },
+    {
+     "kod": "statustext",
+     "namn": "statustext",
+     "text": "Ärendet är avslutat",
+     "dok_id": "HC0386",
+     "systemdatum": "2025-04-23 17:16:09"
+    },
+    {
+     "kod": "tilldelat",
+     "namn": "Tilldelat",
+     "text": "Socialutskottet",
+     "dok_id": "HC0386",
+     "systemdatum": "2025-04-23 16:16:11"
+    }
+   ]
+  },
+  "dokbilaga": {
+   "bilaga": [
+    {
+     "dok_id": "HC0386",
+     "subtitel": "",
+     "filnamn": "242508600webb.pdf",
+     "filstorlek": "1774489",
+     "filtyp": "pdf",
+     "titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "fil_url": "https://data.riksdagen.se/fil/06B15F0D-49CB-4FED-94DB-D7E02FF7B5E9"
+    }
+   ]
+  },
+  "dokreferens": {
+   "referens": [
+    {
+     "referenstyp": "behandlas_i",
+     "uppgift": "2024/25:SoU24",
+     "ref_dok_id": "HC01SoU24",
+     "ref_dok_typ": "bet",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "SoU24",
+     "ref_dok_titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "bet",
+     "ref_dok_dokumentnamn": "Betänkande"
+    },
+    {
+     "referenstyp": "följdmotion",
+     "uppgift": "av Christofer Bergenblock m.fl. (C)<br />med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023330",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3330",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Christofer Bergenblock m.fl. (C)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "följdmotion",
+     "uppgift": "av Fredrik Lundh Sammeli m.fl. (S)<br />med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023327",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3327",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Fredrik Lundh Sammeli m.fl. (S)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "följdmotion",
+     "uppgift": "av Karin Rågsjö m.fl. (V)<br />med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023322",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3322",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Karin Rågsjö m.fl. (V)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "följdmotion",
+     "uppgift": "av Leonid Yurkovskiy m.fl. (SD)<br />med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023319",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3319",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Leonid Yurkovskiy m.fl. (SD)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "följdmotion",
+     "uppgift": "av Ulrika Westerlund m.fl. (MP)<br />med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023331",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3331",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Ulrika Westerlund m.fl. (MP)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    }
+   ]
+  }
+ }
+}

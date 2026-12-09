@@ -89,7 +89,7 @@ function TitleBar({ title, account }: { title: string; account?: Account }) {
       </h1>
       {account && (
         <Link
-          to="/"
+          to="/ledamoter"
           search={(s) => ({ rm: s.rm })}
           className="flex min-h-11 items-center gap-2.5 rounded-xl text-right"
         >
