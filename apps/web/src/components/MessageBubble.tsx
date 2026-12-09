@@ -53,7 +53,7 @@ export function MessageBubble({
       )}
       <div
         className={cn(
-          "flex max-w-[78%] flex-col",
+          "flex max-w-[min(78%,34rem)] flex-col",
           mine ? "items-end" : "items-start"
         )}
       >
@@ -93,7 +93,9 @@ export function MessageBubble({
               key={i}
               className={cn(
                 "rounded-[18px] px-3 py-2 text-[15px] leading-[1.35] break-words",
-                mine ? "bg-bubble-me text-white" : "bg-bubble-them"
+                mine
+                  ? "bg-bubble-me text-white"
+                  : "bg-bubble-them shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
               )}
             >
               {p}

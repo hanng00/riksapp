@@ -59,12 +59,12 @@ export function ChatScreen() {
 
   return (
     <>
-      <header className="z-10 flex items-center gap-1 border-b bg-card/90 py-1.5 pr-3 pl-1 backdrop-blur-md">
+      <header className="z-10 flex min-h-[60px] items-center gap-1 border-b bg-card py-1.5 pr-3 pl-1 md:px-4">
         <Link
           to="/$iid"
           params={{ iid }}
           aria-label="Tillbaka till chattarna"
-          className="grid size-11 shrink-0 place-items-center text-primary"
+          className="grid size-11 shrink-0 place-items-center text-primary md:hidden"
         >
           <ChevronLeftIcon className="size-7" />
         </Link>
@@ -75,66 +75,68 @@ export function ChatScreen() {
         )}
       </header>
 
-      <div key={chatId} className="flex-1 overflow-y-auto px-3 pt-1 pb-7">
-        {chat.isPending ? (
-          <ChatSkeleton />
-        ) : chat.isError ? (
-          <ErrorState error={chat.error} onRetry={() => chat.refetch()} />
-        ) : (
-          <>
-            <SystemLine>
-              <b className="font-semibold text-foreground">
-                {chat.data.kind === "dm"
-                  ? "Interpellationsdebatt"
-                  : capitalize(chat.data.sub || "debatt")}
-              </b>
-              <br />
-              {formatDate(chat.data.date)}
-            </SystemLine>
-
-            {!chat.data.complete && (
+      <div key={chatId} className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl px-3 pt-1 pb-7 md:px-8">
+          {chat.isPending ? (
+            <ChatSkeleton />
+          ) : chat.isError ? (
+            <ErrorState error={chat.error} onRetry={() => chat.refetch()} />
+          ) : (
+            <>
               <SystemLine>
-                Visar {firstName}s meddelanden och dem precis före och efter.
-                Hela debatten kommer i natt.
-              </SystemLine>
-            )}
-
-            <Messages messages={chat.data.messages} ownerId={iid} />
-
-            {chat.data.votes.length > 0 && (
-              <>
-                <SystemLine>Debatten är slut. Kammaren röstar.</SystemLine>
-                <VoteCard
-                  votes={chat.data.votes}
-                  mine={ownVotes}
-                  ownerParty={account.data?.party ?? ""}
-                />
-              </>
-            )}
-
-            {chat.data.bet && (
-              <SystemLine>
-                <a
-                  href={
-                    chat.data.kind === "dm"
-                      ? interpellationUrl(chat.data.bet)
-                      : reportUrl(chat.data.bet)
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary"
-                >
+                <b className="font-semibold text-foreground">
                   {chat.data.kind === "dm"
-                    ? "Interpellationen på riksdagen.se"
-                    : "Betänkandet på riksdagen.se"}
-                </a>
+                    ? "Interpellationsdebatt"
+                    : capitalize(chat.data.sub || "debatt")}
+                </b>
+                <br />
+                {formatDate(chat.data.date)}
               </SystemLine>
-            )}
-          </>
-        )}
+
+              {!chat.data.complete && (
+                <SystemLine>
+                  Visar {firstName}s meddelanden och dem precis före och efter.
+                  Hela debatten kommer i natt.
+                </SystemLine>
+              )}
+
+              <Messages messages={chat.data.messages} ownerId={iid} />
+
+              {chat.data.votes.length > 0 && (
+                <>
+                  <SystemLine>Debatten är slut. Kammaren röstar.</SystemLine>
+                  <VoteCard
+                    votes={chat.data.votes}
+                    mine={ownVotes}
+                    ownerParty={account.data?.party ?? ""}
+                  />
+                </>
+              )}
+
+              {chat.data.bet && (
+                <SystemLine>
+                  <a
+                    href={
+                      chat.data.kind === "dm"
+                        ? interpellationUrl(chat.data.bet)
+                        : reportUrl(chat.data.bet)
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary"
+                  >
+                    {chat.data.kind === "dm"
+                      ? "Interpellationen på riksdagen.se"
+                      : "Betänkandet på riksdagen.se"}
+                  </a>
+                </SystemLine>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
-      <footer className="border-t px-3 py-2">
+      <footer className="border-t bg-card px-3 py-2 md:px-4">
         <p className="rounded-full border px-4 py-1.5 text-[15px] text-muted-foreground">
           Bara talmannen kan ge ordet
         </p>

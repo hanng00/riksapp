@@ -3,6 +3,11 @@ import { Link, Outlet, useParams } from "@tanstack/react-router"
 import type { Account } from "@workspace/shared"
 
 import { MpAvatar } from "@/components/MpAvatar"
+import {
+  ConversationPane,
+  EmptyConversation,
+  ListPane,
+} from "@/components/Panes"
 import { queries } from "@/lib/queries"
 import { usePhoneTab, useRiksmote, type PhoneTab } from "@/lib/search"
 import { ChatList } from "@/screens/phone/ChatList"
@@ -15,7 +20,7 @@ const TABS: { id: PhoneTab; label: string; icon: string }[] = [
   { id: "profile", label: "Profil", icon: "👤" },
 ]
 
-/** An MP's phone: three tabs, and an open chat takes the whole screen. */
+/** An MP's phone: three tabs beside the open chat; on a phone, one at a time. */
 export function Phone() {
   const { iid } = useParams({ from: "/$iid" })
   const rm = useRiksmote()
@@ -23,40 +28,55 @@ export function Phone() {
   const chatOpen = useParams({ strict: false }).chatId !== undefined
   const { data: account } = useSuspenseQuery(queries.account(iid, rm))
 
-  if (chatOpen) return <Outlet />
+  const firstName = account.name.split(" ")[0]
 
   return (
     <>
-      <TitleBar
-        title={TABS.find((t) => t.id === tab)!.label}
-        // The profile is the account; it has its own way to switch.
-        account={tab === "profile" ? undefined : account}
-      />
-      <div className="flex-1 overflow-y-auto">
-        {tab === "chats" && <ChatList account={account} rm={rm} />}
-        {tab === "votes" && <VotesTab account={account} rm={rm} />}
-        {tab === "profile" && <ProfileTab account={account} rm={rm} />}
-      </div>
-      <nav aria-label="Flikar" className="flex border-t">
-        {TABS.map((t) => (
-          <Link
-            key={t.id}
-            to="/$iid"
-            params={{ iid }}
-            search={(s) => ({ ...s, tab: t.id === "chats" ? undefined : t.id })}
-            aria-current={tab === t.id ? "page" : undefined}
-            className="group flex min-h-14 flex-1 flex-col items-center gap-0.5 pt-2 pb-3 text-[11px] text-muted-foreground aria-[current=page]:text-primary"
-          >
-            <span
-              aria-hidden
-              className="text-[22px] leading-none opacity-50 grayscale group-aria-[current=page]:opacity-100 group-aria-[current=page]:grayscale-0"
+      <ListPane hidden={chatOpen}>
+        <TitleBar
+          title={TABS.find((t) => t.id === tab)!.label}
+          // The profile is the account; it has its own way to switch.
+          account={tab === "profile" ? undefined : account}
+        />
+        <div className="flex-1 overflow-y-auto">
+          {tab === "chats" && <ChatList account={account} rm={rm} />}
+          {tab === "votes" && <VotesTab account={account} rm={rm} />}
+          {tab === "profile" && <ProfileTab account={account} rm={rm} />}
+        </div>
+        <nav aria-label="Flikar" className="flex border-t">
+          {TABS.map((t) => (
+            <Link
+              key={t.id}
+              to="/$iid"
+              params={{ iid }}
+              search={(s) => ({
+                ...s,
+                tab: t.id === "chats" ? undefined : t.id,
+              })}
+              aria-current={tab === t.id ? "page" : undefined}
+              className="group flex min-h-14 flex-1 flex-col items-center gap-0.5 pt-2 pb-3 text-[11px] text-muted-foreground aria-[current=page]:text-primary"
             >
-              {t.icon}
-            </span>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+              <span
+                aria-hidden
+                className="text-[22px] leading-none opacity-50 grayscale group-aria-[current=page]:opacity-100 group-aria-[current=page]:grayscale-0"
+              >
+                {t.icon}
+              </span>
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+      </ListPane>
+      <ConversationPane open={chatOpen}>
+        {chatOpen ? (
+          <Outlet />
+        ) : (
+          <EmptyConversation title={`${firstName}s chattar`}>
+            Varje debatt är en gruppchatt och varje interpellation ett samtal
+            med en minister. Välj en chatt till vänster.
+          </EmptyConversation>
+        )}
+      </ConversationPane>
     </>
   )
 }
