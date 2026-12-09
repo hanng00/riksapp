@@ -62,6 +62,23 @@ export function riksmoteFor(date: Date): string {
   return `${start}/${String((start + 1) % 100).padStart(2, "0")}`
 }
 
+/** How many earlier riksmöten the nightly run fills in when they're missing. */
+export const BACKFILL_RIKSMOTEN = 2
+
+/**
+ * What the nightly run ingests: the current riksmöte, which changes every
+ * day, and the earlier ones that aren't indexed yet, so a new database
+ * fills itself without a manual backfill.
+ */
+export function riksmotenToRun(now: Date, indexed: string[]): string[] {
+  const current = riksmoteFor(now)
+  const start = Number(current.slice(0, 4))
+  const earlier = Array.from({ length: BACKFILL_RIKSMOTEN }, (_, i) =>
+    riksmoteFor(new Date(Date.UTC(start - 1 - i, 9, 1)))
+  )
+  return [current, ...earlier.filter((rm) => !indexed.includes(rm))]
+}
+
 // ---- raw response schemas ---------------------------------------------------
 
 /** Riksdagen returns a single item as an object and several as an array. */

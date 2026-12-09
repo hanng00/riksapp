@@ -9,7 +9,12 @@ import {
   speechParagraphs,
   threadReplies,
 } from "./rules.ts"
-import { beteckningOf, parseSpeechDoc, riksmoteFor } from "./riksdagen.ts"
+import {
+  beteckningOf,
+  parseSpeechDoc,
+  riksmotenToRun,
+  riksmoteFor,
+} from "./riksdagen.ts"
 import { chamberVotes, toDebates } from "./mappers.ts"
 
 test("threadReplies: replies answer the main speech, traded replies answer each other", () => {
@@ -58,6 +63,20 @@ test("partyLine and isRebel", () => {
 test("riksmoteFor", () => {
   assert.equal(riksmoteFor(new Date("2026-12-09")), "2026/27")
   assert.equal(riksmoteFor(new Date("2025-05-14")), "2024/25")
+})
+
+test("riksmotenToRun: the current one, plus earlier ones not yet indexed", () => {
+  const now = new Date("2026-12-09")
+  assert.deepEqual(riksmotenToRun(now, []), ["2026/27", "2025/26", "2024/25"])
+  assert.deepEqual(riksmotenToRun(now, ["2025/26"]), ["2026/27", "2024/25"])
+  assert.deepEqual(riksmotenToRun(now, ["2026/27", "2025/26", "2024/25"]), [
+    "2026/27",
+  ])
+  assert.deepEqual(riksmotenToRun(new Date("2000-01-05"), []), [
+    "1999/00",
+    "1998/99",
+    "1997/98",
+  ])
 })
 
 test("chatId is stable and differs per heading", () => {

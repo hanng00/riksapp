@@ -72,4 +72,4 @@ Infrastructure lives in each app's `cloudflare.config.ts`. `cf deploy` creates t
 
 ### Backfill
 
-The nightly run only covers the current riksmöte. To store older years, start the Workflow once from the dashboard (Workers → Workflows → riksapp-ingest → Trigger) with params like `{"rms": ["2022/23", "2023/24", "2024/25"]}`. Add `"force": true` to rebuild years whose zip hasn't changed, for example after changing how debates are built.
+The nightly run covers the current riksmöte, and fills in the two before it when they aren't in the search index yet, so a new deploy needs no manual backfill. To store years further back, start the Workflow once from the dashboard (Workers → Workflows → riksapp-ingest → Trigger) with params like `{"rms": ["2022/23", "2023/24", "2024/25"]}`. Add `"force": true` to rebuild years whose zip hasn't changed, for example after changing how debates are built.
