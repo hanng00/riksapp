@@ -1,0 +1,21 @@
+/** Search params shared by routes and screens (kept apart from the route tree to avoid import cycles). */
+import { useSearch } from "@tanstack/react-router"
+import { z } from "zod"
+import { Riksmote, riksmoteFor } from "@workspace/shared"
+
+export const CURRENT_RM = riksmoteFor(new Date())
+
+export const RootSearch = z.object({ rm: Riksmote.optional().catch(undefined) })
+
+export const PhoneTab = z.enum(["chats", "votes", "profile"])
+export type PhoneTab = z.infer<typeof PhoneTab>
+export const PhoneSearch = z.object({
+  tab: PhoneTab.optional().catch(undefined),
+})
+
+/** The riksmöte the app is showing: `?rm=`, else the current one. */
+export const useRiksmote = () =>
+  useSearch({ strict: false, select: (s) => s.rm ?? CURRENT_RM })
+
+export const usePhoneTab = (): PhoneTab =>
+  useSearch({ strict: false, select: (s) => s.tab ?? "chats" })

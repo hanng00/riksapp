@@ -7,7 +7,9 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "ingest:local": "pnpm --filter ingest ingest --local --all"
   },
   "devDependencies": {
     "prettier": "^3.10.1",
@@ -17,6 +19,6 @@
   },
   "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=24.22.0"
   }
 }

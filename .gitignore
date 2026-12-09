@@ -31,3 +31,10 @@ dist-ssr
 
 # typescript
 *.tsbuildinfo
+
+# Cloudflare local state
+.cloudflare
+.wrangler
+
+# ingest download cache
+packages/ingest/.cache

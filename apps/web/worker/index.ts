@@ -1,0 +1,38 @@
+/**
+ * RiksApp's Worker. It serves the web app's static files and owns every /api
+ * route, each assembled live from data.riksdagen.se and edge-cached.
+ */
+import { Hono } from "hono"
+import { ZodError } from "zod"
+import type { AppEnv } from "./env.ts"
+import { accounts } from "./routes/accounts.ts"
+import { chats } from "./routes/chats.ts"
+import { photos } from "./routes/photos.ts"
+import { UpstreamError } from "./upstream.ts"
+
+const app = new Hono<AppEnv>().basePath("/api")
+
+app.get("/health", (c) => c.json({ ok: true }))
+app.route("/accounts", accounts)
+app.route("/accounts", chats)
+app.route("/photo", photos)
+
+app.notFound((c) => c.json({ error: "No such API route" }, 404))
+
+app.onError((err, c) => {
+  if (err instanceof UpstreamError) {
+    console.warn(err.message)
+    return c.json(
+      { error: "Riksdagen's API is not answering. Try again soon." },
+      502
+    )
+  }
+  if (err instanceof ZodError) {
+    console.error("Unexpected data shape", err.issues)
+    return c.json({ error: "Riksdagen sent data in an unexpected shape." }, 502)
+  }
+  console.error(err)
+  return c.json({ error: "Something broke on our side." }, 500)
+})
+
+export default app satisfies ExportedHandler<AppEnv["Bindings"]>

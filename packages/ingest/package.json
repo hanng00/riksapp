@@ -1,0 +1,21 @@
+{
+  "name": "ingest",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Nightly job: Riksdagen's speech zip → whole debates as JSON in R2.",
+  "scripts": {
+    "ingest": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@workspace/shared": "workspace:*",
+    "aws4fetch": "^1.0.20",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  }
+}

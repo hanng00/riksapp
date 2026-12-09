@@ -1,0 +1,18 @@
+import type { Context } from "hono"
+import { Riksmote, riksmoteFor } from "@workspace/shared"
+
+export interface Bindings {
+  /** Whole debates written by packages/ingest. */
+  DATA: R2Bucket
+  /** Riksmöte used when a request names none. Empty means the current one. */
+  DEFAULT_RM: string
+}
+
+export type AppEnv = { Bindings: Bindings }
+export type AppContext = Context<AppEnv>
+
+/** `?rm=2024/25`, else DEFAULT_RM, else the riksmöte running today. */
+export function riksmoteOf(c: AppContext): string {
+  const asked = Riksmote.safeParse(c.req.query("rm") || c.env.DEFAULT_RM)
+  return asked.success ? asked.data : riksmoteFor(new Date())
+}
