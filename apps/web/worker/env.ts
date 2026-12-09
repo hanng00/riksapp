@@ -2,7 +2,7 @@ import type { Context } from "hono"
 import { Riksmote, riksmoteFor } from "@workspace/shared"
 
 export interface Bindings {
-  /** Whole debates written by packages/ingest. */
+  /** Whole debates written nightly by apps/pipeline. */
   DATA: R2Bucket
   /** Riksmöte used when a request names none. Empty means the current one. */
   DEFAULT_RM: string

@@ -14,19 +14,9 @@ export default defineConfig({
       runWorkerFirst: ["/api/*"],
     },
     env: {
-      // Whole debates, written nightly by packages/ingest. `cf deploy`
+      // Whole debates, written nightly by apps/pipeline. `cf deploy`
       // creates the bucket if it doesn't exist.
-      DATA: bindings.r2({
-        name: "riksapp-data", // = BUCKET in @workspace/shared/storage
-        // Local-only S3 endpoint (experimental) so `pnpm ingest:local` can
-        // fill the dev bucket. These are not real credentials.
-        dev: {
-          experimentalS3Credentials: {
-            accessKeyId: "local",
-            secretAccessKey: "local",
-          },
-        },
-      }),
+      DATA: bindings.r2({ name: "riksapp-data" }), // = BUCKET in @workspace/shared
       DEFAULT_RM: bindings.text(""),
     },
   },

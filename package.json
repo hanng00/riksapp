@@ -9,7 +9,7 @@
     "format": "turbo format",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
-    "ingest:local": "pnpm --filter ingest ingest --local --all"
+    "ingest:local": "curl -fsS 'http://localhost:5174/run?rm=2025/26&force'"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

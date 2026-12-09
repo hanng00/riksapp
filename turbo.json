@@ -46,6 +46,14 @@
         ".cloudflare/output/**",
         "dist/**"
       ]
+    },
+    "pipeline#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".cloudflare/output/**"
+      ]
     }
   }
 }

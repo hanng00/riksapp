@@ -1,9 +1,18 @@
 /**
- * Where whole debates live in R2. The nightly job writes these keys and the
- * Worker reads them, so both import this one module.
+ * The layout of the `riksapp-data` R2 bucket. apps/pipeline writes these keys
+ * and apps/web reads the debates, so both import this one module.
  */
 export const BUCKET = "riksapp-data"
 
-/** `id` is `chatId()`. */
+const slug = (rm: string) => rm.replace("/", "")
+
+/** Bronze: Riksdagen's speech zip for a riksmöte, as downloaded. */
+export const rawZipKey = (rm: string) => `raw/anforande-${slug(rm)}.json.zip`
+
+/** Silver: one gzipped NDJSON file of speech rows per protocol (chamber day). */
+export const silverSpeechesKey = (rm: string, protocol: string) =>
+  `silver/speeches/rm=${slug(rm)}/${protocol}.ndjson.gz`
+
+/** Gold: one debate as the app reads it. `id` is `chatId()`. */
 export const debateKey = (rm: string, id: string) =>
-  `debates/${rm.replace("/", "")}/${id}.json`
+  `debates/${slug(rm)}/${id}.json`

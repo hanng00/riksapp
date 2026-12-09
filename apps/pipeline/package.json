@@ -1,0 +1,23 @@
+{
+  "name": "pipeline",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Nightly Workflow: Riksdagen's speech zip → R2: raw zip (bronze), speech rows (silver), debates (gold).",
+  "scripts": {
+    "dev": "cf dev --port 5174",
+    "build": "cf workers types && tsc && cf build",
+    "typecheck": "cf workers types && tsc",
+    "deploy": "cf deploy"
+  },
+  "dependencies": {
+    "@workspace/shared": "workspace:*",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "cf": "^1.0.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0"
+  }
+}

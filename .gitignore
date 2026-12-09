@@ -36,5 +36,3 @@ dist-ssr
 .cloudflare
 .wrangler
 
-# ingest download cache
-packages/ingest/.cache

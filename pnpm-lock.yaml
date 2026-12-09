@@ -21,6 +21,28 @@ importers:
         specifier: ~6.0.2
         version: 6.0.3
 
+  apps/pipeline:
+    dependencies:
+      '@workspace/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+    devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: ^2.0.0
+        version: 2.0.0(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(workerd@1.20261207.1)
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@24.19.4)
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
   apps/web:
     dependencies:
       '@fontsource-variable/figtree':
@@ -105,28 +127,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
-
-  packages/ingest:
-    dependencies:
-      '@workspace/shared':
-        specifier: workspace:*
-        version: link:../shared
-      aws4fetch:
-        specifier: ^1.0.20
-        version: 1.0.20
-      fflate:
-        specifier: ^0.8.4
-        version: 0.8.4
-    devDependencies:
-      '@types/node':
-        specifier: ^24.19.4
-        version: 24.19.4
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
-      typescript:
-        specifier: ~6.0.3
-        version: 6.0.3
 
   packages/shared:
     dependencies:
@@ -2219,9 +2219,6 @@ packages:
   atomically@1.7.0:
     resolution: {integrity: sha512-Xcz9l0z7y9yQ9rdDaxlmaI4uJHf/T8g9hOEzJcsEqX2SjCj4J20uK7+ldkDHMbpJDK76wF7xEIgxc/vSlsfw5w==}
     engines: {node: '>=10.12.0'}
-
-  aws4fetch@1.0.20:
-    resolution: {integrity: sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g==}
 
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
@@ -5627,8 +5624,6 @@ snapshots:
 
   atomically@1.7.0: {}
 
-  aws4fetch@1.0.20: {}
-
   balanced-match@4.0.4: {}
 
   baseline-browser-mapping@2.11.39: {}
@@ -6772,6 +6767,7 @@ snapshots:
       esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
+    optional: true
 
   turbo@2.11.13:
     optionalDependencies:
