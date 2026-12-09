@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import type { Account } from "@workspace/shared"
 
 import { MpAvatar } from "@/components/MpAvatar"
 import { ListSkeleton } from "@/components/ListSkeleton"
+import { RiksmoteSelect } from "@/components/RiksmoteSelect"
 import { EmptyState, ErrorState } from "@/components/States"
 import { queries } from "@/lib/queries"
 import { committee, formatShortDate, party } from "@/lib/riksdag"
@@ -13,18 +15,30 @@ export function ProfileTab({ account, rm }: { account: Account; rm: string }) {
 
   return (
     <div className="pb-8">
-      <section className="flex flex-col items-center px-6 pt-6 text-center">
+      <section className="flex flex-col items-center px-6 pt-4 text-center">
         <MpAvatar
           name={account.name}
           partyCode={account.party}
           photo={account.photo}
-          className="size-28 text-2xl ring-4 ring-offset-4"
+          className="size-24 text-2xl ring-[3px] ring-offset-[3px]"
         />
-        <h2 className="mt-4 text-xl font-bold">{account.name}</h2>
-        <p className="text-muted-foreground">
+        <h2 className="mt-3 text-[22px] font-bold">{account.name}</h2>
+        <p className="text-sm text-muted-foreground">
           {party(account.party).name}, {account.valkrets}
           {account.born && `, född ${account.born}`}
         </p>
+        <div className="mt-3 flex items-center gap-1.5">
+          <Link
+            to="/"
+            search={(s) => ({ rm: s.rm })}
+            className="flex h-8 items-center rounded-full border px-3 text-sm text-primary"
+          >
+            Byt konto
+          </Link>
+          <span className="rounded-full border">
+            <RiksmoteSelect />
+          </span>
+        </div>
       </section>
 
       {account.groups.length > 0 && (
@@ -36,7 +50,7 @@ export function ProfileTab({ account, rm }: { account: Account; rm: string }) {
             {account.groups.map((g) => (
               <li
                 key={g}
-                className="rounded-full bg-muted px-3 py-1 text-[13px] font-medium"
+                className="rounded-full border px-2.5 py-0.5 text-[13px]"
               >
                 {committee(g)}
               </li>
@@ -56,19 +70,19 @@ export function ProfileTab({ account, rm }: { account: Account; rm: string }) {
         ) : posts.data.length === 0 ? (
           <EmptyState title="Inga motioner det här riksmötet" />
         ) : (
-          <ul className="mt-1 divide-y">
+          <ul className="mt-1">
             {posts.data.map((p) => (
               <li key={p.id}>
                 <a
                   href={p.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="block px-4 py-2.5 hover:bg-muted/60"
+                  className="block border-b px-4 py-2.5 hover:bg-muted"
                 >
-                  <span className="line-clamp-2 text-[15px] font-medium first-letter:uppercase">
+                  <span className="line-clamp-2 text-[15px] first-letter:uppercase">
                     {p.title}
                   </span>
-                  <span className="text-[13px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {formatShortDate(p.date)},{" "}
                     {p.firstSigner ? "skrev först" : "skrev under"}
                     {p.signers > 1 && ` med ${p.signers - 1} till`}

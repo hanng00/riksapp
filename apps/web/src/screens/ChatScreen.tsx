@@ -1,23 +1,21 @@
-import { useMemo } from "react"
+import { useMemo, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
-import {
-  ChevronLeftIcon,
-  ExternalLinkIcon,
-  MessagesSquareIcon,
-  UserRoundIcon,
-} from "lucide-react"
+import { ChevronLeftIcon } from "lucide-react"
 import type { Chat, Message } from "@workspace/shared"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
-import { ChamberVotes } from "@/components/ChamberVotes"
+import { Face } from "@/components/Face"
 import { MessageBubble } from "@/components/MessageBubble"
 import { ErrorState } from "@/components/States"
+import { VoteCard } from "@/components/VoteCard"
 import { queries } from "@/lib/queries"
 import {
   capitalize,
   formatDate,
+  interpellationSubject,
   interpellationUrl,
+  personName,
   reportUrl,
 } from "@/lib/riksdag"
 import { useRiksmote } from "@/lib/search"
@@ -33,10 +31,10 @@ function jumpTo(nr: number) {
     behavior: prefersReducedMotion() ? "auto" : "smooth",
     block: "center",
   })
-  el.firstElementChild?.animate(
+  el.querySelector("[data-bubble] > *")?.animate(
     [
-      { backgroundColor: "var(--accent)" },
-      { backgroundColor: "var(--accent)", offset: 0.6 },
+      { boxShadow: "0 0 0 3px #ffcc00" },
+      { boxShadow: "0 0 0 3px #ffcc00", offset: 0.4 },
       {},
     ],
     { duration: prefersReducedMotion() ? 0 : 1400 }
@@ -57,104 +55,131 @@ export function ChatScreen() {
         : [],
     [chat.data, reactions.data]
   )
-  const ownerName = account.data?.name ?? ""
+  const firstName = account.data?.name.split(" ")[0] ?? "ledamoten"
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 border-b bg-card px-2 py-2 md:px-4">
+    <>
+      <header className="z-10 flex items-center gap-1 border-b bg-card/90 py-1.5 pr-3 pl-1 backdrop-blur-md">
         <Link
           to="/$iid"
           params={{ iid }}
           aria-label="Tillbaka till chattarna"
-          className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted md:hidden"
+          className="grid size-11 shrink-0 place-items-center text-primary"
         >
-          <ChevronLeftIcon className="size-5" />
+          <ChevronLeftIcon className="size-7" />
         </Link>
         {chat.data ? (
-          <ChatTitle chat={chat.data} />
+          <ChatTitle chat={chat.data} ownerId={iid} />
         ) : (
-          <Skeleton className="h-10 flex-1" />
+          <Skeleton className="h-9 flex-1" />
         )}
       </header>
 
-      <div key={chatId} className="flex-1 overflow-y-auto bg-wallpaper">
-        <div className="mx-auto flex max-w-3xl flex-col px-3 pt-4 pb-10 md:px-6">
-          {chat.isPending ? (
-            <ChatSkeleton />
-          ) : chat.isError ? (
-            <ErrorState error={chat.error} onRetry={() => chat.refetch()} />
-          ) : (
-            <>
-              <p className="self-center rounded-lg bg-card/80 px-3 py-1 text-xs font-medium text-muted-foreground">
-                {formatDate(chat.data.date)}
-              </p>
+      <div key={chatId} className="flex-1 overflow-y-auto px-3 pt-1 pb-7">
+        {chat.isPending ? (
+          <ChatSkeleton />
+        ) : chat.isError ? (
+          <ErrorState error={chat.error} onRetry={() => chat.refetch()} />
+        ) : (
+          <>
+            <SystemLine>
+              <b className="font-semibold text-foreground">
+                {chat.data.kind === "dm"
+                  ? "Interpellationsdebatt"
+                  : capitalize(chat.data.sub || "debatt")}
+              </b>
+              <br />
+              {formatDate(chat.data.date)}
+            </SystemLine>
 
-              {!chat.data.complete && (
-                <p className="mt-3 self-center rounded-lg bg-card/80 px-3 py-2 text-center text-[13px] text-pretty text-muted-foreground">
-                  Debatten är ny. Du ser{" "}
-                  {ownerName.split(" ")[0] || "ledamotens"}s inlägg och svaren
-                  runt dem tills hela debatten hämtas i natt.
-                </p>
-              )}
+            {!chat.data.complete && (
+              <SystemLine>
+                Visar {firstName}s meddelanden och dem precis före och efter.
+                Hela debatten kommer i natt.
+              </SystemLine>
+            )}
 
-              <Messages messages={chat.data.messages} ownerId={iid} />
+            <Messages messages={chat.data.messages} ownerId={iid} />
 
-              {chat.data.votes.length > 0 && (
-                <div className="mt-6">
-                  <ChamberVotes
-                    votes={chat.data.votes}
-                    mine={ownVotes}
-                    ownerName={ownerName}
-                  />
-                </div>
-              )}
-            </>
-          )}
-        </div>
+            {chat.data.votes.length > 0 && (
+              <>
+                <SystemLine>Debatten är slut. Kammaren röstar.</SystemLine>
+                <VoteCard
+                  votes={chat.data.votes}
+                  mine={ownVotes}
+                  ownerParty={account.data?.party ?? ""}
+                />
+              </>
+            )}
+
+            {chat.data.bet && (
+              <SystemLine>
+                <a
+                  href={
+                    chat.data.kind === "dm"
+                      ? interpellationUrl(chat.data.bet)
+                      : reportUrl(chat.data.bet)
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary"
+                >
+                  {chat.data.kind === "dm"
+                    ? "Interpellationen på riksdagen.se"
+                    : "Betänkandet på riksdagen.se"}
+                </a>
+              </SystemLine>
+            )}
+          </>
+        )}
       </div>
 
-      <footer className="border-t bg-card px-4 py-3 text-center text-[13px] text-muted-foreground">
-        Bara talmannen kan ge ordet.
+      <footer className="border-t px-3 py-2">
+        <p className="rounded-full border px-4 py-1.5 text-[15px] text-muted-foreground">
+          Bara talmannen kan ge ordet
+        </p>
       </footer>
-    </div>
+    </>
   )
 }
 
-function ChatTitle({ chat }: { chat: Chat }) {
-  const speakers = new Set(chat.messages.map((m) => m.from)).size
-  const Icon = chat.kind === "dm" ? UserRoundIcon : MessagesSquareIcon
+function SystemLine({ children }: { children: ReactNode }) {
   return (
-    <>
-      <span className="hidden size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground md:grid">
-        <Icon className="size-[18px]" />
+    <p className="mx-auto mt-4 mb-1.5 max-w-[88%] text-center text-xs text-muted-foreground">
+      {children}
+    </p>
+  )
+}
+
+function ChatTitle({ chat, ownerId }: { chat: Chat; ownerId: string }) {
+  const others = [
+    ...new Map(chat.messages.map((m) => [m.from, m])).values(),
+  ].filter((m) => m.from !== ownerId)
+  const minister = chat.kind === "dm" ? others[0] : undefined
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <span className="flex shrink-0 -space-x-2">
+        {others.slice(0, 3).map((m) => (
+          <Face
+            key={m.from}
+            name={m.name}
+            partyCode={m.party}
+            className="border-2 border-card"
+          />
+        ))}
       </span>
-      <div className="min-w-0 flex-1 md:pl-1">
-        <h1
-          className="line-clamp-1 leading-tight font-semibold"
-          title={chat.title}
-        >
-          {chat.title}
+      <div className="min-w-0">
+        <h1 className="truncate text-[15px] font-semibold" title={chat.title}>
+          {minister ? personName(minister.name) : chat.title}
         </h1>
-        <p className="truncate text-[13px] text-muted-foreground">
-          {capitalize(chat.sub || "debatt")}, {speakers} talare
+        <p className="truncate text-xs text-muted-foreground">
+          {minister
+            ? interpellationSubject(chat.title)
+            : `${others.length + 1} talare`}
         </p>
       </div>
-      {chat.bet && (
-        <a
-          href={
-            chat.kind === "dm"
-              ? interpellationUrl(chat.bet)
-              : reportUrl(chat.bet)
-          }
-          target="_blank"
-          rel="noreferrer"
-          className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold text-primary hover:bg-accent"
-        >
-          {chat.kind === "dm" ? "Interpellationen" : "Betänkandet"}
-          <ExternalLinkIcon className="size-3.5" />
-        </a>
-      )}
-    </>
+    </div>
   )
 }
 
@@ -169,36 +194,35 @@ function Messages({
     () => new Map(messages.map((m) => [m.nr, m])),
     [messages]
   )
-  return (
-    <div className="flex flex-col">
-      {messages.map((m, i) => {
-        const prev = messages[i - 1]
-        // A gap in speech numbers means skipped speeches: start a new group.
-        const continued = prev?.from === m.from && prev.nr === m.nr - 1
-        const replyTo =
-          m.replyTo !== null && m.replyTo !== prev?.nr
-            ? byNr.get(m.replyTo)
-            : undefined
-        return (
-          <MessageBubble
-            key={m.nr}
-            message={m}
-            mine={m.from === ownerId}
-            continued={continued}
-            replyTo={replyTo}
-            onJumpTo={jumpTo}
-          />
-        )
-      })}
-    </div>
-  )
+  return messages.map((m, i) => {
+    const prev = messages[i - 1]
+    const next = messages[i + 1]
+    // A gap in speech numbers means skipped speeches: start a new run.
+    const first = prev?.from !== m.from || prev.nr !== m.nr - 1
+    const last = next?.from !== m.from || next.nr !== m.nr + 1
+    const replyTo =
+      m.replyTo !== null && m.replyTo !== prev?.nr
+        ? byNr.get(m.replyTo)
+        : undefined
+    return (
+      <MessageBubble
+        key={m.nr}
+        message={m}
+        mine={m.from === ownerId}
+        first={first}
+        last={last}
+        replyTo={replyTo}
+        onJumpTo={jumpTo}
+      />
+    )
+  })
 }
 
 function ChatSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-3 pt-6">
       {["w-3/5", "w-4/5 self-end", "w-2/3", "w-1/2 self-end"].map((w, i) => (
-        <Skeleton key={i} className={`h-20 rounded-2xl bg-card/70 ${w}`} />
+        <Skeleton key={i} className={`h-16 rounded-[18px] ${w}`} />
       ))}
     </div>
   )

@@ -2,6 +2,8 @@
 import { Hono } from "hono"
 import {
   chatHeader,
+  DebateSummary,
+  debateIndexKey,
   isRebel,
   partyLine,
   toAccount,
@@ -9,7 +11,8 @@ import {
   type Post,
   type Reaction,
 } from "@workspace/shared"
-import { riksmoteOf, type AppEnv } from "../env.ts"
+import { z } from "zod"
+import { riksmoteOf, type AppContext, type AppEnv } from "../env.ts"
 import { riksdagen } from "../riksdagen.ts"
 
 export const accounts = new Hono<AppEnv>()
@@ -35,22 +38,41 @@ accounts.get("/:iid", async (c) => {
   return p ? c.json(toAccount(p, riksmoteOf(c))) : c.json(notFound, 404)
 })
 
-/** One row per debate the MP spoke in, newest first. */
+/**
+ * One row per debate the MP spoke in, newest first. The list is live; faces
+ * and the last message come from the nightly summary where it has the debate.
+ */
 accounts.get("/:iid/inbox", async (c) => {
-  const speeches = await riksdagen(c.executionCtx).speechesBy(
-    riksmoteOf(c),
-    c.req.param("iid")
-  )
+  const rm = riksmoteOf(c)
+  const [speeches, summaries] = await Promise.all([
+    riksdagen(c.executionCtx).speechesBy(rm, c.req.param("iid")),
+    debateSummaries(c, rm),
+  ])
   const chats = new Map<string, InboxItem>()
   for (const s of speeches) {
-    const { id, kind, title, date } = chatHeader(s)
+    const { id, kind, title, date, bet } = chatHeader(s)
     const row = chats.get(id)
     if (row) row.ownMessages++
-    else chats.set(id, { id, kind, title, date, ownMessages: 1 })
+    else
+      chats.set(id, {
+        id,
+        kind,
+        title,
+        date,
+        bet,
+        ownMessages: 1,
+        summary: summaries.get(id),
+      })
   }
   const inbox = [...chats.values()].sort((a, b) => b.date.localeCompare(a.date))
   return c.json(inbox)
 })
+
+async function debateSummaries(c: AppContext, rm: string) {
+  const obj = await c.env.DATA.get(debateIndexKey(rm))
+  const list = obj ? z.array(DebateSummary).parse(await obj.json()) : []
+  return new Map(list.map((d) => [d.id, d]))
+}
 
 /** Every vote the MP cast, against the line of their party. */
 accounts.get("/:iid/reactions", async (c) => {

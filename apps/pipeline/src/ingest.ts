@@ -5,6 +5,7 @@
  *   bronze  Riksdagen's speech zip, copied as-is        raw/anforande-202526.json.zip
  *   silver  one row per speech, gzipped NDJSON          silver/speeches/rm=202526/HD0910.ndjson.gz
  *   gold    one JSON file per debate, as the app reads  debates/202526/{chatId}.json
+ *           and a summary of them all for chat lists    debates/202526/index.json
  *
  * Riksdagen rebuilds each year's zip as speeches arrive, so a run rewrites
  * the whole year. Writes are idempotent; a run takes about 10 s per year.
@@ -16,6 +17,7 @@ import {
 } from "cloudflare:workers"
 import {
   chatHeader,
+  debateIndexKey,
   debateKey,
   riksmoteFor,
   Riksmote,
@@ -25,7 +27,9 @@ import {
   speechesZip,
   speakerName,
   speechParagraphs,
+  summarize,
   toDebates,
+  type DebateSummary,
   type RawSpeech,
 } from "@workspace/shared"
 import { unzipFiles } from "./unzip.ts"
@@ -78,14 +82,19 @@ const gzip = (text: string) =>
 
 const json = { httpMetadata: { contentType: "application/json" } }
 
-export class Ingest extends WorkflowEntrypoint<Env, IngestParams> {
-  async run(event: WorkflowEvent<IngestParams>, step: WorkflowStep) {
+/** The dashboard and the cf CLI send params as a JSON string; bindings send an object. */
+const paramsOf = (payload: IngestParams | string | undefined): IngestParams =>
+  typeof payload === "string" ? JSON.parse(payload) : (payload ?? {})
+
+export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
+  async run(event: WorkflowEvent<IngestParams | string>, step: WorkflowStep) {
+    const params = paramsOf(event.payload)
     const rms = (
-      event.payload.rms?.length ? event.payload.rms : [riksmoteFor(new Date())]
+      params.rms?.length ? params.rms : [riksmoteFor(new Date())]
     ).map((rm) => Riksmote.parse(rm))
     const results = []
     for (const rm of rms)
-      results.push(await this.ingest(rm, !!event.payload.force, step))
+      results.push(await this.ingest(rm, !!params.force, step))
     return results
   }
 
@@ -111,6 +120,7 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams> {
       const counts = { speeches: 0, protocols: 0, debates: 0 }
       let protocol = ""
       let speeches: RawSpeech[] = []
+      const index: DebateSummary[] = []
 
       // Files are sorted by name, so one protocol's speeches come together:
       // only one protocol (a day in the chamber) is held in memory.
@@ -123,6 +133,7 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams> {
         )
         for (const d of toDebates(speeches)) {
           await this.env.DATA.put(debateKey(rm, d.id), JSON.stringify(d), json)
+          index.push(summarize(d))
           counts.debates++
         }
         counts.protocols++
@@ -141,6 +152,7 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams> {
         counts.speeches++
       }
       await flush()
+      await this.env.DATA.put(debateIndexKey(rm), JSON.stringify(index), json)
       return counts
     })
     return { rm, bronze, ...built }

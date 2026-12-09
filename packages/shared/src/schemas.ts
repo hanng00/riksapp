@@ -34,6 +34,27 @@ export type Account = z.infer<typeof Account>
 export const ChatKind = z.enum(["group", "dm"])
 export type ChatKind = z.infer<typeof ChatKind>
 
+/** A speaker as a chat list shows them: a face in the group icon. */
+export const Speaker = z.object({
+  id: z.string(),
+  name: z.string(),
+  party: z.string(),
+})
+export type Speaker = z.infer<typeof Speaker>
+
+/**
+ * What a chat list needs from a whole debate, so it can look like a chat
+ * list: who is in it and the last thing said. Written nightly, one file per year.
+ */
+export const DebateSummary = z.object({
+  id: z.string(),
+  /** Speakers in order of first speech, at most a handful. */
+  speakers: z.array(Speaker),
+  messages: z.number(),
+  last: z.object({ from: z.string(), name: z.string(), text: z.string() }),
+})
+export type DebateSummary = z.infer<typeof DebateSummary>
+
 /** One row in an account's chat list. */
 export const InboxItem = z.object({
   /** See `chatId()`. */
@@ -41,8 +62,12 @@ export const InboxItem = z.object({
   kind: ChatKind,
   title: z.string(),
   date: z.string(),
+  /** dok_id of the debated report; joins the account's votes. */
+  bet: z.string().optional(),
   /** How many times the account spoke in this chat. */
   ownMessages: z.number(),
+  /** From the nightly summary; missing for a debate not stored yet. */
+  summary: DebateSummary.optional(),
 })
 export type InboxItem = z.infer<typeof InboxItem>
 

@@ -16,3 +16,6 @@ export const silverSpeechesKey = (rm: string, protocol: string) =>
 /** Gold: one debate as the app reads it. `id` is `chatId()`. */
 export const debateKey = (rm: string, id: string) =>
   `debates/${slug(rm)}/${id}.json`
+
+/** Gold: a summary of every debate in a riksmöte, for chat lists. */
+export const debateIndexKey = (rm: string) => `debates/${slug(rm)}/index.json`

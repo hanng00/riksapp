@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider } from "@tanstack/react-router"
 
-import "@fontsource-variable/figtree"
 import "@workspace/ui/globals.css"
 import { ApiError } from "@/lib/api"
 import { createAppRouter } from "@/router"

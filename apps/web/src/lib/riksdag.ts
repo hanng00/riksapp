@@ -81,7 +81,7 @@ export const formatNumber = (n: number) => n.toLocaleString("sv-SE")
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export const initials = (name: string) =>
-  name
+  personName(name)
     .split(" ")
     .map((w) => w[0])
     .slice(0, 2)
@@ -92,3 +92,42 @@ export const reportUrl = (dokId: string) =>
 
 export const interpellationUrl = (dokId: string) =>
   `https://www.riksdagen.se/sv/dokument-och-lagar/dokument/interpellation/_${dokId}/`
+
+/** Votes as reactions, the way a chat shows them. */
+export const VOTE_EMOJI: Record<VoteChoice, string> = {
+  Ja: "👍",
+  Nej: "👎",
+  Avstår: "🤷",
+  Frånvarande: "💤",
+}
+
+/** "Statsrådet Anna Svensson" → "Anna Svensson". */
+export const personName = (name: string) =>
+  name.replace(/^(Statsministern|Statsrådet|\S+ministern)\s+/, "")
+
+export const lastName = (name: string) => personName(name).split(" ").at(-1)!
+
+/** "Svar på interpellation 2024/25:695 om tillgång till …" → "Om tillgång till …" */
+export const interpellationSubject = (title: string) =>
+  capitalize(title.replace(/^Svar på interpellation \S+\s+/, ""))
+
+export const wordCount = (text: string) => text.split(/\s+/).length
+
+/**
+ * The start of a long text, cut at a sentence end when one is near, so a
+ * bubble reads as a thought rather than a fragment.
+ */
+export function excerpt(text: string, max = 240) {
+  if (text.length <= max) return text
+  const head = text.slice(0, max)
+  const end = Math.max(
+    head.lastIndexOf(". "),
+    head.lastIndexOf("? "),
+    head.lastIndexOf("! ")
+  )
+  return (
+    (end > max / 3
+      ? head.slice(0, end + 1)
+      : head.slice(0, head.lastIndexOf(" "))) + " …"
+  )
+}

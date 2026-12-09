@@ -11,7 +11,6 @@ import {
 
 import { ListSkeleton } from "@/components/ListSkeleton"
 import { MpAvatar } from "@/components/MpAvatar"
-import { PartyTag } from "@/components/PartyTag"
 import { EmptyState, ErrorState } from "@/components/States"
 import { queries } from "@/lib/queries"
 import { PARTY_ORDER, party } from "@/lib/riksdag"
@@ -42,26 +41,23 @@ export function AccountPicker() {
   )
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-xl flex-col px-4 pt-10 pb-16 sm:pt-16">
-      <h1 className="text-[28px] leading-tight font-bold tracking-tight text-balance">
-        Vems telefon vill du läsa?
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        Riksdagens debatter som gruppchattar, voteringar som reaktioner. Allt
-        hämtat från riksdagens öppna data.
-      </p>
-
-      <div className="sticky top-0 z-10 -mx-4 mt-6 flex flex-col gap-3 bg-background/95 px-4 py-3 backdrop-blur">
-        <label className="relative">
+    <div className="flex h-full flex-col">
+      <header className="px-4 pt-5">
+        <h1 className="text-[30px] leading-tight font-bold tracking-tight">
+          Vem är du?
+        </h1>
+        <p className="mt-1 text-[15px] text-muted-foreground">
+          Logga in som en ledamot och läs deras år som chattar.
+        </p>
+        <label className="relative mt-3 block">
           <span className="sr-only">Sök ledamot</span>
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Sök på namn eller valkrets"
-            autoFocus
-            className="h-11 rounded-xl bg-card pl-9 text-base"
+            placeholder="Sök namn eller valkrets"
+            className="h-9 rounded-[10px] border-none bg-muted pl-9 text-base shadow-none"
           />
         </label>
         <ToggleGroup
@@ -69,14 +65,14 @@ export function AccountPicker() {
           value={partyCode}
           onValueChange={setPartyCode}
           aria-label="Filtrera på parti"
-          className="flex w-full flex-wrap justify-start gap-1.5"
+          className="-mx-4 flex w-auto justify-start gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none]"
         >
           {PARTY_ORDER.filter((p) => p !== "-").map((p) => (
             <ToggleGroupItem
               key={p}
               value={p}
               title={party(p).name}
-              className="h-8 rounded-full border bg-card px-3 text-[13px] font-semibold data-[state=on]:border-transparent data-[state=on]:text-white"
+              className="h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold data-[state=on]:border-transparent data-[state=on]:text-white"
               style={
                 partyCode === p ? { backgroundColor: party(p).ink } : undefined
               }
@@ -85,12 +81,9 @@ export function AccountPicker() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-      </div>
+      </header>
 
-      <section
-        aria-live="polite"
-        className="mt-2 overflow-hidden rounded-2xl bg-card"
-      >
+      <section aria-live="polite" className="flex-1 overflow-y-auto">
         {accounts.isPending ? (
           <ListSkeleton rows={10} />
         ) : accounts.isError ? (
@@ -103,35 +96,29 @@ export function AccountPicker() {
             Prova ett annat namn, eller ta bort partifiltret.
           </EmptyState>
         ) : (
-          <ul className="divide-y">
+          <ul>
             {visible.map((a) => (
               <li key={a.id}>
                 <Link
                   to="/$iid"
                   params={{ iid: a.id }}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted/60"
+                  className="flex items-center gap-3 px-4 py-2 hover:bg-muted"
                 >
                   <MpAvatar name={a.name} partyCode={a.party} photo={a.photo} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-semibold">{a.name}</span>
-                    <span className="truncate text-sm text-muted-foreground">
-                      {a.valkrets}
+                  <span className="flex min-w-0 flex-1 flex-col border-b py-1.5">
+                    <span className="truncate text-[15px] font-semibold">
+                      {a.name}
+                    </span>
+                    <span className="truncate text-[13px] text-muted-foreground">
+                      {party(a.party).name}, {a.valkrets}
                     </span>
                   </span>
-                  <PartyTag code={a.party} />
                 </Link>
               </li>
             ))}
           </ul>
         )}
       </section>
-      {accounts.data && (
-        <p className="mt-3 text-center text-sm text-muted-foreground">
-          {visible.length === accounts.data.length
-            ? `${accounts.data.length} ledamöter`
-            : `${visible.length} av ${accounts.data.length} ledamöter`}
-        </p>
-      )}
-    </main>
+    </div>
   )
 }

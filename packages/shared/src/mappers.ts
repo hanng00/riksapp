@@ -14,8 +14,10 @@ import type {
   Chat,
   ChatKind,
   Debate,
+  DebateSummary,
   DebateVote,
   Message,
+  Speaker,
 } from "./schemas.ts"
 
 export const chatKind = (
@@ -116,4 +118,26 @@ export function toDebates(speeches: RawSpeech[]): Debate[] {
     ...chatHeader(group[0]!),
     messages: toMessages(group),
   }))
+}
+
+const PREVIEW = 140
+
+/** A debate → the bit a chat list shows: faces and the last words. */
+export function summarize(d: Debate): DebateSummary {
+  const speakers = new Map<string, Speaker>()
+  for (const m of d.messages)
+    if (!speakers.has(m.from))
+      speakers.set(m.from, { id: m.from, name: m.name, party: m.party })
+  const last = d.messages.at(-1)!
+  const text = last.paras.join(" ")
+  return {
+    id: d.id,
+    speakers: [...speakers.values()].slice(0, 6),
+    messages: d.messages.length,
+    last: {
+      from: last.from,
+      name: last.name,
+      text: text.length > PREVIEW ? text.slice(0, PREVIEW) : text,
+    },
+  }
 }

@@ -6,11 +6,11 @@ import {
   Outlet,
   retainSearchParams,
 } from "@tanstack/react-router"
+import { PhoneFrame } from "@/components/PhoneFrame"
 import { queries } from "@/lib/queries"
 import { CURRENT_RM, PhoneSearch, RootSearch } from "@/lib/search"
 import { AccountPicker } from "@/screens/AccountPicker"
 import { ChatScreen } from "@/screens/ChatScreen"
-import { NoChatSelected } from "@/screens/NoChatSelected"
 import { NotFound } from "@/screens/NotFound"
 import { Phone } from "@/screens/Phone"
 import { RouteError } from "@/screens/RouteError"
@@ -19,7 +19,11 @@ const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The riksmöte travels with every link once picked.
   validateSearch: RootSearch,
   search: { middlewares: [retainSearchParams(["rm"])] },
-  component: Outlet,
+  component: () => (
+    <PhoneFrame>
+      <Outlet />
+    </PhoneFrame>
+  ),
   notFoundComponent: NotFound,
 })
 
@@ -43,12 +47,6 @@ const phoneRoute = createRoute({
   errorComponent: RouteError,
 })
 
-const noChatRoute = createRoute({
-  getParentRoute: () => phoneRoute,
-  path: "/",
-  component: NoChatSelected,
-})
-
 const chatRoute = createRoute({
   getParentRoute: () => phoneRoute,
   path: "chats/$chatId",
@@ -64,7 +62,7 @@ const chatRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   pickerRoute,
-  phoneRoute.addChildren([noChatRoute, chatRoute]),
+  phoneRoute.addChildren([chatRoute]),
 ])
 
 export function createAppRouter(queryClient: QueryClient) {
