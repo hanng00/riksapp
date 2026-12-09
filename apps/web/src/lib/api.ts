@@ -3,7 +3,17 @@
  * shared zod schemas, so a contract break shows up here, not in a component.
  */
 import { z } from "zod"
-import { Account, Chat, InboxItem, Post, Reaction } from "@workspace/shared"
+import {
+  Account,
+  Case,
+  Chat,
+  Dm,
+  FeedItem,
+  InboxItem,
+  Post,
+  Reaction,
+  Today,
+} from "@workspace/shared"
 
 export class ApiError extends Error {
   readonly status: number
@@ -42,4 +52,11 @@ export const api = {
     get(`/accounts/${id}/reactions`, z.array(Reaction), rm),
   posts: (id: string, rm: string) =>
     get(`/accounts/${id}/posts`, z.array(Post), rm),
+  feed: (kind?: string) =>
+    get(kind ? `/feed?kind=${kind}` : "/feed", z.array(FeedItem)),
+  search: (q: string) =>
+    get(`/search?q=${encodeURIComponent(q)}`, z.array(FeedItem)),
+  today: () => get("/today", Today),
+  case: (dokId: string) => get(`/cases/${dokId}`, Case),
+  dm: (dokId: string) => get(`/dms/${dokId}`, Dm),
 }

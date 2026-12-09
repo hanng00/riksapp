@@ -4,6 +4,9 @@
  */
 import {
   DocumentList,
+  LatestVotes,
+  ListedDocs,
+  RawDocStatus,
   MpVotes,
   PartyVotes,
   parseSpeechDoc,
@@ -14,7 +17,13 @@ import {
   type RawPerson,
   type RawSpeech,
 } from "@workspace/shared"
-import { TTL, fetchJson, fetchText, type Background } from "./upstream.ts"
+import {
+  TTL,
+  UpstreamError,
+  fetchJson,
+  fetchText,
+  type Background,
+} from "./upstream.ts"
 
 export function riksdagen(ctx: Background) {
   return {
@@ -72,6 +81,42 @@ export function riksdagen(ctx: Background) {
     motionsBy: async (rm: string, iid: string) =>
       (await fetchJson(upstream.motions(rm, iid), DocumentList, TTL.hour, ctx))
         .dokumentlista.dokument,
+
+    /** A document with its links, or null if Riksdagen has no such document. */
+    status: (dokId: string): Promise<RawDocStatus | null> =>
+      fetchJson(upstream.status(dokId), RawDocStatus, TTL.hour, ctx)
+        .then((d) => d.dokumentstatus)
+        .catch((e) => {
+          if (e instanceof UpstreamError && e.status !== 404) throw e
+          return null
+        }),
+
+    /** A protocol's text. Final once the protocol is published. */
+    text: (dokId: string) => fetchText(upstream.text(dokId), TTL.day, ctx),
+
+    documentsBetween: async (doktyp: string, from: string, tom: string) =>
+      (
+        await fetchJson(
+          upstream.documentsBetween(doktyp, from, tom),
+          ListedDocs,
+          TTL.minutes,
+          ctx
+        )
+      ).dokumentlista.dokument,
+
+    latestSpeeches: async (rm: string) =>
+      (
+        await fetchJson(
+          upstream.latestSpeeches(rm),
+          SpeechList,
+          TTL.minutes,
+          ctx
+        )
+      ).anforandelista.anforande,
+
+    latestVotes: async (rm: string) =>
+      (await fetchJson(upstream.latestVotes(rm), LatestVotes, TTL.minutes, ctx))
+        .voteringlista.votering,
   }
 }
 

@@ -34,6 +34,25 @@ export const upstream = {
   /** Motions an MP signed. */
   motions: (rm: string, iid: string) =>
     `${RIKSDAGEN_API}/dokumentlista/?doktyp=mot&rm=${q(rm)}&iid=${q(iid)}&sz=500&utformat=json`,
+  /** One document with its links: proposals, votes, activities, references. */
+  status: (dokId: string) => `${RIKSDAGEN_API}/dokumentstatus/${q(dokId)}.json`,
+  /** A document's full text. For a protocol, about 1 MB of escaped HTML. */
+  text: (dokId: string) => `${RIKSDAGEN_API}/dokument/${q(dokId)}.text`,
+  /** One page (200, the API's maximum) of a document type in a riksmöte, newest first. */
+  documents: (doktyp: string, rm: string, page: number) =>
+    `${RIKSDAGEN_API}/dokumentlista/?doktyp=${q(doktyp)}&rm=${q(rm)}&sz=200&p=${page}&sort=datum&sortorder=desc&utformat=json`,
+  /** Documents of a type dated between two days, e.g. today's interpellations. */
+  documentsBetween: (doktyp: string, from: string, tom: string) =>
+    `${RIKSDAGEN_API}/dokumentlista/?doktyp=${q(doktyp)}&from=${from}&tom=${tom}&sz=200&utformat=json`,
+  /** The newest speeches in the chamber, newest first, without text. */
+  latestSpeeches: (rm: string) =>
+    `${RIKSDAGEN_API}/anforandelista/?rm=${q(rm)}&sz=500&utformat=json`,
+  /**
+   * Every vote of a riksmöte, with its time, cheaply: Gotland's two MPs' rows.
+   * Grouped vote lists carry no dates, and all 349 rows per vote are megabytes.
+   */
+  latestVotes: (rm: string) =>
+    `${RIKSDAGEN_API}/voteringlista/?rm=${q(rm)}&valkrets=${q("Gotlands län")}&sz=10000&utformat=json`,
 }
 
 /** The riksmöte a date falls in: it starts in September. */
@@ -173,6 +192,136 @@ export const RawMotion = z.object({
 })
 export const DocumentList = z.object({
   dokumentlista: z.object({ dokument: many(RawMotion) }),
+})
+
+const str = z
+  .string()
+  .nullish()
+  .transform((s) => s ?? "")
+const people = z
+  .object({
+    intressent: many(
+      z.object({
+        intressent_id: str,
+        namn: z.string(),
+        partibet: str,
+        roll: z.string(),
+      })
+    ),
+  })
+  .nullish()
+  .transform((p) => p?.intressent ?? [])
+export type RawPeople = z.output<typeof people>
+
+/** A row of `dokumentlista`, as the search index reads it. */
+export const RawListedDoc = z.object({
+  dok_id: z.string(),
+  rm: z.string(),
+  doktyp: z.string(),
+  titel: z.string(),
+  undertitel: str,
+  datum: z.string(),
+  organ: str,
+  beteckning: str,
+  status: str,
+  notisrubrik: str,
+  summary: str,
+  sokdata: z.object({ statusrad: str }).nullish(),
+  dokintressent: people,
+})
+export type RawListedDoc = z.infer<typeof RawListedDoc>
+export const ListedDocs = z.object({
+  dokumentlista: z.object({
+    "@sidor": z.coerce.number().default(1),
+    dokument: many(RawListedDoc),
+  }),
+})
+
+/** `dokumentstatus`: one document and everything Riksdagen links to it. */
+const section = <T extends z.ZodType>(key: string, item: T) =>
+  z
+    .object({ [key]: many(item) })
+    .nullish()
+    .transform((x) => (x?.[key] ?? []) as z.output<T>[])
+
+export const RawDocStatus = z.object({
+  dokumentstatus: z.object({
+    dokument: z.object({
+      dok_id: z.string(),
+      rm: z.string(),
+      doktyp: z.string(),
+      beteckning: z.string(),
+      titel: z.string(),
+      subtitel: str,
+      datum: z.string(),
+      organ: str,
+      mottagare: str,
+      status: str,
+      html: str,
+    }),
+    dokutskottsforslag: section(
+      "utskottsforslag",
+      z.object({
+        punkt: z.string(),
+        rubrik: str,
+        forslag: str,
+        beslutstyp: str,
+        motforslag_nummer: str,
+        motforslag_partier: str,
+        vinnare: str,
+        votering_id: str,
+        /** Riksdagen's HTML vote table, as JSON. Read by `partyTable()`. */
+        votering_sammanfattning_html: z.unknown(),
+      })
+    ),
+    dokmotforslag: section(
+      "motforslag",
+      z.object({
+        nummer: z.string(),
+        partier: str,
+        typ: str,
+        utskottsforslag_punkt: str,
+      })
+    ),
+    dokaktivitet: section(
+      "aktivitet",
+      z.object({ kod: z.string(), namn: str, datum: z.string() })
+    ),
+    dokintressent: people,
+    dokuppgift: section("uppgift", z.object({ kod: z.string(), text: str })),
+    dokforslag: section(
+      "forslag",
+      z.object({ nummer: str, lydelse: str, kammaren: str })
+    ),
+    dokreferens: section(
+      "referens",
+      z.object({
+        referenstyp: z.string(),
+        ref_dok_id: str,
+        ref_dok_typ: str,
+        ref_dok_rm: str,
+        ref_dok_bet: str,
+        ref_dok_titel: str,
+        ref_dok_subtitel: str,
+      })
+    ),
+  }),
+})
+export type RawDocStatus = z.infer<typeof RawDocStatus>["dokumentstatus"]
+
+/** A row of `latestVotes`. */
+export const LatestVotes = z.object({
+  voteringlista: z.object({
+    votering: many(
+      z.object({
+        beteckning: z.string(),
+        dok_id: z.string(),
+        punkt: z.string(),
+        votering_id: z.string(),
+        systemdatum: z.string(),
+      })
+    ),
+  }),
 })
 
 /**

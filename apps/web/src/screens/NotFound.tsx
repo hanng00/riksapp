@@ -10,7 +10,7 @@ export function NotFound() {
           Länken kan vara fel eller gammal.
         </p>
         <Button asChild>
-          <Link to="/">Byt konto</Link>
+          <Link to="/">Till startsidan</Link>
         </Button>
       </div>
     </div>

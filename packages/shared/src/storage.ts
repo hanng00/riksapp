@@ -19,3 +19,9 @@ export const debateKey = (rm: string, id: string) =>
 
 /** Gold: a summary of every debate in a riksmöte, for chat lists. */
 export const debateIndexKey = (rm: string) => `debates/${slug(rm)}/index.json`
+
+/**
+ * Gold: which debates were about which document, e.g. a report or an
+ * interpellation (`Debate.bet`, Riksdagen's `rel_dok_id`) → debate ids.
+ */
+export const debatesByDocKey = (rm: string) => `debates/${slug(rm)}/by-doc.json`

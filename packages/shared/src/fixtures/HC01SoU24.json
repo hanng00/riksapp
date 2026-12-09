@@ -1,0 +1,795 @@
+{
+ "dokumentstatus": {
+  "dokument": {
+   "hangar_id": "5228300",
+   "dok_id": "HC01SoU24",
+   "rm": "2024/25",
+   "beteckning": "SoU24",
+   "typ": "bet",
+   "subtyp": "bet",
+   "doktyp": "bet",
+   "typrubrik": "Betänkande 2024/25:SoU24",
+   "dokumentnamn": "Betänkande",
+   "debattnamn": "Debatt om förslag",
+   "tempbeteckning": "",
+   "organ": "SoU",
+   "mottagare": "",
+   "nummer": "24",
+   "slutnummer": "0",
+   "datum": "2025-04-15 00:00:00",
+   "systemdatum": "2026-04-20 14:56:55",
+   "publicerad": "2025-01-15 15:36:55",
+   "titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+   "subtitel": "",
+   "status": "Webbpublicering",
+   "htmlformat": "html",
+   "relaterat_id": "",
+   "source": "RIM",
+   "sourceid": "c62752c9-1b6a-46a6-a6ba-7a67d69c209d",
+   "dokument_url_text": "https://data.riksdagen.se/dokument/HC01SoU24/text",
+   "dokument_url_html": "https://data.riksdagen.se/dokument/HC01SoU24",
+   "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HC01SoU24",
+   "utskottsforslag_url_xml": "https://data.riksdagen.se/utskottsforslag/HC01SoU24",
+   "html": ""
+  },
+  "dokutskottsforslag": {
+   "utskottsforslag": [
+    {
+     "punkt": "1",
+     "rubrik": "Regeringens lagförslag",
+     "forslag": "Riksdagen antar regeringens f&ouml;rslag till&#160;<br />1. lag om &auml;ndring i alkohollagen (2010:1622),<br />2. lag om &auml;ndring i alkohollagen (2010:1622).<BR/>Därmed bifaller riksdagen proposition 2024/25:86 punkterna 1 och 2 samt avslår motionerna \n\n2024/25:3322 av Karin Rågsjö m.fl. (V), \n\n2024/25:3327 av Fredrik Lundh Sammeli m.fl. (S), \n\n2024/25:3330 av Christofer Bergenblock m.fl. (C) yrkande 1 och \n\n2024/25:3331 av Ulrika Westerlund m.fl. (MP).<BR/><BR/>",
+     "beslutstyp": "röstning",
+     "motforslag_nummer": "1",
+     "motforslag_partier": "\"S\",\"V\",\"MP\"",
+     "votering_id": "e56351c7-1c1c-41cc-92d0-ba7b7fda4aae",
+     "votering_sammanfattning_html": {
+      "table": {
+       "caption": {
+        "b": "Omröstning i sakfrågan",
+        "br": null,
+        "#text": "Utskottets förslag mot reservation 1 (S, V, MP)"
+       },
+       "thead": {
+        "tr": {
+         "th": [
+          "Parti",
+          "Ja",
+          "Nej",
+          "Avstående",
+          "Frånvarande"
+         ]
+        }
+       },
+       "tbody": {
+        "tr": [
+         {
+          "th": "S",
+          "td": [
+           "0",
+           "93",
+           "0",
+           "13"
+          ]
+         },
+         {
+          "th": "SD",
+          "td": [
+           "62",
+           "0",
+           "0",
+           "10"
+          ]
+         },
+         {
+          "th": "M",
+          "td": [
+           "60",
+           "0",
+           "0",
+           "8"
+          ]
+         },
+         {
+          "th": "V",
+          "td": [
+           "0",
+           "21",
+           "0",
+           "3"
+          ]
+         },
+         {
+          "th": "C",
+          "td": [
+           "1",
+           "0",
+           "19",
+           "4"
+          ]
+         },
+         {
+          "th": "KD",
+          "td": [
+           "16",
+           "0",
+           "0",
+           "3"
+          ]
+         },
+         {
+          "th": "MP",
+          "td": [
+           "0",
+           "15",
+           "0",
+           "3"
+          ]
+         },
+         {
+          "th": "L",
+          "td": [
+           "14",
+           "0",
+           "0",
+           "2"
+          ]
+         },
+         {
+          "th": "-",
+          "td": [
+           "1",
+           "0",
+           "0",
+           "1"
+          ]
+         }
+        ]
+       },
+       "tfooter": {
+        "tr": {
+         "th": "Totalt",
+         "td": [
+          "154",
+          "129",
+          "19",
+          "47"
+         ]
+        }
+       }
+      },
+      "br": null
+     },
+     "votering_url_xml": "http://data.riksdagen.se/votering/E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE",
+     "rm": "2024/25",
+     "bet": "SoU24",
+     "vinnare": "utskottet",
+     "voteringskrav": "Enkel majoritet",
+     "beslutsregelkvot": "",
+     "beslutsregelparagraf": "",
+     "punkttyp": ""
+    },
+    {
+     "punkt": "2",
+     "rubrik": "Villkor för gårdsförsäljning",
+     "forslag": "<BR/>Riksdagen avslår motionerna \n\n2024/25:3319 av Leonid Yurkovskiy m.fl. (SD) yrkande 1 och \n\n2024/25:3330 av Christofer Bergenblock m.fl. (C) yrkandena 2-4.<BR/><BR/>",
+     "beslutstyp": "röstning",
+     "motforslag_nummer": "3",
+     "motforslag_partier": "\"SD\"",
+     "votering_id": "04d0e8f5-f358-467d-ae05-feec9663c5c2",
+     "votering_sammanfattning_html": {
+      "table": {
+       "caption": {
+        "b": "Omröstning i sakfrågan",
+        "br": null,
+        "#text": "Utskottets förslag mot reservation 3 (SD)"
+       },
+       "thead": {
+        "tr": {
+         "th": [
+          "Parti",
+          "Ja",
+          "Nej",
+          "Avstående",
+          "Frånvarande"
+         ]
+        }
+       },
+       "tbody": {
+        "tr": [
+         {
+          "th": "S",
+          "td": [
+           "90",
+           "0",
+           "3",
+           "13"
+          ]
+         },
+         {
+          "th": "SD",
+          "td": [
+           "0",
+           "62",
+           "0",
+           "10"
+          ]
+         },
+         {
+          "th": "M",
+          "td": [
+           "60",
+           "0",
+           "0",
+           "8"
+          ]
+         },
+         {
+          "th": "V",
+          "td": [
+           "0",
+           "0",
+           "21",
+           "3"
+          ]
+         },
+         {
+          "th": "C",
+          "td": [
+           "0",
+           "0",
+           "20",
+           "4"
+          ]
+         },
+         {
+          "th": "KD",
+          "td": [
+           "16",
+           "0",
+           "0",
+           "3"
+          ]
+         },
+         {
+          "th": "MP",
+          "td": [
+           "14",
+           "0",
+           "1",
+           "3"
+          ]
+         },
+         {
+          "th": "L",
+          "td": [
+           "14",
+           "0",
+           "0",
+           "2"
+          ]
+         },
+         {
+          "th": "-",
+          "td": [
+           "0",
+           "1",
+           "0",
+           "1"
+          ]
+         }
+        ]
+       },
+       "tfooter": {
+        "tr": {
+         "th": "Totalt",
+         "td": [
+          "194",
+          "63",
+          "45",
+          "47"
+         ]
+        }
+       }
+      },
+      "br": null
+     },
+     "votering_url_xml": "http://data.riksdagen.se/votering/04D0E8F5-F358-467D-AE05-FEEC9663C5C2",
+     "rm": "2024/25",
+     "bet": "SoU24",
+     "vinnare": "utskottet",
+     "voteringskrav": "Enkel majoritet",
+     "beslutsregelkvot": "",
+     "beslutsregelparagraf": "",
+     "punkttyp": ""
+    },
+    {
+     "punkt": "3",
+     "rubrik": "Utvärdering av lagstiftningen",
+     "forslag": "<BR/>Riksdagen avslår motionerna \n\n2024/25:3319 av Leonid Yurkovskiy m.fl. (SD) yrkande 2 och \n\n2024/25:3330 av Christofer Bergenblock m.fl. (C) yrkande 5.<BR/><BR/>",
+     "beslutstyp": "röstning",
+     "motforslag_nummer": "6",
+     "motforslag_partier": "\"C\"",
+     "votering_id": "5c1668ab-0964-4d71-91d2-cc79b0873dc7",
+     "votering_sammanfattning_html": {
+      "table": {
+       "caption": {
+        "b": "Omröstning i sakfrågan",
+        "br": null,
+        "#text": "Utskottets förslag mot reservation 6 (C)"
+       },
+       "thead": {
+        "tr": {
+         "th": [
+          "Parti",
+          "Ja",
+          "Nej",
+          "Avstående",
+          "Frånvarande"
+         ]
+        }
+       },
+       "tbody": {
+        "tr": [
+         {
+          "th": "S",
+          "td": [
+           "93",
+           "0",
+           "0",
+           "13"
+          ]
+         },
+         {
+          "th": "SD",
+          "td": [
+           "0",
+           "0",
+           "62",
+           "10"
+          ]
+         },
+         {
+          "th": "M",
+          "td": [
+           "60",
+           "0",
+           "0",
+           "8"
+          ]
+         },
+         {
+          "th": "V",
+          "td": [
+           "0",
+           "0",
+           "21",
+           "3"
+          ]
+         },
+         {
+          "th": "C",
+          "td": [
+           "0",
+           "20",
+           "0",
+           "4"
+          ]
+         },
+         {
+          "th": "KD",
+          "td": [
+           "16",
+           "0",
+           "0",
+           "3"
+          ]
+         },
+         {
+          "th": "MP",
+          "td": [
+           "12",
+           "0",
+           "3",
+           "3"
+          ]
+         },
+         {
+          "th": "L",
+          "td": [
+           "14",
+           "0",
+           "0",
+           "2"
+          ]
+         },
+         {
+          "th": "-",
+          "td": [
+           "0",
+           "0",
+           "1",
+           "1"
+          ]
+         }
+        ]
+       },
+       "tfooter": {
+        "tr": {
+         "th": "Totalt",
+         "td": [
+          "195",
+          "20",
+          "87",
+          "47"
+         ]
+        }
+       }
+      },
+      "br": null
+     },
+     "votering_url_xml": "http://data.riksdagen.se/votering/5C1668AB-0964-4D71-91D2-CC79B0873DC7",
+     "rm": "2024/25",
+     "bet": "SoU24",
+     "vinnare": "utskottet",
+     "voteringskrav": "Enkel majoritet",
+     "beslutsregelkvot": "",
+     "beslutsregelparagraf": "",
+     "punkttyp": ""
+    }
+   ]
+  },
+  "dokmotforslag": {
+   "motforslag": [
+    {
+     "nummer": "1",
+     "rubrik": "",
+     "partier": "\"S\",\"V\",\"MP\"",
+     "typ": "reservation",
+     "utskottsforslag_punkt": "1"
+    },
+    {
+     "nummer": "2",
+     "rubrik": "",
+     "partier": "\"C\"",
+     "typ": "reservation",
+     "utskottsforslag_punkt": "1"
+    },
+    {
+     "nummer": "3",
+     "rubrik": "",
+     "partier": "\"SD\"",
+     "typ": "reservation",
+     "utskottsforslag_punkt": "2"
+    },
+    {
+     "nummer": "4",
+     "rubrik": "",
+     "partier": "\"C\"",
+     "typ": "reservation",
+     "utskottsforslag_punkt": "2"
+    },
+    {
+     "nummer": "5",
+     "rubrik": "",
+     "partier": "\"SD\"",
+     "typ": "reservation",
+     "utskottsforslag_punkt": "3"
+    },
+    {
+     "nummer": "6",
+     "rubrik": "",
+     "partier": "\"C\"",
+     "typ": "reservation",
+     "utskottsforslag_punkt": "3"
+    }
+   ]
+  },
+  "dokaktivitet": {
+   "aktivitet": [
+    {
+     "kod": "UBE",
+     "namn": "Beredning",
+     "datum": "2025-02-25 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    },
+    {
+     "kod": "UBE",
+     "namn": "Beredning",
+     "datum": "2025-04-01 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    },
+    {
+     "kod": "JUS",
+     "namn": "Justering",
+     "datum": "2025-04-10 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    },
+    {
+     "kod": "TRY",
+     "namn": "Trycklov",
+     "datum": "2025-04-15 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    },
+    {
+     "kod": "B",
+     "namn": "Bordläggning",
+     "datum": "2025-04-22 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    },
+    {
+     "kod": "BEH",
+     "namn": "Behandling",
+     "datum": "2025-04-23 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    },
+    {
+     "kod": "BES",
+     "namn": "Beslut",
+     "datum": "2025-04-23 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": ""
+    }
+   ]
+  },
+  "dokuppgift": {
+   "uppgift": [
+    {
+     "kod": "arendestatuskammaren",
+     "namn": "Beslutat",
+     "text": "",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:15:50"
+    },
+    {
+     "kod": "beslutdatumtid",
+     "namn": "Datum och tid för beslutet",
+     "text": "2025-04-23 00:00:00",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:24:34"
+    },
+    {
+     "kod": "beslutssammanfattningusk",
+     "namn": "Utskottets förslag till beslut",
+     "text": "Bifall till propositionen. Avslag på samtliga motionsyrkanden.",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-15 15:40:26"
+    },
+    {
+     "kod": "debattdatumtid",
+     "namn": "Datum och tid för debatten",
+     "text": "2025-04-23 00:00:00",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:24:34"
+    },
+    {
+     "kod": "notis",
+     "namn": "Beslut i korthet",
+     "text": "<p>Riksdagen sa ja till regeringens förslag som innebär att det, under en begränsad tid, ska införas en möjlighet att sälja alkoholdrycker i mindre skala vid gårdsförsäljning. Syftet är att förbättra förutsättningarna för den lokala besöksnäringen. </p>\n<p>Vissa begränsningar införs för att säkerställa att försäljningen sker i begränsad skala och att det snarare är besöket än försäljningen som står i centrum. Därför införs bland annat följande krav:</p>\n<ul>\n<li>Alkoholdryckerna ska vara egentillverkade av småskaliga oberoende producenter.</li>\n<li>Gårdsförsäljning får endast ske till besökare som deltagit i ett kunskapshöjande arrangemang som producenten har anordnat och tagit betalt för.</li>\n<li>Försäljningen till varje enskild besökare får inte överstiga 0,7 liter spritdrycker, 3 liter vin, 3 liter starköl och 3 liter andra jästa alkoholdrycker vid samma besökstillfälle.</li>\n</ul>\n<p>Lagändringarna börjar gälla den 1 juni 2025 och sex år framåt. Innan regleringen upphävs bör reformen utvärderas.</p>",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:24:34"
+    },
+    {
+     "kod": "notisrubrik",
+     "namn": "Beslut",
+     "text": "Småskalig gårdsförsäljning av alkoholdrycker tillåts (SoU24)",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:24:34"
+    },
+    {
+     "kod": "rdbeslut",
+     "namn": "Riksdagens beslut",
+     "text": "Kammaren biföll utskottets förslag.",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:15:50"
+    },
+    {
+     "kod": "statustext",
+     "namn": "statustext",
+     "text": "Ärendet är avslutat",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-24 00:17:02"
+    },
+    {
+     "kod": "utsknotis",
+     "namn": "Utskottets förslag till beslut",
+     "text": "<p>Socialutskottet föreslår att riksdagen säger ja till regeringens förslag som innebär att det, under en begränsad tid, ska införas en möjlighet att sälja alkoholdrycker i mindre skala vid gårdsförsäljning. Syftet är att förbättra förutsättningarna för den lokala besöksnäringen. </p>\n<p>Vissa begränsningar införs för att säkerställa att försäljningen sker i begränsad skala och att det snarare är besöket än försäljningen som står i centrum. Därför införs bland annat följande krav:</p>\n<ul>\n<li>Alkoholdryckerna ska vara egentillverkade av småskaliga oberoende producenter.</li>\n<li>Gårdsförsäljning får endast ske till besökare som deltagit i ett kunskapshöjande arrangemang som producenten har anordnat och tagit betalt för.</li>\n<li>Försäljningen till varje enskild besökare får inte överstiga 0,7 liter spritdrycker, 3 liter vin, 3 liter starköl och 3 liter andra jästa alkoholdrycker vid samma besökstillfälle.</li>\n</ul>\n<p>Lagändringarna föreslås börja gälla den 1 juni 2025 och sex år framåt. Innan regleringen upphävs bör reformen utvärderas.</p>",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:24:34"
+    },
+    {
+     "kod": "utsknotisrubrik",
+     "namn": "Utskottets förslag",
+     "text": "Småskalig gårdsförsäljning av alkoholdrycker tillåts (SoU24)",
+     "dok_id": "HC01SoU24",
+     "systemdatum": "2025-04-23 16:24:34"
+    }
+   ]
+  },
+  "dokbilaga": {
+   "bilaga": [
+    {
+     "dok_id": "HC01SoU24",
+     "subtitel": "",
+     "filnamn": "2024_25_SoU24_20250415153943_Publicering.pdf",
+     "filstorlek": "1851803",
+     "filtyp": "pdf",
+     "titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "fil_url": "https://data.riksdagen.se/fil/EC70EAA4-1773-4B6F-A67A-9DBC012C9A8B"
+    }
+   ]
+  },
+  "dokreferens": {
+   "referens": [
+    {
+     "referenstyp": "behandlar",
+     "uppgift": "motion 2024/25:3319 med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023319",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3319",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Leonid Yurkovskiy m.fl. (SD)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "behandlar",
+     "uppgift": "motion 2024/25:3322 med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023322",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3322",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Karin Rågsjö m.fl. (V)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "behandlar",
+     "uppgift": "motion 2024/25:3327 med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023327",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3327",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Fredrik Lundh Sammeli m.fl. (S)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "behandlar",
+     "uppgift": "motion 2024/25:3330 med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023330",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3330",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Christofer Bergenblock m.fl. (C)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "behandlar",
+     "uppgift": "motion 2024/25:3331 med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC023331",
+     "ref_dok_typ": "mot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "3331",
+     "ref_dok_titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "av Ulrika Westerlund m.fl. (MP)",
+     "ref_dok_subtyp": "mot",
+     "ref_dok_dokumentnamn": "Motion"
+    },
+    {
+     "referenstyp": "behandlar",
+     "uppgift": "Proposition 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_id": "HC0386",
+     "ref_dok_typ": "prop",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "86",
+     "ref_dok_titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "prop",
+     "ref_dok_dokumentnamn": "Proposition"
+    },
+    {
+     "referenstyp": "beslut_id",
+     "uppgift": "Beslut 2024/25:SoU24",
+     "ref_dok_id": "HCC320250423SoU24",
+     "ref_dok_typ": "kammakt",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "SoU24",
+     "ref_dok_titel": "Beslut: Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "vo",
+     "ref_dok_dokumentnamn": "Votering"
+    },
+    {
+     "referenstyp": "föredragningslista",
+     "uppgift": "föredragningslista 2024/25:103 Onsdag den 23 april 2025",
+     "ref_dok_id": "HC0I103",
+     "ref_dok_typ": "f-lista",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "103",
+     "ref_dok_titel": "Onsdag den 23 april 2025",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "",
+     "ref_dok_dokumentnamn": "Kammarens föredragningslista"
+    },
+    {
+     "referenstyp": "protokollbeslut",
+     "uppgift": "2025-04-23",
+     "ref_dok_id": "HC09103",
+     "ref_dok_typ": "prot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "103",
+     "ref_dok_titel": "Protokoll 2024/25:103 Onsdagen den 23 april",
+     "ref_dok_subtitel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtyp": "",
+     "ref_dok_dokumentnamn": "Protokoll"
+    },
+    {
+     "referenstyp": "protokolldebatt",
+     "uppgift": "2025-04-23",
+     "ref_dok_id": "HC09103",
+     "ref_dok_typ": "prot",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "103",
+     "ref_dok_titel": "Protokoll 2024/25:103 Onsdagen den 23 april",
+     "ref_dok_subtitel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "ref_dok_subtyp": "",
+     "ref_dok_dokumentnamn": "Protokoll"
+    },
+    {
+     "referenstyp": "rskr",
+     "uppgift": "",
+     "ref_dok_id": "HC0K177",
+     "ref_dok_typ": "rskr",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "177",
+     "ref_dok_titel": "Riksdagsskrivelse 2024/25:177",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "rskr",
+     "ref_dok_dokumentnamn": "Riksdagsskrivelse"
+    },
+    {
+     "referenstyp": "talarlista",
+     "uppgift": "talarlista 2024/25:20250423 Onsdag den 23 april 2025",
+     "ref_dok_id": "HC0J20250423",
+     "ref_dok_typ": "t-lista",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "20250423",
+     "ref_dok_titel": "Onsdag den 23 april 2025",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "",
+     "ref_dok_dokumentnamn": "Talarlista"
+    },
+    {
+     "referenstyp": "teckenspråk",
+     "uppgift": "Teckenspråkstolkat beslut: 2024/25:SoU24",
+     "ref_dok_id": "HCC5WUQGIGAXJCYKYILKtt",
+     "ref_dok_typ": "kammakt",
+     "ref_dok_rm": "2024/25",
+     "ref_dok_bet": "SoU24",
+     "ref_dok_titel": "Teckenspråkstolkat beslut: Småskalig gårdsförsäljning av alkoholdrycker tillåts ",
+     "ref_dok_subtitel": "",
+     "ref_dok_subtyp": "vo",
+     "ref_dok_dokumentnamn": "Votering"
+    }
+   ]
+  }
+ }
+}

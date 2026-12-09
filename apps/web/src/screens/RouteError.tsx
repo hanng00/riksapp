@@ -9,7 +9,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       className="grid h-full place-items-center p-6 text-center"
     >
       <div className="flex max-w-sm flex-col items-center gap-3">
-        <h1 className="text-xl font-semibold">Telefonen gick inte att öppna</h1>
+        <h1 className="text-xl font-semibold">Det gick inte att öppna</h1>
         <p className="text-muted-foreground">
           {error instanceof Error ? error.message : "Något gick fel."}
         </p>
@@ -18,7 +18,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
             Försök igen
           </Button>
           <Button asChild>
-            <Link to="/">Byt konto</Link>
+            <Link to="/">Till startsidan</Link>
           </Button>
         </div>
       </div>

@@ -2,7 +2,8 @@
 import { queryOptions } from "@tanstack/react-query"
 import { api } from "./api"
 
-const HOUR = 60 * 60 * 1000
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
 
 export const queries = {
   accounts: () =>
@@ -39,6 +40,36 @@ export const queries = {
     queryOptions({
       queryKey: ["posts", id, rm],
       queryFn: () => api.posts(id, rm),
+      staleTime: HOUR,
+    }),
+  feed: (kind?: string) =>
+    queryOptions({
+      queryKey: ["feed", kind ?? "alla"],
+      queryFn: () => api.feed(kind),
+      staleTime: 10 * MINUTE,
+    }),
+  search: (q: string) =>
+    queryOptions({
+      queryKey: ["search", q],
+      queryFn: () => api.search(q),
+      staleTime: HOUR,
+    }),
+  today: () =>
+    queryOptions({
+      queryKey: ["today"],
+      queryFn: api.today,
+      staleTime: 5 * MINUTE,
+    }),
+  case: (dokId: string) =>
+    queryOptions({
+      queryKey: ["case", dokId],
+      queryFn: () => api.case(dokId),
+      staleTime: HOUR,
+    }),
+  dm: (dokId: string) =>
+    queryOptions({
+      queryKey: ["dm", dokId],
+      queryFn: () => api.dm(dokId),
       staleTime: HOUR,
     }),
 }

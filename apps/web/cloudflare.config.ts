@@ -17,6 +17,8 @@ export default defineConfig({
       // Whole debates, written nightly by apps/pipeline. `cf deploy`
       // creates the bucket if it doesn't exist.
       DATA: bindings.r2({ name: "riksapp-data" }), // = BUCKET in @workspace/shared
+      // Lists and full-text search, filled nightly by apps/pipeline.
+      SEARCH: bindings.d1({ name: "riksapp-search" }), // = SEARCH_DB in @workspace/shared
       DEFAULT_RM: bindings.text(""),
     },
   },

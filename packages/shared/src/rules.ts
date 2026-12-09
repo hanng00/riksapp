@@ -6,7 +6,8 @@
 import type { VoteChoice, VoteTotals } from "./schemas.ts"
 
 const TAG = /<[^>]+>/g
-const NOISE = /^\((Applåder|Beslut fattades under § \d+\.)\)$/
+const NOISE =
+  /^\((Applåder|Beslut fattades under § \d+\.|[A-ZÅÄÖ ]*TALMANNEN:.*)\)$/
 const SALUTATION = /^(Herr|Fru) talman!\s*/
 
 const ENTITIES: Record<string, string> = {
@@ -16,9 +17,27 @@ const ENTITIES: Record<string, string> = {
   quot: '"',
   apos: "'",
   nbsp: " ",
+  aring: "å",
+  auml: "ä",
+  ouml: "ö",
+  Aring: "Å",
+  Auml: "Ä",
+  Ouml: "Ö",
+  eacute: "é",
+  uuml: "ü",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  laquo: "«",
+  raquo: "»",
+  rsquo: "’",
+  lsquo: "‘",
+  rdquo: "”",
+  ldquo: "“",
+  shy: "",
 }
 
-/** Minimal HTML entity decoding: Workers have no DOM. */
+/** HTML entity decoding for the entities Riksdagen uses: Workers have no DOM. */
 export function decodeEntities(s: string): string {
   return s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e: string) => {
     if (e[0] === "#") {
@@ -28,7 +47,7 @@ export function decodeEntities(s: string): string {
           : parseInt(e.slice(1), 10)
       return Number.isFinite(code) ? String.fromCodePoint(code) : m
     }
-    return ENTITIES[e.toLowerCase()] ?? m
+    return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? m
   })
 }
 
@@ -130,3 +149,42 @@ export function isRebel(vote: VoteChoice, line: VoteChoice | null): boolean {
 export function replyDelayDays(asked: string, answered: string): number {
   return Math.round((Date.parse(answered) - Date.parse(asked)) / 86_400_000)
 }
+
+/**
+ * Whether a wait for an answer ran over the summer break, when the chamber
+ * doesn't meet (late June to mid-August), so a slow answer is read fairly.
+ */
+export function spansSummerBreak(asked: string, answered: string): boolean {
+  for (
+    let y = Number(asked.slice(0, 4));
+    y <= Number(answered.slice(0, 4));
+    y++
+  ) {
+    const midsummer = `${y}-07-15`
+    if (asked <= midsummer && midsummer <= answered) return true
+  }
+  return false
+}
+
+/** Committee codes → names, e.g. "SoU" → "Socialutskottet". */
+const COMMITTEES: Record<string, string> = {
+  AU: "Arbetsmarknadsutskottet",
+  CU: "Civilutskottet",
+  FiU: "Finansutskottet",
+  FöU: "Försvarsutskottet",
+  JuU: "Justitieutskottet",
+  KU: "Konstitutionsutskottet",
+  KrU: "Kulturutskottet",
+  MJU: "Miljö- och jordbruksutskottet",
+  NU: "Näringsutskottet",
+  SkU: "Skatteutskottet",
+  SfU: "Socialförsäkringsutskottet",
+  SoU: "Socialutskottet",
+  TU: "Trafikutskottet",
+  UbU: "Utbildningsutskottet",
+  UU: "Utrikesutskottet",
+  UFöU: "Sammansatta utrikes- och försvarsutskottet",
+  EUN: "EU-nämnden",
+}
+
+export const committeeName = (code: string) => COMMITTEES[code] ?? code

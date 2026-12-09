@@ -141,3 +141,12 @@ export function summarize(d: Debate): DebateSummary {
     },
   }
 }
+
+/** Debates → which debates each document was debated in (see `debatesByDocKey`). */
+export function debatesByDoc(
+  debates: Pick<Debate, "id" | "bet">[]
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const d of debates) if (d.bet) (out[d.bet] ??= []).push(d.id)
+  return out
+}

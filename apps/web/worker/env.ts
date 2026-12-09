@@ -4,6 +4,8 @@ import { Riksmote, riksmoteFor } from "@workspace/shared"
 export interface Bindings {
   /** Whole debates written nightly by apps/pipeline. */
   DATA: R2Bucket
+  /** Reports, propositions and questions, searchable; filled nightly by apps/pipeline. */
+  SEARCH: D1Database
   /** Riksmöte used when a request names none. Empty means the current one. */
   DEFAULT_RM: string
 }

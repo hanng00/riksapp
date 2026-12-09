@@ -12,8 +12,10 @@ export const TTL = {
   forever: 60 * 60 * 24 * 365,
   /** The full MP list. */
   day: 60 * 60 * 24,
-  /** Per-MP lists (speeches, votes, motions). */
+  /** Per-MP lists (speeches, votes, motions) and document links. */
   hour: 60 * 60,
+  /** What happened in the chamber today. */
+  minutes: 60 * 10,
 } as const
 
 /** The part of ExecutionContext we use; Hono's and workerd's types differ. */
@@ -95,4 +97,24 @@ export async function fetchJson<S extends z.ZodType>(
 ): Promise<z.infer<S>> {
   const text = await fetchText(url, ttl, ctx)
   return schema.parse(JSON.parse(text.replace(/^\uFEFF/, "")))
+}
+
+/**
+ * Answer with JSON we assembled, through the edge cache: the same URL gets
+ * the same answer for `ttl` seconds without asking Riksdagen again.
+ */
+export async function cachedJson(
+  url: string,
+  ttl: number,
+  ctx: Background,
+  build: () => Promise<unknown>
+): Promise<Response> {
+  const cache = caches.default
+  const hit = await cache.match(url)
+  if (hit) return hit
+  const res = Response.json(await build(), {
+    headers: { "Cache-Control": `public, max-age=${ttl}` },
+  })
+  ctx.waitUntil(cache.put(url, res.clone()))
+  return res
 }

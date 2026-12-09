@@ -1,0 +1,202 @@
+{
+ "dokumentstatus": {
+  "dokument": {
+   "hangar_id": "5235917",
+   "dok_id": "HC023322",
+   "rm": "2024/25",
+   "beteckning": "3322",
+   "typ": "mot",
+   "subtyp": "Kommittémotion",
+   "doktyp": "mot",
+   "typrubrik": "Motion 2024/25:3322 av Karin Rågsjö m.fl. (V)",
+   "dokumentnamn": "Motion",
+   "debattnamn": "Motion",
+   "tempbeteckning": "035",
+   "organ": "SoU",
+   "mottagare": "",
+   "nummer": "3322",
+   "slutnummer": "0",
+   "datum": "2025-02-04 00:00:00",
+   "systemdatum": "2025-04-23 16:16:32",
+   "publicerad": "2025-02-04 00:00:00",
+   "titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+   "subtitel": "av Karin Rågsjö m.fl. (V)",
+   "status": "Klar",
+   "htmlformat": "html",
+   "relaterat_id": "",
+   "source": "Filur",
+   "sourceid": "c25c5811-6698-4873-8339-411141b21a70",
+   "dokument_url_text": "https://data.riksdagen.se/dokument/HC023322/text",
+   "dokument_url_html": "https://data.riksdagen.se/dokument/HC023322",
+   "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HC023322",
+   "html": ""
+  },
+  "dokforslag": {
+   "forslag": {
+    "nummer": "1",
+    "beteckning": "",
+    "lydelse": "Riksdagen avslår proposition 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker.",
+    "lydelse2": "",
+    "utskottet": "Avslag",
+    "kammaren": "Avslag",
+    "behandlas_i": "2024/25:SoU24",
+    "behandlas_i_punkt": "",
+    "kammarbeslutstyp": "",
+    "intressent": "SoU",
+    "avsnitt": "",
+    "grundforfattning": "",
+    "andringsforfattning": ""
+   }
+  },
+  "dokaktivitet": {
+   "aktivitet": [
+    {
+     "kod": "INL",
+     "namn": "Inlämnad",
+     "datum": "2025-02-04 13:12:30",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    },
+    {
+     "kod": "Granskad",
+     "namn": "Granskad",
+     "datum": "2025-02-07 14:18:27",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    },
+    {
+     "kod": "B",
+     "namn": "Bordlagd",
+     "datum": "2025-02-10 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    },
+    {
+     "kod": "HÄN",
+     "namn": "Hänvisad",
+     "datum": "2025-02-11 00:00:00",
+     "status": "inträffat",
+     "ordning": "0",
+     "process": "behandling"
+    }
+   ]
+  },
+  "dokintressent": {
+   "intressent": [
+    {
+     "intressent_id": "0246927519019",
+     "namn": "Karin Rågsjö",
+     "partibet": "V",
+     "ordning": "1",
+     "roll": "undertecknare"
+    },
+    {
+     "intressent_id": "0890152141226",
+     "namn": "Nadja Awad",
+     "partibet": "V",
+     "ordning": "2",
+     "roll": "undertecknare"
+    },
+    {
+     "intressent_id": "0198917587520",
+     "namn": "Maj Karlsson",
+     "partibet": "V",
+     "ordning": "3",
+     "roll": "undertecknare"
+    },
+    {
+     "intressent_id": "048561486727",
+     "namn": "Isabell Mixter",
+     "partibet": "V",
+     "ordning": "4",
+     "roll": "undertecknare"
+    },
+    {
+     "intressent_id": "07012286624",
+     "namn": "Daniel Riazat",
+     "partibet": "V",
+     "ordning": "5",
+     "roll": "undertecknare"
+    },
+    {
+     "intressent_id": "0228027853620",
+     "namn": "Vasiliki Tsouplaki",
+     "partibet": "V",
+     "ordning": "6",
+     "roll": "undertecknare"
+    }
+   ]
+  },
+  "dokuppgift": {
+   "uppgift": [
+    {
+     "kod": "motgrund",
+     "namn": "Motionsgrund",
+     "text": "Proposition 2024/25:86",
+     "dok_id": "HC023322",
+     "systemdatum": "2025-04-23 16:16:14"
+    },
+    {
+     "kod": "motkat",
+     "namn": "Motionskategori",
+     "text": "Följdmotion",
+     "dok_id": "HC023322",
+     "systemdatum": "2025-04-23 16:16:14"
+    },
+    {
+     "kod": "statustext",
+     "namn": "statustext",
+     "text": "Ärendet är avslutat",
+     "dok_id": "HC023322",
+     "systemdatum": "2025-05-21 17:43:40"
+    },
+    {
+     "kod": "tilldelat",
+     "namn": "Tilldelat",
+     "text": "Socialutskottet",
+     "dok_id": "HC023322",
+     "systemdatum": "2025-04-23 16:16:14"
+    }
+   ]
+  },
+  "dokbilaga": {
+   "bilaga": [
+    {
+     "dok_id": "HC023322",
+     "subtitel": "av Karin Rågsjö m.fl. (V)",
+     "filnamn": "mot_202425__3322.pdf",
+     "filstorlek": "86754",
+     "filtyp": "pdf",
+     "titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "fil_url": "https://data.riksdagen.se/fil/066339C4-1EDE-4BD2-A300-DE9860C34E7F"
+    },
+    {
+     "dok_id": "HC023322",
+     "subtitel": "av Karin Rågsjö m.fl. (V)",
+     "filnamn": "mot_202425__3322.docx",
+     "filstorlek": "72638",
+     "filtyp": "docx",
+     "titel": "med anledning av prop. 2024/25:86 Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+     "fil_url": "https://data.riksdagen.se/fil/A315F0FE-3DA7-42A5-A274-4212B671E342"
+    }
+   ]
+  },
+  "dokreferens": {
+   "referens": {
+    "referenstyp": "behandlas_i",
+    "uppgift": "2024/25:SoU24",
+    "ref_dok_id": "HC01SoU24",
+    "ref_dok_typ": "bet",
+    "ref_dok_rm": "2024/25",
+    "ref_dok_bet": "SoU24",
+    "ref_dok_titel": "Bättre förutsättningar för besöksnäringen i fråga om småskalig produktion av alkoholdrycker",
+    "ref_dok_subtitel": "",
+    "ref_dok_subtyp": "bet",
+    "ref_dok_dokumentnamn": "Betänkande"
+   }
+  }
+ }
+}

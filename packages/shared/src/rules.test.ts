@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  decodeEntities,
+  spansSummerBreak,
   chatId,
   isRebel,
   partyLine,
@@ -37,6 +39,12 @@ test("speechParagraphs strips salutation and stage directions", () => {
     "<p>Herr talman! Hej&nbsp;där.</p><p>(Applåder)</p><p>Slut.</p>"
   )
   assert.deepEqual(r, { paras: ["Hej där.", "Slut."], applause: true })
+  assert.deepEqual(
+    speechParagraphs(
+      "<p>Svar.</p><p>(ANDRE VICE TALMANNEN: Det är alltså Marie Olsson som har ställt interpellationen.)</p>"
+    ).paras,
+    ["Svar."]
+  )
 })
 
 test("partyLine and isRebel", () => {
@@ -121,4 +129,16 @@ test("toDebates groups speeches by protocol and heading, skipping non-debates", 
     [1, 2]
   )
   assert.equal(debates[0]!.bet, "HC01KrU11")
+})
+
+test("spansSummerBreak: a wait from June to August ran over the break", () => {
+  assert.equal(spansSummerBreak("2026-06-17", "2026-08-11"), true)
+  assert.equal(spansSummerBreak("2026-05-13", "2026-05-20"), false)
+})
+
+test("decodeEntities handles Swedish letters in either case", () => {
+  assert.equal(
+    decodeEntities("f&ouml;rslag &Aring;r&#160;1"),
+    "förslag År\u00a01"
+  )
 })
