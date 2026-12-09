@@ -9,7 +9,8 @@ export default defineConfig({
     observability: { enabled: true },
     exports: {
       // 04:30 Swedish winter time, after Riksdagen rebuilds its zips.
-      // Start by hand from the dashboard with {"rms": ["2023/24"]} to backfill.
+      // Fills in the two previous riksmöten by itself. For older years, start
+      // it by hand from the dashboard with {"rms": ["2023/24"]}.
       Ingest: exports.workflow({
         name: "riksapp-ingest",
         schedules: "30 3 * * *",

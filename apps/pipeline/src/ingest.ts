@@ -31,7 +31,7 @@ import {
   upsertParams,
   upstream,
   debateKey,
-  riksmoteFor,
+  riksmotenToRun,
   Riksmote,
   rawZipKey,
   silverSpeechesKey,
@@ -47,7 +47,10 @@ import {
 import { unzipFiles } from "./unzip.ts"
 
 export type IngestParams = {
-  /** Riksmöten to ingest, e.g. ["2023/24", "2024/25"]. Default: the current one. */
+  /**
+   * Riksmöten to ingest, e.g. ["2023/24", "2024/25"]. Default: the current
+   * one and the earlier ones not yet indexed (see riksmotenToRun).
+   */
   rms?: string[]
   /** Rebuild silver and gold even if the zip hasn't changed (after a code change). */
   force?: boolean
@@ -102,7 +105,11 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
   async run(event: WorkflowEvent<IngestParams | string>, step: WorkflowStep) {
     const params = paramsOf(event.payload)
     const rms = (
-      params.rms?.length ? params.rms : [riksmoteFor(new Date())]
+      params.rms?.length
+        ? params.rms
+        : await step.do("riksmöten to run", async () =>
+            riksmotenToRun(new Date(), await this.indexed())
+          )
     ).map((rm) => Riksmote.parse(rm))
     const results = []
     for (const rm of rms)
@@ -126,7 +133,12 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
       await this.env.DATA.put(key, res.body)
       return { key, size, changed: true }
     })
-    if (!bronze.changed && !force) return { rm, bronze }
+    // by-doc.json is the newest gold file: a year built before it existed
+    // is rebuilt once, even if its zip hasn't changed.
+    const hasByDoc = await step.do(`${rm} gold: has by-doc.json`, async () =>
+      Boolean(await this.env.DATA.head(debatesByDocKey(rm)))
+    )
+    if (!bronze.changed && !force && hasByDoc) return { rm, bronze }
 
     const built = await step.do(`${rm} silver + gold`, async () => {
       const zip = await this.env.DATA.get(bronze.key)
@@ -178,6 +190,18 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
       return counts
     })
     return { rm, bronze, ...built }
+  }
+
+  /** The riksmöten in the search index; none before the first run. */
+  private async indexed(): Promise<string[]> {
+    try {
+      const { results } = await this.env.SEARCH.prepare(
+        "SELECT DISTINCT rm FROM docs"
+      ).all<{ rm: string }>()
+      return results.map((r) => r.rm)
+    } catch {
+      return []
+    }
   }
 
   /**
