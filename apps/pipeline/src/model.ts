@@ -31,6 +31,9 @@ import {
   writeSourceFile,
   writeVote,
   type Statement,
+  rawKey,
+  rawPrefix,
+  staleCopies,
 } from "@workspace/store"
 import { unzipFiles } from "./unzip.ts"
 
@@ -42,10 +45,6 @@ const CONCURRENCY = 4
 
 /** Statements per D1 batch: one transaction, well inside D1's 30 s limit. */
 const BATCH = 500
-
-/** `raw/votering/votering-202425.json.zip@20261103T065229.zip`: one copy per change. */
-export const rawKey = (e: CatalogEntry) =>
-  `raw/${e.dataset}/${e.file}@${e.updated.replace(/-|:/g, "").replace(" ", "T")}.zip`
 
 /** Which of the model's zips Riksdagen rebuilt since we last loaded them. */
 export async function changedFiles(
@@ -141,6 +140,14 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
         }) as D1PreparedStatement[]
       ).then(() => true)
     )
+
+    // Only after the load is recorded: a failed load keeps its older copies.
+    await step.do("raw: drop old copies", async () => {
+      const listed = await this.env.DATA.list({ prefix: rawPrefix(file) })
+      const stale = staleCopies(listed.objects.map((o) => o.key))
+      if (stale.length) await this.env.DATA.delete(stale)
+      return stale.length
+    })
     return { file: file.file, ...loaded }
   }
 
