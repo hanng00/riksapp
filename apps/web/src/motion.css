@@ -1,0 +1,115 @@
+/*
+ * Motion that makes RiksApp feel like an app: screens push and pop like a
+ * phone's, desktop's open conversation cross-fades, and results grow in.
+ * The router tags each navigation "push", "pop" or "swap" (src/router.tsx).
+ */
+
+/* The phone frame stays put; only the panes move. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(conversation),
+::view-transition-group(list) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Phone: one pane at a time, pushed in from the right and popped back. */
+@media (max-width: 767px) {
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    mix-blend-mode: normal;
+  }
+  html:active-view-transition-type(push) {
+    &::view-transition-new(conversation) {
+      animation: 320ms cubic-bezier(0.32, 0.72, 0, 1) both slide-from-right;
+    }
+    &::view-transition-old(list) {
+      animation: 320ms cubic-bezier(0.32, 0.72, 0, 1) both recede-left;
+    }
+  }
+  html:active-view-transition-type(pop) {
+    /* The leaving screen slides out over the list, as on a phone. */
+    &::view-transition-group(conversation) {
+      z-index: 1;
+    }
+    &::view-transition-old(conversation) {
+      animation: 280ms cubic-bezier(0.32, 0.72, 0, 1) both slide-to-right;
+    }
+    &::view-transition-new(list) {
+      animation: 280ms cubic-bezier(0.32, 0.72, 0, 1) both return-from-left;
+    }
+    /* The browser's back button can repaint before the snapshot: no ghost. */
+    &::view-transition-old(list) {
+      animation: none;
+      opacity: 0;
+    }
+  }
+}
+
+/* Desktop: the list stays; the conversation beside it fades to the next. */
+@media (min-width: 768px) {
+  ::view-transition-old(list),
+  ::view-transition-new(list) {
+    animation: none;
+  }
+  ::view-transition-old(conversation) {
+    animation: 120ms ease-out both fade-out;
+  }
+  ::view-transition-new(conversation) {
+    animation: 220ms ease-out 60ms both rise-in;
+  }
+}
+
+@keyframes slide-from-right {
+  from { transform: translateX(100%); }
+}
+@keyframes slide-to-right {
+  to { transform: translateX(100%); }
+}
+@keyframes recede-left {
+  to { transform: translateX(-25%); filter: brightness(0.9); }
+}
+@keyframes return-from-left {
+  from { transform: translateX(-25%); filter: brightness(0.9); }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* A result bar grows from nothing to its share. */
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+}
+.animate-grow-x {
+  transform-origin: left;
+  animation: grow-x 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Something pressed gives a little, like a native list row. */
+.press {
+  transition: transform 120ms ease-out, background-color 150ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.press:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

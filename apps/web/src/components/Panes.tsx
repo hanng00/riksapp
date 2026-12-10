@@ -15,6 +15,7 @@ export function ListPane({
 }) {
   return (
     <aside
+      style={{ viewTransitionName: "list" }}
       className={cn(
         "flex w-full min-w-0 flex-col md:w-[380px] md:shrink-0 md:border-r lg:w-[420px]",
         hidden && "hidden md:flex"
@@ -34,6 +35,7 @@ export function ConversationPane({
 }) {
   return (
     <section
+      style={{ viewTransitionName: "conversation" }}
       className={cn(
         "min-w-0 flex-1 flex-col bg-wallpaper",
         open ? "flex" : "hidden md:flex"

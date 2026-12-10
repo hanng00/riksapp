@@ -120,6 +120,13 @@ const routeTree = rootRoute.addChildren([
   phoneRoute.addChildren([chatRoute]),
 ])
 
+/** Deeper paths are further in: "/" → "/arende/x" pushes, back pops. */
+function direction(from: string, to: string) {
+  const depth = (p: string) => p.split("/").filter(Boolean).length
+  const d = depth(to) - depth(from)
+  return d > 0 ? "push" : d < 0 ? "pop" : "swap"
+}
+
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({
     routeTree,
@@ -128,6 +135,13 @@ export function createAppRouter(queryClient: QueryClient) {
     // TanStack Query owns freshness; the router just asks it.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
+    // Screens push and pop like a phone's; motion.css says how.
+    defaultViewTransition: {
+      types: ({ fromLocation, toLocation, pathChanged }) =>
+        fromLocation && pathChanged
+          ? [direction(fromLocation.pathname, toLocation.pathname)]
+          : false,
+    },
   })
 }
 

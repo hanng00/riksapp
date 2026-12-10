@@ -129,7 +129,7 @@ function ChatRow({
     <Link
       to="/$iid/chats/$chatId"
       params={{ iid: owner.id, chatId: item.id }}
-      className="flex min-h-[72px] items-center gap-3 px-4 py-2.5 hover:bg-muted data-[status=active]:bg-muted"
+      className="press flex min-h-[72px] items-center gap-3 px-4 py-2.5 hover:bg-muted data-[status=active]:bg-muted"
     >
       <span className="relative shrink-0">
         <ChatIcon faces={minister ? [minister] : others} owner={owner} />

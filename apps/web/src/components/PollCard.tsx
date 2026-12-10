@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { partyLine, type CasePoint, type VoteChoice } from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -93,7 +93,7 @@ export function PollCard({
         </button>
       </p>
       {proposalOpen && (
-        <p className="mt-2 rounded-lg bg-muted p-2.5 text-sm">
+        <p className="mt-2 animate-in rounded-lg bg-muted p-2.5 text-sm duration-200 fade-in-0 slide-in-from-top-1">
           {point.proposal}
         </p>
       )}
@@ -124,7 +124,7 @@ export function PollCard({
                 key={o.choice}
                 type="button"
                 onClick={() => choose(o.choice)}
-                className="flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-muted"
+                className="press flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-muted"
               >
                 <span
                   aria-hidden
@@ -148,7 +148,7 @@ export function PollCard({
           </button>
         </fieldset>
       ) : (
-        <div className="mt-3 flex flex-col gap-3">
+        <div className="mt-3 flex animate-in flex-col gap-3 duration-300 fade-in-0">
           {options.map((o) => {
             const n = total(o.choice)
             const parties = partiesFor(o.choice)
@@ -161,11 +161,13 @@ export function PollCard({
                       DU
                     </span>
                   )}
-                  <b className="tabular-nums">{formatNumber(n)}</b>
+                  <b className="tabular-nums">
+                    <CountUp to={n} />
+                  </b>
                 </p>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full"
+                    className="animate-grow-x h-full rounded-full"
                     style={{
                       width: `${present ? (n / present) * 100 : 0}%`,
                       backgroundColor: voteColor(o.choice),
@@ -258,7 +260,7 @@ function Footnotes({
         )}
       </p>
       {notesOpen && (
-        <ul className="mt-1 list-disc pl-4">
+        <ul className="mt-1 animate-in list-disc pl-4 duration-200 fade-in-0 slide-in-from-top-1">
           {point.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
@@ -267,4 +269,21 @@ function Footnotes({
       {membersOpen && point.voteId && <VoteMembers voteId={point.voteId} />}
     </div>
   )
+}
+
+/** A number that counts up from 0 when it first shows, like a result coming in. */
+function CountUp({ to, ms = 600 }: { to: number; ms?: number }) {
+  const [n, setN] = useState(() =>
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? to : 0
+  )
+  useEffect(() => {
+    const start = performance.now()
+    let frame = requestAnimationFrame(function tick(now) {
+      const t = Math.min(1, (now - start) / ms)
+      setN(Math.round(to * (1 - (1 - t) ** 3)))
+      if (t < 1) frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [to, ms])
+  return formatNumber(n)
 }
