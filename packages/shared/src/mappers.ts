@@ -2,6 +2,12 @@
  * Raw Riksdagen records → RiksApp domain objects. Pure functions, so the
  * Worker routes stay thin and the rules are testable without the network.
  */
+import type {
+  DeviationRow,
+  PartyVoteRow,
+  RostRow,
+  VoteFactRow,
+} from "@workspace/domain"
 import type { RawPerson, RawReportVote, RawSpeech } from "./riksdagen.ts"
 import {
   chatId,
@@ -18,6 +24,7 @@ import type {
   DebateVote,
   Message,
   Speaker,
+  VoteDetail,
 } from "./schemas.ts"
 
 export const chatKind = (
@@ -149,4 +156,37 @@ export function debatesByDoc(
   const out: Record<string, string[]> = {}
   for (const d of debates) if (d.bet) (out[d.bet] ??= []).push(d.id)
   return out
+}
+
+/** One vote's facts and members, as the store reads them → "Se röster". */
+export function toVoteDetail(v: {
+  fact: VoteFactRow
+  parties: PartyVoteRow[]
+  members: Pick<RostRow, "intressent_id" | "namn" | "parti" | "rost">[]
+  deviations: DeviationRow[]
+}): VoteDetail {
+  const deviated = new Set(v.deviations.map((d) => d.intressent_id))
+  const broke = new Set(v.deviations.map((d) => d.parti))
+  const { votering_id, margin, absentCouldChange, ...totals } = v.fact
+  return {
+    id: votering_id,
+    totals,
+    margin,
+    absentCouldChange,
+    parties: [...v.parties]
+      .sort((a, b) => Number(broke.has(b.parti)) - Number(broke.has(a.parti)))
+      .map((p) => ({
+        party: p.parti,
+        line: p.line,
+        members: v.members
+          .filter((m) => m.parti === p.parti)
+          .map((m) => ({
+            id: m.intressent_id,
+            name: m.namn,
+            vote: m.rost,
+            deviated: deviated.has(m.intressent_id),
+          }))
+          .sort((a, b) => Number(b.deviated) - Number(a.deviated)),
+      })),
+  }
 }

@@ -15,8 +15,8 @@ export default defineConfig(({ command }) => ({
       config:
         command === "serve"
           ? (c) => {
-              const search = c.worker.env?.SEARCH
-              if (search?.type === "d1") search.id ??= "riksapp-search-local"
+              const db = c.worker.env?.DB
+              if (db?.type === "d1") db.id ??= "riksapp-local"
               return c
             }
           : undefined,

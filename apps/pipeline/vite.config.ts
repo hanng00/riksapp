@@ -3,7 +3,7 @@ import { defineConfig } from "vite"
 
 // Share local storage with apps/web, so `pnpm dev` there shows what this
 // Workflow wrote. D1 databases are kept per Worker unless they have an id,
-// so in dev both Workers give the search index the same one.
+// so in dev both Workers give the database the same one.
 export default defineConfig(({ command }) => ({
   plugins: [
     cloudflare({
@@ -13,8 +13,8 @@ export default defineConfig(({ command }) => ({
       config:
         command === "serve"
           ? (c) => {
-              const search = c.worker.env?.SEARCH
-              if (search?.type === "d1") search.id ??= "riksapp-search-local"
+              const db = c.worker.env?.DB
+              if (db?.type === "d1") db.id ??= "riksapp-local"
               return c
             }
           : undefined,

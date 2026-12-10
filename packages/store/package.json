@@ -1,0 +1,21 @@
+{
+  "name": "@workspace/store",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "The only code that knows SQL and storage keys: D1 migrations, writes and reads of @workspace/domain rows.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --no-warnings --test src/*.test.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~6.0.2"
+  },
+  "dependencies": {
+    "@workspace/domain": "workspace:*"
+  }
+}

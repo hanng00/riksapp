@@ -1,0 +1,22 @@
+{
+  "name": "@workspace/riksdagen",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "The only code that knows Riksdagen's open-data formats: its dataset catalog and bulk files, mapped to @workspace/domain rows.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~6.0.2"
+  },
+  "dependencies": {
+    "@workspace/domain": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

@@ -15,7 +15,9 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
+    "@workspace/domain": "workspace:*",
     "@workspace/shared": "workspace:*",
+    "@workspace/store": "workspace:*",
     "@workspace/ui": "workspace:*",
     "hono": "^5.0.0",
     "lucide-react": "^1.89.0",

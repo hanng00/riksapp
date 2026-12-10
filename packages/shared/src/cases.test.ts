@@ -3,26 +3,17 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import {
   caseSources,
-  htmlParagraphs,
   firstMotionPerParty,
   partyFirstSpeeches,
   partyTable,
   protocolVotes,
-  splitRole,
   toCase,
   toDmQuestion,
 } from "./cases.ts"
 import { RawDocStatus } from "./riksdagen.ts"
 import type { Debate, Message } from "./schemas.ts"
-import {
-  ftsQuery,
-  latestPerPair,
-  statusFields,
-  toIndexRow,
-  toStories,
-  type IndexRow,
-} from "./search.ts"
-import { RawListedDoc } from "./riksdagen.ts"
+import type { IndexRow } from "@workspace/domain"
+import { ftsQuery, latestPerPair, toStories } from "./search.ts"
 
 // Real records from data.riksdagen.se: SoU24 2024/25 (gårdsförsäljning),
 // its proposition and a motion, and written question 2025/26:811 with its answer.
@@ -105,22 +96,6 @@ test("firstMotionPerParty keeps every party's earliest motion", () => {
   assert.deepEqual(parties, ["V", "C", "M"])
 })
 
-test("splitRole separates a minister's title from their name", () => {
-  assert.deepEqual(splitRole("Finansminister Elisabeth Svantesson"), {
-    role: "Finansminister",
-    name: "Elisabeth Svantesson",
-  })
-  assert.deepEqual(
-    splitRole(
-      "Minister för internationellt utvecklingssamarbete och utrikeshandel Benjamin Dousa"
-    ),
-    {
-      role: "Minister för internationellt utvecklingssamarbete och utrikeshandel",
-      name: "Benjamin Dousa",
-    }
-  )
-})
-
 test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
   const report = status("HC01SoU24")
   const sources = caseSources(report)
@@ -170,6 +145,9 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
   assert.deepEqual(p1.against, { nr: "1", parties: ["S", "V", "MP"] })
   assert.equal(p1.winner, "utskottet")
   assert.equal(p1.preliminary[0]!.winner, "res. 1")
+  // 154 Ja to 129 Nej, with 47 away: enough to have turned it.
+  assert.equal(p1.voteId, "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE")
+  assert.deepEqual(p1.margin, { margin: 25, absentCouldChange: true })
   assert.deepEqual(
     c.timeline.map((s) => s.label),
     [
@@ -221,50 +199,6 @@ test("toDmQuestion answers an interpellation with the minister's speech in the d
     ["other"]
   )
   assert.equal(q.answer!.days, 49)
-})
-
-test("statusFields reads Riksdagen's status lines", () => {
-  assert.deepEqual(
-    statusFields(
-      "<dl><dt>Debatt</dt> <dd>2025-04-23</dd><dt>Beslut</dt> <dd>2025-04-23</dd></dl>"
-    ),
-    { Debatt: "2025-04-23", Beslut: "2025-04-23" }
-  )
-})
-
-test("toIndexRow keeps a question's asker, minister and words for search", () => {
-  const row = toIndexRow(
-    RawListedDoc.parse({
-      dok_id: "HD111016",
-      rm: "2025/26",
-      doktyp: "fr",
-      titel: "Transnationellt förtryck",
-      undertitel: "Markus Wiechel (SD)",
-      datum: "2026-09-10",
-      status: "Besvarad",
-      summary:
-        "Fråga 2025/26:1016 Transnationellt förtryck\n av  Markus Wiechel (SD)\n till Utrikesminister Maria Malmer Stenergard (M)\n Under 2026 har tre församlingar …",
-      sokdata: {
-        statusrad:
-          "<dt>Inlämnad</dt> <dd>2026-09-09</dd><dt>Svarsdatum</dt>  <dd>2026-09-16 </dd>",
-      },
-      dokintressent: {
-        intressent: [
-          { roll: "undertecknare", namn: "Markus Wiechel", partibet: "SD" },
-          {
-            roll: "besvaradav",
-            namn: "Utrikesminister Maria Malmer Stenergard",
-            partibet: "M",
-          },
-        ],
-      },
-    })
-  )
-  assert.equal(row.preview, "Under 2026 har tre församlingar …")
-  assert.equal(row.from_name, "Markus Wiechel (SD)")
-  assert.equal(row.to_name, "Maria Malmer Stenergard (M)")
-  assert.equal(row.done, "2026-09-16")
-  assert.equal(row.people, "Markus Wiechel (SD) Maria Malmer Stenergard (M)")
 })
 
 test("ftsQuery makes every word a literal of at least three characters", () => {
@@ -337,14 +271,5 @@ test("toStories leads with votes, then the day's biggest debate and new document
       ["debate", "2 anföranden", "HE01FiU1"],
       ["ip", "1 ny, bl.a. från Rebecka Le Moine (MP)", "HE10200"],
     ]
-  )
-})
-
-test("htmlParagraphs keeps inline spans in one paragraph", () => {
-  assert.deepEqual(
-    htmlParagraphs(
-      "<p><span>Karin Sundin</span> <span>har frågat mig</span></p><ul><li>Ett</li></ul>"
-    ),
-    ["Karin Sundin har frågat mig", "Ett"]
   )
 })

@@ -1,7 +1,8 @@
 /**
  * RiksApp's Worker. It serves the web app's static files and owns every /api
  * route, each assembled live from data.riksdagen.se and edge-cached, or read
- * from what apps/pipeline stores nightly (debates in R2, the index in D1).
+ * from what apps/pipeline stores nightly (debates in R2; the model, its vote
+ * facts and the search index in D1).
  */
 import { Hono } from "hono"
 import { ZodError } from "zod"
@@ -12,6 +13,7 @@ import { chats } from "./routes/chats.ts"
 import { dms } from "./routes/dms.ts"
 import { feed } from "./routes/feed.ts"
 import { photos } from "./routes/photos.ts"
+import { votes } from "./routes/votes.ts"
 import { UpstreamError } from "./upstream.ts"
 
 const app = new Hono<AppEnv>().basePath("/api")
@@ -22,6 +24,7 @@ app.route("/accounts", chats)
 app.route("/photo", photos)
 app.route("/cases", cases)
 app.route("/dms", dms)
+app.route("/votes", votes)
 app.route("/", feed)
 
 app.notFound((c) => c.json({ error: "No such API route" }, 404))

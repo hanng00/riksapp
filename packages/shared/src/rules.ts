@@ -3,53 +3,12 @@
  * prototype scripts (riksdagschatten/build_chat.py and build_people.py) so the
  * live Worker and the nightly job agree.
  */
-import type { VoteChoice, VoteTotals } from "./schemas.ts"
+import { decodeEntities } from "@workspace/domain"
 
 const TAG = /<[^>]+>/g
 const NOISE =
   /^\((Applåder|Beslut fattades under § \d+\.|[A-ZÅÄÖ ]*TALMANNEN:.*)\)$/
 const SALUTATION = /^(Herr|Fru) talman!\s*/
-
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  aring: "å",
-  auml: "ä",
-  ouml: "ö",
-  Aring: "Å",
-  Auml: "Ä",
-  Ouml: "Ö",
-  eacute: "é",
-  uuml: "ü",
-  ndash: "–",
-  mdash: "—",
-  hellip: "…",
-  laquo: "«",
-  raquo: "»",
-  rsquo: "’",
-  lsquo: "‘",
-  rdquo: "”",
-  ldquo: "“",
-  shy: "",
-}
-
-/** HTML entity decoding for the entities Riksdagen uses: Workers have no DOM. */
-export function decodeEntities(s: string): string {
-  return s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e: string) => {
-    if (e[0] === "#") {
-      const code =
-        e[1] === "x" || e[1] === "X"
-          ? parseInt(e.slice(2), 16)
-          : parseInt(e.slice(1), 10)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : m
-    }
-    return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? m
-  })
-}
 
 /** Speech HTML → paragraphs, without "Herr talman!" and stage directions. */
 export function speechParagraphs(html: string | null | undefined): {
@@ -124,25 +83,6 @@ export function threadReplies(
     out.set(s.nr, replyTo)
   }
   return out
-}
-
-/** The party line: the most common choice among members who were present. */
-export function partyLine(counts: VoteTotals): VoteChoice | null {
-  let best: VoteChoice | null = null
-  let n = 0
-  for (const k of ["Ja", "Nej", "Avstår"] as const) {
-    const c = counts[k] ?? 0
-    if (c > n) {
-      best = k
-      n = c
-    }
-  }
-  return best
-}
-
-/** "Broke with the party": voted, and not with the party line. */
-export function isRebel(vote: VoteChoice, line: VoteChoice | null): boolean {
-  return vote !== "Frånvarande" && line !== null && vote !== line
 }
 
 /** Days between asking and answering ("answered after 76 days"). */

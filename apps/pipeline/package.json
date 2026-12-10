@@ -11,7 +11,10 @@
     "deploy": "cf deploy"
   },
   "dependencies": {
+    "@workspace/domain": "workspace:*",
+    "@workspace/riksdagen": "workspace:*",
     "@workspace/shared": "workspace:*",
+    "@workspace/store": "workspace:*",
     "fflate": "^0.8.4"
   },
   "devDependencies": {

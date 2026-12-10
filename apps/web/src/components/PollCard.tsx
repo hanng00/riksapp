@@ -4,6 +4,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { PartyFaces } from "@/components/PartyFaces"
 import { Term } from "@/components/Term"
+import { VoteMembers } from "@/components/VoteMembers"
 import { excerpt, formatNumber, voteColor } from "@/lib/riksdag"
 
 type Choice = Exclude<VoteChoice, "Frånvarande">
@@ -205,11 +206,33 @@ function Footnotes({
   onUndo?: () => void
 }) {
   const [notesOpen, setNotesOpen] = useState(false)
+  const [membersOpen, setMembersOpen] = useState(false)
   const absent = point.totals.Frånvarande ?? 0
   return (
     <div className="text-xs text-muted-foreground">
+      {point.margin && (
+        <p className="mb-1 text-sm text-foreground">
+          {point.margin.margin === 0
+            ? "Lika många röstade ja som nej."
+            : `Avgjordes med ${formatNumber(point.margin.margin)} ${point.margin.margin === 1 ? "rösts" : "rösters"} marginal.`}
+          {point.margin.absentCouldChange &&
+            ` De ${formatNumber(absent)} frånvarande hade kunnat ändra utfallet.`}
+        </p>
+      )}
       <p className="flex flex-wrap items-center gap-x-1">
         <span>{formatNumber(absent)} frånvarande</span>
+        {point.voteId && (
+          <>
+            ·
+            <button
+              type="button"
+              onClick={() => setMembersOpen(!membersOpen)}
+              className="underline decoration-dotted underline-offset-2"
+            >
+              {membersOpen ? "Dölj röster" : "Se röster"}
+            </button>
+          </>
+        )}
         {point.notes.length > 0 && (
           <>
             ·
@@ -241,6 +264,7 @@ function Footnotes({
           ))}
         </ul>
       )}
+      {membersOpen && point.voteId && <VoteMembers voteId={point.voteId} />}
     </div>
   )
 }

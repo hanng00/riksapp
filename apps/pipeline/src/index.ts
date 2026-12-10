@@ -5,6 +5,7 @@
  */
 import type { IngestParams } from "./ingest.ts"
 export { Ingest } from "./ingest.ts"
+export { LoadFile } from "./model.ts"
 
 export default {
   async fetch(req, _env, ctx): Promise<Response> {

@@ -29,7 +29,7 @@ const stockholmDay = (d = new Date()) =>
 /** Our own table, written by apps/pipeline: rows are IndexRows. */
 async function rows(c: AppContext, sql: string, ...params: unknown[]) {
   try {
-    const { results } = await c.env.SEARCH.prepare(sql)
+    const { results } = await c.env.DB.prepare(sql)
       .bind(...params)
       .all()
     return results as IndexRow[]

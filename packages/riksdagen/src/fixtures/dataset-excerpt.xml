@@ -1,0 +1,167 @@
+<datasetlista>
+<dataset>
+<namn>anforande</namn>
+<typ>anforande</typ>
+<samling>anforande-202627</samling>
+<rm>2026/27</rm>
+<filnamn>anforande-202627.json.zip</filnamn>
+<storlek>1249317</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 00:15:11</uppdaterad>
+<url>/dataset/anforande/anforande-202627.json.zip</url>
+<description>Anföranden som ledamöter hållit i kammaren.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>dokument</namn>
+<typ>bet</typ>
+<samling>bet-2026-</samling>
+<rm>2026-</rm>
+<filnamn>bet-2026-.json.zip</filnamn>
+<storlek>1214134</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 16:41:43</uppdaterad>
+<url>/dataset/dokument/bet-2026-.json.zip</url>
+<description>Utskottens betänkanden och utlåtanden, inklusive rksdagens beslut, en sammanfattning av voteringsresultaten och Beslut i korthet. I vissa årgångar finns även debatten med i formaten JSON, SQL och XML.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>dokument</namn>
+<typ>bet</typ>
+<samling>bet-2022-2025</samling>
+<rm>2022-2025</rm>
+<filnamn>bet-2022-2025.json.zip</filnamn>
+<storlek>89644765</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-11-03 16:20:43</uppdaterad>
+<url>/dataset/dokument/bet-2022-2025.json.zip</url>
+<description>Utskottens betänkanden och utlåtanden, inklusive rksdagens beslut, en sammanfattning av voteringsresultaten och Beslut i korthet. I vissa årgångar finns även debatten med i formaten JSON, SQL och XML.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>dokument</namn>
+<typ>bet</typ>
+<samling>bet-2018-2021</samling>
+<rm>2018-2021</rm>
+<filnamn>bet-2018-2021.json.zip</filnamn>
+<storlek>93737539</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2025-12-11 16:13:45</uppdaterad>
+<url>/dataset/dokument/bet-2018-2021.json.zip</url>
+<description>Utskottens betänkanden och utlåtanden, inklusive rksdagens beslut, en sammanfattning av voteringsresultaten och Beslut i korthet. I vissa årgångar finns även debatten med i formaten JSON, SQL och XML.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>dokument</namn>
+<typ>mot</typ>
+<samling>mot-2026-</samling>
+<rm>2026-</rm>
+<filnamn>mot-2026-.json.zip</filnamn>
+<storlek>18380917</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 16:41:34</uppdaterad>
+<url>/dataset/dokument/mot-2026-.json.zip</url>
+<description>Motioner från riksdagens ledamöter.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>dokument</namn>
+<typ>Skriftliga frågor</typ>
+<samling>Skriftliga frågor-2026-</samling>
+<rm>2026-</rm>
+<filnamn>Skriftliga frågor-2026-.json.zip</filnamn>
+<storlek>52144</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 16:40:06</uppdaterad>
+<url>/dataset/dokument/Skriftliga frågor-2026-.json.zip</url>
+<description>Skriftliga frågor från ledamöterna till regeringen och svaren på dessa.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>person</namn>
+<typ>Ledamotsdata</typ>
+<samling>personer</samling>
+<rm>1990-</rm>
+<filnamn>person.csv.zip</filnamn>
+<storlek>449981</storlek>
+<format>csv</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 21:12:15</uppdaterad>
+<url>/dataset/person/person.csv.zip</url>
+<description>Ledamotsdata innehåller uppgifter om ledamöter och deras olika uppdrag från 1990 och framåt. Det finns även vissa uppgifter om ledamöter från 1971.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>person</namn>
+<typ>Ledamotsdata</typ>
+<samling>personer</samling>
+<rm>1990-</rm>
+<filnamn>person.json.zip</filnamn>
+<storlek>4587201</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 21:12:21</uppdaterad>
+<url>/dataset/person/person.json.zip</url>
+<description>Ledamotsdata innehåller uppgifter om ledamöter och deras olika uppdrag från 1990 och framåt. Det finns även vissa uppgifter om ledamöter från 1971.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>votering</namn>
+<typ>votering</typ>
+<samling>votering-202627</samling>
+<rm>2026/27</rm>
+<filnamn>votering-202627.json.zip</filnamn>
+<storlek>314293</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-12-09 21:53:38</uppdaterad>
+<url>/dataset/votering/votering-202627.json.zip</url>
+<description>Omröstningsresultat per ledamotsröst.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>votering</namn>
+<typ>votering</typ>
+<samling>votering-202425</samling>
+<rm>2024/25</rm>
+<filnamn>votering-202425.json.zip</filnamn>
+<storlek>10430982</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2026-11-03 06:52:29</uppdaterad>
+<url>/dataset/votering/votering-202425.json.zip</url>
+<description>Omröstningsresultat per ledamotsröst.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+<dataset>
+<namn>votering</namn>
+<typ>votering</typ>
+<samling>votering-201819</samling>
+<rm>2018/19</rm>
+<filnamn>votering-201819.json.zip</filnamn>
+<storlek>10564366</storlek>
+<format>json</format>
+<filformat>zip</filformat>
+<uppdaterad>2019-11-28 13:03:29</uppdaterad>
+<url>/dataset/votering/votering-201819.json.zip</url>
+<description>Omröstningsresultat per ledamotsröst.</description>
+<beskrivning></beskrivning>
+<upplysning></upplysning>
+</dataset>
+</datasetlista>

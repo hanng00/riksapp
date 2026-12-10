@@ -1,3 +1,4 @@
+export * from "@workspace/domain"
 export * from "./schemas.ts"
 export * from "./riksdagen.ts"
 export * from "./rules.ts"
