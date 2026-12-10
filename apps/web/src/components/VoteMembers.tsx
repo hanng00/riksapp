@@ -26,7 +26,7 @@ export function VoteMembers({ voteId }: { voteId: string }) {
       </p>
     )
   return (
-    <div className="mt-2 flex flex-col gap-3">
+    <div className="mt-2 flex animate-in flex-col gap-3 duration-300 fade-in-0 slide-in-from-top-1">
       {vote.data.parties.map((p) => {
         const meta = party(p.party)
         const broke = p.members.filter((m) => m.deviated)

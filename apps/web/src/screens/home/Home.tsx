@@ -1,6 +1,6 @@
 import { useDeferredValue, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, Outlet, useLocation, useSearch } from "@tanstack/react-router"
+import { Link, Outlet, useRouterState, useSearch } from "@tanstack/react-router"
 import {
   ChartColumnIcon,
   FileTextIcon,
@@ -35,7 +35,11 @@ const today = () => new Date().toLocaleDateString("sv-SE")
  * a chat, and search. The open chat shows beside the list on a wide screen.
  */
 export function Home() {
-  const open = useLocation({ select: (l) => l.pathname !== "/" })
+  // The committed location, not the one being loaded, so a screen's
+  // transition snapshots the pane that was really showing.
+  const open = useRouterState({
+    select: (s) => (s.resolvedLocation ?? s.location).pathname !== "/",
+  })
   const [query, setQuery] = useState("")
   const q = useDeferredValue(query.trim())
 
@@ -216,7 +220,7 @@ function FeedRow({ item }: { item: FeedItem }) {
     <Link
       to={dm ? "/dm/$dokId" : "/arende/$dokId"}
       params={{ dokId: item.id }}
-      className="flex min-h-[72px] items-center gap-3 px-4 py-2.5 hover:bg-muted data-[status=active]:bg-muted"
+      className="press flex min-h-[72px] items-center gap-3 px-4 py-2.5 hover:bg-muted data-[status=active]:bg-muted"
     >
       {dm ? (
         <span className="relative block size-[52px] shrink-0">

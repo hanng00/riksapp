@@ -39,7 +39,7 @@ export function MessageBubble({
       id={`m-${message.nr}`}
       aria-label={`${message.name}, anförande ${message.nr}`}
       className={cn(
-        "flex scroll-mt-24 items-end gap-2",
+        "flex scroll-mt-24 animate-in items-end gap-2 duration-300 fade-in-0 slide-in-from-bottom-1",
         mine && "flex-row-reverse",
         first ? "mt-3" : "mt-0.5"
       )}
