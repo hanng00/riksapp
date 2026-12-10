@@ -41,7 +41,8 @@ cases.get("/:dokId", async (c) => {
   ])
   const present = (ids: string[]) => ids.flatMap((id) => docs.get(id) ?? [])
 
-  c.header("Cache-Control", `public, max-age=${decided ? TTL.day : TTL.minutes}`)
+  // Short: a browser must not keep a case across a deploy or a night's load.
+  c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
   return c.json(
     toCase({
       report,
