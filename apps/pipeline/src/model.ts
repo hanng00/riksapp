@@ -25,6 +25,7 @@ import {
   type CatalogEntry,
 } from "@workspace/riksdagen"
 import {
+  batchPatiently,
   loadedFiles,
   writeDocument,
   writePerson,
@@ -46,8 +47,12 @@ export const MODEL_FROM = 2022
  */
 const CONCURRENCY = 2
 
-/** Zip entries per step: a failed step retries only its own chunk. */
-const CHUNK = 250
+/**
+ * Zip entries per step: a failed step retries only its own chunk. A vote
+ * writes ~350 member rows, a document a handful, so votes go in small chunks.
+ */
+const CHUNK: Record<string, number> = { votering: 50 }
+const DEFAULT_CHUNK = 250
 
 /** Statements per D1 batch: one transaction, small enough not to hog D1. */
 const BATCH = 200
@@ -133,14 +138,15 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
 
     // One step per chunk of entries, so a retry resumes where it failed.
     const loaded = { rows: 0, rejected: [] as string[] }
-    for (let from = 0, more = true; more; from += CHUNK) {
+    const chunk = CHUNK[file.dataset] ?? DEFAULT_CHUNK
+    for (let from = 0, more = true; more; from += chunk) {
       const part = await step.do(
-        `model: entries ${from}–${from + CHUNK - 1}`,
+        `model: entries ${from}–${from + chunk - 1}`,
         D1_RETRIES,
         async () => {
           const zip = await this.env.DATA.get(key)
           if (!zip) throw new Error(`missing ${key}`)
-          return this.load(file.dataset, zip.body, from, from + CHUNK)
+          return this.load(file.dataset, zip.body, from, from + chunk)
         }
       )
       loaded.rows += part.rows
@@ -191,7 +197,7 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
     let rows = 0
     const rejected: string[] = []
     const flush = async () => {
-      if (pending.length) await db.batch(pending as D1PreparedStatement[])
+      if (pending.length) await batchPatiently(db, pending)
       pending = []
     }
     const entries = unzipFiles(body, from, to)
