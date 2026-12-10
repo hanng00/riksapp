@@ -13,7 +13,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { MessageBubble } from "@/components/MessageBubble"
 import { PartyFaces } from "@/components/PartyFaces"
-import { PollCard } from "@/components/PollCard"
+import { PollCard } from "@/features/case/PollCard"
 import { Divider, Note } from "@/components/ChatLines"
 import { ErrorState } from "@/components/States"
 import { Term } from "@/components/Term"

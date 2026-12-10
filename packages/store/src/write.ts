@@ -48,7 +48,7 @@ function insert(
 const deleteWhere = (db: Database, table: string, key: string, id: string) =>
   db.prepare(`DELETE FROM ${table} WHERE ${key} = ?`).bind(id)
 
-const cols = {
+export const cols = {
   dokument: ["dok_id", "rm", "doktyp", "beteckning", "organ", "titel", "subtitel", "mottagare", "datum", "status", "text"],
   dok_aktivitet: ["dok_id", "ordning", "kod", "namn", "datum"],
   dok_uppgift: ["dok_id", "kod", "text"],
@@ -67,7 +67,7 @@ const cols = {
 } as const
 
 /** A document's children, keyed by table: replaced whole on every load. */
-const CHILDREN = [
+export const CHILDREN = [
   ["dok_aktivitet", "aktivitet"],
   ["dok_uppgift", "uppgift"],
   ["dok_intressent", "intressent"],

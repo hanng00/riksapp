@@ -29,7 +29,7 @@ Everything is fetched live from Riksdagen's API and cached at the edge, except w
 - **Silver:** one row per speech, gzipped NDJSON per chamber day: `silver/speeches/rm=202526/HD0910.ndjson.gz`. Query it with DuckDB, e.g. `select party, count(*) from read_json('s3://riksapp-data/silver/speeches/*/*.ndjson.gz') group by all`.
 - **Gold:** one JSON file per debate, the shape the app reads: `debates/202526/{id}.json`, plus `debates/202526/by-doc.json`, which debates were about which report or interpellation.
 
-The model lives in one D1 database, `riksapp`, loaded from Riksdagen's bulk datasets (from 2022/23 on): reports, propositions, interpellations and written questions with their activities, committee points and reservations; every member's vote in every vote; and every member. Each night the `Ingest` Workflow reads Riksdagen's dataset catalog and starts one `LoadFile` Workflow per zip that changed, four at a time. Each copies its zip as-is to R2 (`raw/{dataset}/{file}@{built}.zip`), loads its rows, and records the file in `source_file`, so the next night skips it. A file that fails is retried on its own without holding up the rest.
+The model lives in one D1 database, `riksapp`, loaded from Riksdagen's bulk datasets (from 2022/23 on): reports, propositions, motions, interpellations and written questions with their activities, committee points and reservations; every member's vote in every vote; and every member. Each night the `Ingest` Workflow reads Riksdagen's dataset catalog and starts one `LoadFile` Workflow per zip that changed, four at a time. Each copies its zip as-is to R2 (`raw/{dataset}/{file}@{built}.zip`), loads its rows, and records the file in `source_file`, so the next night skips it. A file that fails is retried on its own without holding up the rest.
 
 While loading, the pipeline also writes:
 
@@ -42,7 +42,7 @@ Riksdagen rebuilds each riksmöte's zip as speeches arrive, so each night the Wo
 
 Until a debate is stored (usually the night after), its chat shows the MP's own speeches and the ones right before and after each. The chamber's votes are always fetched live.
 
-An ärende (`/api/cases/{dok_id}`) and a DM (`/api/dms/{dok_id}`) are assembled on request from Riksdagen's `dokumentstatus` links plus the stored debate, and edge-cached. The first-round vote between reservations is only in the protocol's text, so it is parsed from there. "Idag i Riksdagen" (`/api/today`) is live, cached for 10 minutes.
+An ärende (`/api/cases/{dok_id}`) and a DM (`/api/dms/{dok_id}`) are read from the model in D1 (the report, its propositions and motions, each vote's facts; questions and their answers) plus the stored debate. The first-round vote between reservations is only in the protocol's text, so that one is still fetched and parsed. "Idag i Riksdagen" (`/api/today`) is live, cached for 10 minutes, since today's votes reach the model only at night.
 
 ## Run locally
 

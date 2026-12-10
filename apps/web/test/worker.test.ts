@@ -2,8 +2,10 @@ import { env, exports } from "cloudflare:workers"
 import { beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 import { voteFacts, type IndexRow, type RostRow } from "@workspace/domain"
-import { FeedItem, VoteDetail } from "@workspace/shared"
-import { migrate, runBatched, writeVote } from "@workspace/store"
+import { documentRows, DocumentFile } from "@workspace/riksdagen"
+import { Case, FeedItem, VoteDetail } from "@workspace/shared"
+import { migrate, runBatched, writeDocument, writeVote } from "@workspace/store"
+import sou24 from "../../../packages/riksdagen/src/fixtures/bet-hc01sou24.json"
 
 const get = (path: string) =>
   exports.default.fetch(`https://riksapp.test${path}`)
@@ -99,5 +101,28 @@ describe("votes", () => {
   it("answers 404 for a vote the model does not hold", async () => {
     const res = await get("/api/votes/nope")
     expect(res.status).toBe(404)
+  })
+})
+
+describe("cases", () => {
+  beforeAll(async () => {
+    const report = documentRows(DocumentFile.parse(sou24).dokumentstatus)
+    await runBatched(env.DB, writeDocument(env.DB, report, null))
+  })
+
+  it("tells a report from the model, with its votes once they are loaded", async () => {
+    const res = await get("/api/cases/HC01SoU24")
+    const c = Case.parse(await res.json())
+    expect(c.points.map((p) => p.punkt)).toEqual(["1", "2", "3"])
+    // Point 1's vote is in the model (see "votes"); the others are not.
+    expect(c.points[0]).toMatchObject({
+      voteId: "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE",
+      margin: { margin: 1, absentCouldChange: false },
+    })
+    expect(c.points[1]!.margin).toBeNull()
+  })
+
+  it("answers 404 for a document the model does not hold", async () => {
+    expect((await get("/api/cases/nope")).status).toBe(404)
   })
 })

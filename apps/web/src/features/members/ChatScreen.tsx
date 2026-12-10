@@ -8,7 +8,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Face } from "@/components/Face"
 import { MessageBubble } from "@/components/MessageBubble"
 import { ErrorState } from "@/components/States"
-import { VoteCard } from "@/components/VoteCard"
+import { VoteCard } from "@/features/members/VoteCard"
 import { queries } from "@/lib/queries"
 import {
   capitalize,

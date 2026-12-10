@@ -4,7 +4,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { PartyFaces } from "@/components/PartyFaces"
 import { Term } from "@/components/Term"
-import { VoteMembers } from "@/components/VoteMembers"
+import { VoteMembers } from "@/features/case/VoteMembers"
 import { excerpt, formatNumber, voteColor } from "@/lib/riksdag"
 
 type Choice = Exclude<VoteChoice, "Frånvarande">

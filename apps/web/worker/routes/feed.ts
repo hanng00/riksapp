@@ -5,14 +5,13 @@
 import { Hono } from "hono"
 import {
   activity,
-  casePoints,
   ftsQuery,
   isReportId,
   latestPerPair,
+  liveVote,
   riksmoteFor,
   toFeedItem,
   toStories,
-  uppgift,
   type IndexRow,
   type StoryInputs,
 } from "@workspace/shared"
@@ -119,20 +118,16 @@ feed.get("/today", (c) =>
     const voteStories = await Promise.all(
       [...votedReports].slice(0, 3).map(async ([dokId, rows]) => {
         const report = await api.status(dokId)
-        const point =
-          report && casePoints(report, new Map()).find((p) => p.voted)
-        if (!report || !point) return null
+        const vote = report && liveVote(report)
+        if (!report || !vote) return null
         return {
           dokId,
           time: rows.map((r) => r.systemdatum.slice(11, 16)).sort()[0]!,
           title: (
-            uppgift(report, "notisrubrik") ?? report.dokument.titel
+            report.dokuppgift.find((u) => u.kod === "notisrubrik")?.text ||
+            report.dokument.titel
           ).replace(/\s*\([^)]*\)$/, ""),
-          vote: {
-            totals: point.totals,
-            byParty: point.byParty,
-            against: point.against?.parties ?? [],
-          },
+          vote,
         }
       })
     )

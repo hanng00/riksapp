@@ -34,6 +34,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
+    "@workspace/riksdagen": "workspace:*",
     "cf": "^1.0.0",
     "eslint": "^10",
     "eslint-plugin-react-hooks": "^7.1.1",

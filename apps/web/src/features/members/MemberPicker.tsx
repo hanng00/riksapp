@@ -1,9 +1,7 @@
 import { useDeferredValue, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { SearchIcon } from "lucide-react"
 import type { Account } from "@workspace/shared"
-import { Input } from "@workspace/ui/components/input"
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -11,14 +9,10 @@ import {
 
 import { ListSkeleton } from "@/components/ListSkeleton"
 import { MpAvatar } from "@/components/MpAvatar"
-import {
-  ConversationPane,
-  EmptyConversation,
-  ListPane,
-} from "@/components/Panes"
 import { EmptyState, ErrorState } from "@/components/States"
 import { queries } from "@/lib/queries"
-import { BottomNav } from "@/screens/home/Home"
+import { SearchField, SidebarHeader } from "@/layout/SidebarHeader"
+import { SplitView } from "@/layout/SplitView"
 import { PARTY_ORDER, party } from "@/lib/riksdag"
 
 const normalize = (s: string) =>
@@ -32,7 +26,7 @@ function matches(a: Account, query: string, partyCode: string) {
 }
 
 /** Ledamöter: pick whose phone to read. */
-export function AccountPicker() {
+export function MemberPicker() {
   const accounts = useQuery(queries.accounts())
   const [query, setQuery] = useState("")
   const [partyCode, setPartyCode] = useState("")
@@ -47,26 +41,18 @@ export function AccountPicker() {
   )
 
   return (
-    <>
-      <ListPane>
-        <header className="px-4 pt-5">
-          <h1 className="text-[30px] leading-tight font-bold tracking-tight">
-            Vem är du?
-          </h1>
-          <p className="mt-1 text-[15px] text-muted-foreground">
+    <SplitView open={false}>
+      <SplitView.Sidebar>
+        <SidebarHeader title="Ledamöter">
+          <p className="text-[15px] text-muted-foreground">
             Logga in som en ledamot och läs deras år som chattar.
           </p>
-          <label className="relative mt-3 block">
-            <span className="sr-only">Sök ledamot</span>
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Sök namn eller valkrets"
-              className="h-9 rounded-[10px] border-none bg-muted pl-9 text-base shadow-none"
-            />
-          </label>
+          <SearchField
+            label="Sök ledamot"
+            placeholder="Sök namn eller valkrets"
+            value={query}
+            onChange={setQuery}
+          />
           <ToggleGroup
             type="single"
             value={partyCode}
@@ -90,9 +76,9 @@ export function AccountPicker() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </header>
+        </SidebarHeader>
 
-        <section aria-live="polite" className="flex-1 overflow-y-auto">
+        <SplitView.Body>
           {accounts.isPending ? (
             <ListSkeleton rows={10} />
           ) : accounts.isError ? (
@@ -111,7 +97,7 @@ export function AccountPicker() {
                   <Link
                     to="/$iid"
                     params={{ iid: a.id }}
-                    className="flex items-center gap-3 px-4 py-2 hover:bg-muted"
+                    className="press flex items-center gap-3 px-4 py-2 hover:bg-muted"
                   >
                     <MpAvatar
                       name={a.name}
@@ -131,16 +117,17 @@ export function AccountPicker() {
               ))}
             </ul>
           )}
-        </section>
-        <BottomNav current="people" />
-      </ListPane>
-      <ConversationPane open={false}>
-        <EmptyConversation title="RiksApp">
+        </SplitView.Body>
+      </SplitView.Sidebar>
+      <SplitView.Detail
+        empty={
+          <SplitView.Empty title="RiksApp">
           Riksdagen som en telefon. Logga in som en ledamot och läs deras år:
           debatter är gruppchattar, interpellationer samtal med en minister och
           voteringar reaktioner. Allt är ordagrant från riksdagens öppna data.
-        </EmptyConversation>
-      </ConversationPane>
-    </>
+          </SplitView.Empty>
+        }
+      />
+    </SplitView>
   )
 }

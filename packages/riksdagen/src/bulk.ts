@@ -54,7 +54,7 @@ export function parseCatalog(xml: string): CatalogEntry[] {
 }
 
 /** Document series the model holds, by their file names' prefix. */
-export const DOCUMENT_SERIES = ["bet", "prop", "ip", "Skriftliga frågor"]
+export const DOCUMENT_SERIES = ["bet", "prop", "mot", "ip", "Skriftliga frågor"]
 
 /** The first year of an entry: "2024/25" → 2024, "2022-2025" → 2022. */
 const startYear = (rm: string) => Number(rm.slice(0, 4))

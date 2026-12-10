@@ -6,7 +6,9 @@ import {
   Outlet,
   retainSearchParams,
 } from "@tanstack/react-router"
-import { PhoneFrame } from "@/components/PhoneFrame"
+import { AppShell } from "@/app/AppShell"
+import { NotFound } from "@/app/NotFound"
+import { RouteError } from "@/app/RouteError"
 import { queries } from "@/lib/queries"
 import {
   CURRENT_RM,
@@ -15,24 +17,22 @@ import {
   RootSearch,
   StorySearch,
 } from "@/lib/search"
-import { AccountPicker } from "@/screens/AccountPicker"
-import { CaseScreen } from "@/screens/CaseScreen"
-import { ChatScreen } from "@/screens/ChatScreen"
-import { DmScreen } from "@/screens/DmScreen"
-import { Home } from "@/screens/home/Home"
-import { NotFound } from "@/screens/NotFound"
-import { Phone } from "@/screens/Phone"
-import { RouteError } from "@/screens/RouteError"
-import { StoryScreen } from "@/screens/StoryScreen"
+import { CaseScreen } from "@/features/case/CaseScreen"
+import { DmScreen } from "@/features/dm/DmScreen"
+import { FeedLayout } from "@/features/feed/FeedLayout"
+import { ChatScreen } from "@/features/members/ChatScreen"
+import { MemberLayout } from "@/features/members/MemberLayout"
+import { MemberPicker } from "@/features/members/MemberPicker"
+import { StoryScreen } from "@/features/today/StoryScreen"
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The riksmöte travels with every link once picked.
   validateSearch: RootSearch,
   search: { middlewares: [retainSearchParams(["rm"])] },
   component: () => (
-    <PhoneFrame>
+    <AppShell>
       <Outlet />
-    </PhoneFrame>
+    </AppShell>
   ),
   notFoundComponent: NotFound,
 })
@@ -44,7 +44,7 @@ const homeRoute = createRoute({
   id: "home",
   validateSearch: HomeSearch,
   search: { middlewares: [retainSearchParams(["kind"])] },
-  component: Home,
+  component: FeedLayout,
   errorComponent: RouteError,
 })
 
@@ -84,7 +84,7 @@ const storyRoute = createRoute({
 const pickerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "ledamoter",
-  component: AccountPicker,
+  component: MemberPicker,
 })
 
 const phoneRoute = createRoute({
@@ -97,7 +97,7 @@ const phoneRoute = createRoute({
     void queryClient.prefetchQuery(queries.inbox(params.iid, deps.rm))
     return queryClient.ensureQueryData(queries.account(params.iid, deps.rm))
   },
-  component: Phone,
+  component: MemberLayout,
   errorComponent: RouteError,
 })
 

@@ -42,6 +42,8 @@ test("modelFiles keeps our series from the chosen year, and the members", () => 
     "Skriftliga frågor-2026-.json.zip",
     "bet-2022-2025.json.zip",
     "bet-2026-.json.zip",
+    // Motions, so a case shows each party's motion from the model.
+    "mot-2026-.json.zip",
     "person.json.zip",
     "votering-202425.json.zip",
     "votering-202627.json.zip",
