@@ -5,17 +5,13 @@
  * and the UI fails loudly at the boundary instead of deep in a component.
  */
 import { z } from "zod"
+import { VoteChoice, VoteTotals } from "@workspace/domain"
 
 /** A riksmöte (parliamentary year), e.g. "2024/25". */
 export const Riksmote = z
   .string()
   .regex(/^\d{4}\/\d{2}$/, "expected a riksmöte like 2024/25")
 
-export const VoteChoice = z.enum(["Ja", "Nej", "Avstår", "Frånvarande"])
-export type VoteChoice = z.infer<typeof VoteChoice>
-
-export const VoteTotals = z.partialRecord(VoteChoice, z.number())
-export type VoteTotals = z.infer<typeof VoteTotals>
 
 /** An account in the app: one MP. `id` is Riksdagen's `intressent_id`. */
 export const Account = z.object({
@@ -196,12 +192,43 @@ export const CasePoint = z.object({
   /** Who won, once decided: "utskottet" or "reservation". */
   winner: z.string().nullable(),
   totals: VoteTotals,
+  /** The vote's id, for "Se röster"; null when decided without a vote. */
+  voteId: z.string().nullable(),
+  /** How close it was; null when decided without a vote. */
+  margin: z
+    .object({ margin: z.number(), absentCouldChange: z.boolean() })
+    .nullable(),
   byParty: z.array(PartyVote),
   preliminary: z.array(PreliminaryVote),
   /** "X (M) anmälde att han avsett att avstå …" from the protocol. */
   notes: z.array(z.string()),
 })
 export type CasePoint = z.infer<typeof CasePoint>
+
+/** "Se röster": how every member voted in one vote. */
+export const VoteDetail = z.object({
+  id: z.string(),
+  totals: VoteTotals,
+  margin: z.number(),
+  absentCouldChange: z.boolean(),
+  /** Parties where someone broke the line come first. */
+  parties: z.array(
+    z.object({
+      party: z.string(),
+      line: VoteChoice.nullable(),
+      /** Who broke the line first, then by name. */
+      members: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          vote: VoteChoice,
+          deviated: z.boolean(),
+        })
+      ),
+    })
+  ),
+})
+export type VoteDetail = z.infer<typeof VoteDetail>
 
 export const Motion = z.object({
   id: z.string(),

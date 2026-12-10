@@ -1,11 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  decodeEntities,
   spansSummerBreak,
   chatId,
-  isRebel,
-  partyLine,
   speechParagraphs,
   threadReplies,
 } from "./rules.ts"
@@ -50,14 +47,6 @@ test("speechParagraphs strips salutation and stage directions", () => {
     ).paras,
     ["Svar."]
   )
-})
-
-test("partyLine and isRebel", () => {
-  const line = partyLine({ Ja: 40, Nej: 2, Frånvarande: 60 })
-  assert.equal(line, "Ja")
-  assert.equal(isRebel("Nej", line), true)
-  assert.equal(isRebel("Frånvarande", line), false)
-  assert.equal(partyLine({ Frånvarande: 10 }), null)
 })
 
 test("riksmoteFor", () => {
@@ -153,11 +142,4 @@ test("toDebates groups speeches by protocol and heading, skipping non-debates", 
 test("spansSummerBreak: a wait from June to August ran over the break", () => {
   assert.equal(spansSummerBreak("2026-06-17", "2026-08-11"), true)
   assert.equal(spansSummerBreak("2026-05-13", "2026-05-20"), false)
-})
-
-test("decodeEntities handles Swedish letters in either case", () => {
-  assert.equal(
-    decodeEntities("f&ouml;rslag &Aring;r&#160;1"),
-    "förslag År\u00a01"
-  )
 })

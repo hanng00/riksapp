@@ -64,7 +64,7 @@ dms.get("/:dokId", async (c) => {
 async function samePair(c: AppContext, askerId: string, ministerId: string) {
   if (!askerId || !ministerId) return []
   try {
-    const { results } = await c.env.SEARCH.prepare(
+    const { results } = await c.env.DB.prepare(
       "SELECT id FROM docs WHERE from_id = ? AND to_id = ? ORDER BY date DESC LIMIT ?"
     )
       .bind(askerId, ministerId, MAX_QUESTIONS)

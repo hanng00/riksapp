@@ -1,0 +1,94 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { voteFacts, type DocumentRows, type RostRow } from "@workspace/domain"
+import { migrate } from "./migrate.ts"
+import { loadedFiles, voteDetail } from "./read.ts"
+import { memoryDatabase } from "./sqlite.test-helper.ts"
+import { runBatched, writeDocument, writeSourceFile, writeVote } from "./write.ts"
+
+test("migrate applies each migration once", async () => {
+  const db = memoryDatabase()
+  assert.deepEqual(await migrate(db), [
+    "0001_model.sql",
+    "0002_facts.sql",
+    "0003_search.sql",
+  ])
+  assert.deepEqual(await migrate(db), [])
+})
+
+const doc = (titel: string): DocumentRows => ({
+  dokument: {
+    dok_id: "HC01SoU24", rm: "2024/25", doktyp: "bet", beteckning: "SoU24",
+    organ: "SoU", titel, subtitel: "", mottagare: "", datum: "2025-04-10",
+    status: "", text: null,
+  },
+  aktivitet: [{ dok_id: "HC01SoU24", ordning: 0, kod: "BES", namn: "Beslutad", datum: "2025-04-23" }],
+  uppgift: [{ dok_id: "HC01SoU24", kod: "notis", text: "<p>Ja.</p>" }],
+  intressent: [],
+  referens: [
+    { dok_id: "HC01SoU24", ordning: 0, referenstyp: "behandlar", ref_dok_id: "HC0386", ref_dok_typ: "prop", ref_dok_rm: "2024/25", ref_dok_bet: "86", ref_dok_titel: "", ref_dok_subtitel: "" },
+  ],
+  forslag: [],
+  utskottsforslag: [],
+  motforslag: [],
+})
+
+const searchRow = (title: string) => ({
+  id: "HC01SoU24", rm: "2024/25", kind: "bet" as const, title,
+  preview: title, summary: "", people: "", date: "2025-04-10", done: null,
+  from_id: null, from_name: null, to_id: null, to_name: null,
+})
+
+test("writeDocument is idempotent and keeps search in step", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  await runBatched(db, writeDocument(db, doc("Gårdsförsäljning"), searchRow("Gårdsförsäljning")))
+  await runBatched(db, writeDocument(db, doc("Gårdsförsäljning av vin"), searchRow("Gårdsförsäljning av vin")))
+  const count = (sql: string) => (db.raw.prepare(sql).get() as { n: number }).n
+  assert.equal(count("SELECT count(*) n FROM dokument"), 1)
+  assert.equal(count("SELECT count(*) n FROM dok_referens"), 1)
+  assert.equal(count("SELECT count(*) n FROM docs"), 1)
+  const hits = db.raw
+    .prepare("SELECT d.title FROM docs_fts JOIN docs d ON d.rowid = docs_fts.rowid WHERE docs_fts MATCH ?")
+    .all('"försäljning av"')
+  assert.deepEqual(hits.map((h) => (h as { title: string }).title), ["Gårdsförsäljning av vin"])
+})
+
+test("writeVote stores the vote and its facts; voteDetail reads them back", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  const rost: RostRow[] = [
+    { votering_id: "v1", intressent_id: "a", namn: "A", parti: "S", valkrets: "", rost: "Nej" },
+    { votering_id: "v1", intressent_id: "b", namn: "B", parti: "S", valkrets: "", rost: "Ja" },
+    { votering_id: "v1", intressent_id: "c", namn: "C", parti: "S", valkrets: "", rost: "Nej" },
+    { votering_id: "v1", intressent_id: "d", namn: "D", parti: "M", valkrets: "", rost: "Frånvarande" },
+  ]
+  const vote = {
+    votering: { votering_id: "v1", rm: "2024/25", beteckning: "SoU24", punkt: "1", avser: "sakfrågan", datum: "2025-04-23" },
+    rost,
+    ...voteFacts(rost),
+  }
+  await runBatched(db, writeVote(db, vote))
+  await runBatched(db, writeVote(db, vote))
+  const detail = await voteDetail(db, "v1")
+  assert.ok(detail)
+  assert.deepEqual(detail.fact, {
+    votering_id: "v1", Ja: 1, Nej: 2, Avstår: 0, Frånvarande: 1, margin: 1, absentCouldChange: true,
+  })
+  assert.equal(detail.members.length, 4)
+  assert.deepEqual(detail.deviations.map((d) => d.intressent_id), ["b"])
+  assert.deepEqual(detail.parties.map((p) => [p.parti, p.line]), [["M", null], ["S", "Nej"]])
+  assert.equal(await voteDetail(db, "nope"), null)
+})
+
+test("loadedFiles reads what was recorded, and is empty before migrating", async () => {
+  const db = memoryDatabase()
+  assert.equal((await loadedFiles(db)).size, 0)
+  await migrate(db)
+  await runBatched(db, writeSourceFile(db, {
+    file: "votering-202425.json.zip", dataset: "votering", rm: "2024/25",
+    updated: "2026-11-03 06:52:29", raw_key: "raw/x", rows: 656, rejected: [],
+    loaded_at: "2026-12-10T03:30:00Z",
+  }))
+  assert.equal((await loadedFiles(db)).get("votering-202425.json.zip"), "2026-11-03 06:52:29")
+})

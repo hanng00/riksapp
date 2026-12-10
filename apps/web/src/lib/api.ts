@@ -13,6 +13,7 @@ import {
   Post,
   Reaction,
   Today,
+  VoteDetail,
 } from "@workspace/shared"
 
 export class ApiError extends Error {
@@ -59,4 +60,5 @@ export const api = {
   today: () => get("/today", Today),
   case: (dokId: string) => get(`/cases/${dokId}`, Case),
   dm: (dokId: string) => get(`/dms/${dokId}`, Dm),
+  vote: (voteId: string) => get(`/votes/${voteId}`, VoteDetail),
 }

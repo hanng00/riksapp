@@ -17,6 +17,8 @@
     "typescript": "~6.0.2"
   },
   "dependencies": {
+    "@workspace/domain": "workspace:*",
+    "@workspace/riksdagen": "workspace:*",
     "zod": "^4.6.7"
   }
 }

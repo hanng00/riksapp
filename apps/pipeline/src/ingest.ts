@@ -7,8 +7,9 @@
  *   gold    one JSON file per debate, as the app reads  debates/202526/{chatId}.json
  *           and a summary of them all for chat lists    debates/202526/index.json
  *           and which debates each document had        debates/202526/by-doc.json
- *   index   reports, propositions, interpellations and written questions,
- *           searchable, in D1 (see SEARCH_SCHEMA)
+ *
+ * Before the speeches, the run loads the model: Riksdagen's bulk zips of
+ * documents, votes and members into D1 (see model.ts).
  *
  * Riksdagen rebuilds each year's zip as speeches arrive, so a run rewrites
  * the whole year. Writes are idempotent; a run takes about 10 s per year.
@@ -23,13 +24,6 @@ import {
   debateIndexKey,
   debatesByDoc,
   debatesByDocKey,
-  INDEXED_KINDS,
-  ListedDocs,
-  SEARCH_SCHEMA,
-  toIndexRow,
-  UPSERT_SQL,
-  upsertParams,
-  upstream,
   debateKey,
   riksmotenToRun,
   Riksmote,
@@ -44,15 +38,17 @@ import {
   type DebateSummary,
   type RawSpeech,
 } from "@workspace/shared"
+import { migrate } from "@workspace/store"
+import { changedFiles, loadChanged } from "./model.ts"
 import { unzipFiles } from "./unzip.ts"
 
 export type IngestParams = {
   /**
    * Riksmöten to ingest, e.g. ["2023/24", "2024/25"]. Default: the current
-   * one and the earlier ones not yet indexed (see riksmotenToRun).
+   * one and the earlier ones whose debates aren't built yet (see riksmotenToRun).
    */
   rms?: string[]
-  /** Rebuild silver and gold even if the zip hasn't changed (after a code change). */
+  /** Rebuild silver and gold, and reload the model, even if nothing changed. */
   force?: boolean
 }
 
@@ -104,20 +100,24 @@ const paramsOf = (payload: IngestParams | string | undefined): IngestParams =>
 export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
   async run(event: WorkflowEvent<IngestParams | string>, step: WorkflowStep) {
     const params = paramsOf(event.payload)
+    const force = !!params.force
+
+    await step.do("model: migrate D1", () => migrate(this.env.DB))
+    const files = await step.do("model: which zips changed", () =>
+      changedFiles(this.env.DB, force)
+    )
+    const model = await loadChanged(this.ctx, event.instanceId, files, step)
+
     const rms = (
       params.rms?.length
         ? params.rms
         : await step.do("riksmöten to run", async () =>
-            riksmotenToRun(new Date(), await this.indexed())
+            riksmotenToRun(new Date(), await this.built())
           )
     ).map((rm) => Riksmote.parse(rm))
-    const results = []
-    for (const rm of rms)
-      results.push({
-        ...(await this.ingest(rm, !!params.force, step)),
-        indexed: await this.index(rm, step),
-      })
-    return results
+    const debates = []
+    for (const rm of rms) debates.push(await this.ingest(rm, force, step))
+    return { model, debates }
   }
 
   private async ingest(rm: string, force: boolean, step: WorkflowStep) {
@@ -192,51 +192,14 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
     return { rm, bronze, ...built }
   }
 
-  /** The riksmöten in the search index; none before the first run. */
-  private async indexed(): Promise<string[]> {
-    try {
-      const { results } = await this.env.SEARCH.prepare(
-        "SELECT DISTINCT rm FROM docs"
-      ).all<{ rm: string }>()
-      return results.map((r) => r.rm)
-    } catch {
-      return []
-    }
-  }
-
-  /**
-   * Every report, proposition, interpellation and written question of the
-   * year into the search index, one step per document type. Riksdagen's
-   * lists give 200 rows a page; a year is about 15 pages. Rows are upserted,
-   * so a document that changes (gets answered, gets decided) is updated.
-   */
-  private async index(rm: string, step: WorkflowStep) {
-    await step.do(`${rm} index: schema`, () =>
-      this.env.SEARCH.batch(
-        SEARCH_SCHEMA.map((sql) => this.env.SEARCH.prepare(sql))
-      ).then(() => true)
+  /** The riksmöten whose debates are built: those with a by-doc.json. */
+  private async built(): Promise<string[]> {
+    const candidates = riksmotenToRun(new Date(), [])
+    const built = await Promise.all(
+      candidates.map(async (rm) =>
+        (await this.env.DATA.head(debatesByDocKey(rm))) ? rm : null
+      )
     )
-    const counts: Record<string, number> = {}
-    for (const kind of INDEXED_KINDS)
-      counts[kind] = await step.do(`${rm} index: ${kind}`, async () => {
-        const upsert = this.env.SEARCH.prepare(UPSERT_SQL)
-        let rows = 0
-        for (let page = 1, pages = 1; page <= pages; page++) {
-          const res = await fetch(upstream.documents(kind, rm, page))
-          if (!res.ok) throw new Error(`${kind} ${rm} p${page}: ${res.status}`)
-          const list = ListedDocs.parse(
-            JSON.parse((await res.text()).replace(/^\uFEFF/, ""))
-          ).dokumentlista
-          pages = list["@sidor"]
-          const docs = list.dokument.filter((d) => d.doktyp === kind)
-          if (docs.length)
-            await this.env.SEARCH.batch(
-              docs.map((d) => upsert.bind(...upsertParams(toIndexRow(d))))
-            )
-          rows += docs.length
-        }
-        return rows
-      })
-    return counts
+    return built.filter((rm) => rm !== null)
   }
 }

@@ -1,0 +1,21 @@
+{
+  "name": "@workspace/domain",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "RiksApp's rules and types. Pure functions on plain rows: no I/O, and nothing about Riksdagen's formats, D1 or R2.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~6.0.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

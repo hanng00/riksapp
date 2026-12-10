@@ -4,7 +4,14 @@
  */
 import { z } from "zod"
 import type { RawDocStatus, RawPeople } from "./riksdagen.ts"
-import { decodeEntities, replyDelayDays } from "./rules.ts"
+import {
+  decodeEntities,
+  htmlParagraphs,
+  splitRole,
+  voteMargin,
+  voteringId,
+} from "@workspace/domain"
+import { replyDelayDays } from "./rules.ts"
 import type {
   Case,
   CasePoint,
@@ -16,20 +23,10 @@ import type {
   Person,
   PreliminaryVote,
   TimelineStep,
-  VoteTotals,
 } from "./schemas.ts"
+import type { VoteTotals } from "@workspace/domain"
 
 const TAG = /<[^>]+>/g
-const BLOCK = /<\/?(p|div|li|ul|ol|br|h\d|tr|table|dl|dt|dd)\b[^>]*>/gi
-
-/** Document HTML → its paragraphs and list items, as plain text. */
-export function htmlParagraphs(html: string | null | undefined): string[] {
-  return decodeEntities((html ?? "").replace(BLOCK, "\n").replace(TAG, ""))
-    .replace(/ /g, " ")
-    .split(/\n\s*/)
-    .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-}
 
 /** Riksdagen's party lists: `"S","V","MP"` → ["S", "V", "MP"]. */
 export const partyList = (s: string): string[] =>
@@ -44,24 +41,6 @@ export const uppgift = (doc: RawDocStatus, kod: string): string | null =>
   doc.dokuppgift.find((u) => u.kod === kod)?.text || null
 
 const day = (datetime: string) => datetime.slice(0, 10)
-
-/**
- * "Finansminister Elisabeth Svantesson" → role and name. Roles can be long
- * ("Minister för … och utrikeshandel"): the role ends at its last word that
- * is lowercase or a minister's title, and the name is what follows.
- */
-export function splitRole(title: string): { name: string; role?: string } {
-  const words = title.trim().split(/\s+/)
-  const end = words.findLastIndex(
-    (w) => /^\p{Ll}/u.test(w) || /(minister|ministern|Statsrådet)$/i.test(w)
-  )
-  return end < 0 || end === words.length - 1
-    ? { name: title.trim() }
-    : {
-        role: words.slice(0, end + 1).join(" "),
-        name: words.slice(end + 1).join(" "),
-      }
-}
 
 const personOf = (p: RawPeople[number]): Person => {
   const { name, role } = splitRole(p.namn)
@@ -185,16 +164,19 @@ export function casePoints(
   return report.dokutskottsforslag.map((p) => {
     const { byParty, totals } = partyTable(p.votering_sammanfattning_html)
     const fromProtocol = protocol.get(p.punkt)
+    const voted = p.beslutstyp === "röstning"
     return {
       punkt: p.punkt,
       title: p.rubrik,
       proposal: htmlParagraphs(p.forslag).join(" "),
-      voted: p.beslutstyp === "röstning",
+      voted,
       against: p.motforslag_nummer
         ? { nr: p.motforslag_nummer, parties: partyList(p.motforslag_partier) }
         : null,
       winner: p.vinnare || null,
       totals,
+      voteId: voted ? voteringId(p.votering_id) : null,
+      margin: voted ? voteMargin(totals) : null,
       byParty,
       preliminary: fromProtocol?.preliminary ?? [],
       notes: fromProtocol?.notes ?? [],
