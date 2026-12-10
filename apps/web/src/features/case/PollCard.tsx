@@ -149,40 +149,46 @@ export function PollCard({
         </fieldset>
       ) : (
         <div className="mt-3 flex animate-in flex-col gap-3 duration-300 fade-in-0">
-          {options.map((o) => {
-            const n = total(o.choice)
-            const parties = partiesFor(o.choice)
-            return (
-              <div key={o.choice}>
-                <p className="flex items-center gap-2 text-sm">
-                  <span className="flex-1 font-medium">{o.label}</span>
-                  {answer === o.choice && (
-                    <span className="rounded bg-accent px-1.5 text-[11px] font-bold text-primary">
-                      DU
-                    </span>
-                  )}
-                  <b className="tabular-nums">
-                    <CountUp to={n} />
-                  </b>
-                </p>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="animate-grow-x h-full rounded-full"
-                    style={{
-                      width: `${present ? (n / present) * 100 : 0}%`,
-                      backgroundColor: voteColor(o.choice),
-                    }}
-                  />
-                </div>
-                {parties.length > 0 && (
-                  <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                    <PartyFaces parties={parties} />
-                    {parties.join(", ")}
+          {point.voted && present === 0 && (
+            <p className="rounded-lg bg-muted p-2.5 text-sm text-muted-foreground">
+              Hur ledamöterna röstade läses in i natt.
+            </p>
+          )}
+          {present > 0 &&
+            options.map((o) => {
+              const n = total(o.choice)
+              const parties = partiesFor(o.choice)
+              return (
+                <div key={o.choice}>
+                  <p className="flex items-center gap-2 text-sm">
+                    <span className="flex-1 font-medium">{o.label}</span>
+                    {answer === o.choice && (
+                      <span className="rounded bg-accent px-1.5 text-[11px] font-bold text-primary">
+                        DU
+                      </span>
+                    )}
+                    <b className="tabular-nums">
+                      <CountUp to={n} />
+                    </b>
                   </p>
-                )}
-              </div>
-            )
-          })}
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="animate-grow-x h-full rounded-full"
+                      style={{
+                        width: `${present ? (n / present) * 100 : 0}%`,
+                        backgroundColor: voteColor(o.choice),
+                      }}
+                    />
+                  </div>
+                  {parties.length > 0 && (
+                    <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <PartyFaces parties={parties} />
+                      {parties.join(", ")}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
           <p className={cn("text-sm font-semibold")}>
             {point.winner === "utskottet"
               ? "Utskottets förslag vann."

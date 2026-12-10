@@ -40,11 +40,22 @@ import { unzipFiles } from "./unzip.ts"
 /** The first riksmöte the model holds: 2022/23. */
 export const MODEL_FROM = 2022
 
-/** How many zips load at once. D1 runs one query at a time, so more won't help. */
-const CONCURRENCY = 4
+/**
+ * How many zips load at once. D1 runs one query at a time and answers
+ * "overloaded" when writers pile up, so two: one writes while one downloads.
+ */
+const CONCURRENCY = 2
 
-/** Statements per D1 batch: one transaction, well inside D1's 30 s limit. */
-const BATCH = 500
+/** Zip entries per step: a failed step retries only its own chunk. */
+const CHUNK = 250
+
+/** Statements per D1 batch: one transaction, small enough not to hog D1. */
+const BATCH = 200
+
+/** D1 can answer "overloaded" under a big load; back off and try again. */
+const D1_RETRIES = {
+  retries: { limit: 8, delay: "10 seconds", backoff: "exponential" },
+} as const
 
 /** Which of the model's zips Riksdagen rebuilt since we last loaded them. */
 export async function changedFiles(
@@ -120,11 +131,22 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
       await this.env.DATA.put(key, res.body)
     })
 
-    const loaded = await step.do("model: load rows into D1", async () => {
-      const zip = await this.env.DATA.get(key)
-      if (!zip) throw new Error(`missing ${key}`)
-      return this.load(file.dataset, zip.body)
-    })
+    // One step per chunk of entries, so a retry resumes where it failed.
+    const loaded = { rows: 0, rejected: [] as string[] }
+    for (let from = 0, more = true; more; from += CHUNK) {
+      const part = await step.do(
+        `model: entries ${from}–${from + CHUNK - 1}`,
+        D1_RETRIES,
+        async () => {
+          const zip = await this.env.DATA.get(key)
+          if (!zip) throw new Error(`missing ${key}`)
+          return this.load(file.dataset, zip.body, from, from + CHUNK)
+        }
+      )
+      loaded.rows += part.rows
+      loaded.rejected.push(...part.rejected)
+      more = part.more
+    }
 
     await step.do("record", () =>
       this.env.DB.batch(
@@ -152,11 +174,17 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
   }
 
   /**
-   * Every entry of the zip → rows → D1, a batch at a time. An entry that
-   * isn't valid JSON, or doesn't match its schema, is skipped and named in
-   * `rejected`: Riksdagen's zips hold a few broken files.
+   * Entries `from` to `to` of the zip → rows → D1, a batch at a time. An
+   * entry that isn't valid JSON, or doesn't match its schema, is skipped and
+   * named in `rejected`: Riksdagen's zips hold a few broken files. Every
+   * write replaces, so a retried chunk is safe.
    */
-  private async load(dataset: string, body: ReadableStream<Uint8Array>) {
+  private async load(
+    dataset: string,
+    body: ReadableStream<Uint8Array>,
+    from: number,
+    to: number
+  ) {
     const db = this.env.DB
     const text = new TextDecoder()
     let pending: Statement[] = []
@@ -166,7 +194,10 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
       if (pending.length) await db.batch(pending as D1PreparedStatement[])
       pending = []
     }
-    for await (const [name, bytes] of unzipFiles(body)) {
+    const entries = unzipFiles(body, from, to)
+    let next
+    while (!(next = await entries.next()).done) {
+      const [name, bytes] = next.value
       if (!name.endsWith(".json")) continue
       const statements = this.statements(dataset, text.decode(bytes))
       if (!statements) {
@@ -178,7 +209,7 @@ export class LoadFile extends WorkflowEntrypoint<Env, CatalogEntry> {
       if (pending.length >= BATCH) await flush()
     }
     await flush()
-    return { rows, rejected }
+    return { rows, rejected, more: next.value }
   }
 
   /** One zip entry → its statements; null if it can't be read. */

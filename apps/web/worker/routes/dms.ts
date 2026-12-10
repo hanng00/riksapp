@@ -58,7 +58,7 @@ dms.get("/:dokId", async (c) => {
       )
     ).sort((a, b) => a.date.localeCompare(b.date)),
   }
-  c.header("Cache-Control", `public, max-age=${TTL.hour}`)
+  c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
   return c.json(dm)
 })
 
