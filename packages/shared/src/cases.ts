@@ -3,13 +3,15 @@
  * over Riksdagen's records: the Worker fetches, these decide.
  */
 import { z } from "zod"
-import type { RawDocStatus, RawPeople } from "./riksdagen.ts"
+import type { RawDocStatus } from "./riksdagen.ts"
 import {
   decodeEntities,
   htmlParagraphs,
   splitRole,
-  voteMargin,
-  voteringId,
+  type DocumentRows,
+  type DokIntressentRow,
+  type PartyVoteRow,
+  type VoteFactRow,
 } from "@workspace/domain"
 import { replyDelayDays } from "./rules.ts"
 import type {
@@ -37,17 +39,17 @@ export const partyList = (s: string): string[] =>
     .filter(Boolean)
 
 /** A `dokuppgift` value by its code, e.g. "notis" for "Beslut i korthet". */
-export const uppgift = (doc: RawDocStatus, kod: string): string | null =>
-  doc.dokuppgift.find((u) => u.kod === kod)?.text || null
+export const uppgift = (doc: DocumentRows, kod: string): string | null =>
+  doc.uppgift.find((u) => u.kod === kod)?.text || null
 
 const day = (datetime: string) => datetime.slice(0, 10)
 
-const personOf = (p: RawPeople[number]): Person => {
+const personOf = (p: DokIntressentRow): Person => {
   const { name, role } = splitRole(p.namn)
-  return { id: p.intressent_id, name, party: p.partibet.toUpperCase(), role }
+  return { id: p.intressent_id, name, party: p.partibet, role }
 }
 
-const byRole = (people: RawPeople, ...roles: string[]) =>
+const byRole = (people: DokIntressentRow[], ...roles: string[]) =>
   people.filter((p) => roles.includes(p.roll))
 
 // ---- the vote --------------------------------------------------------------
@@ -85,6 +87,24 @@ export function partyTable(raw: unknown): {
     for (const k of ["Ja", "Nej", "Avstår", "Frånvarande"] as const)
       totals[k] = totals[k]! + p[k]
   return { byParty, totals }
+}
+
+/**
+ * The first voted point of a report fetched live, for "Idag i Riksdagen":
+ * today's votes reach the model only tonight, so this reads Riksdagen's own
+ * vote table.
+ */
+export function liveVote(report: RawDocStatus): {
+  totals: VoteTotals
+  byParty: PartyVote[]
+  against: string[]
+} | null {
+  const p = report.dokutskottsforslag.find((x) => x.beslutstyp === "röstning")
+  if (!p) return null
+  return {
+    ...partyTable(p.votering_sammanfattning_html),
+    against: partyList(p.motforslag_partier),
+  }
 }
 
 /** A protocol's text (`dokument/{id}.text`, escaped HTML) → plain lines. */
@@ -156,13 +176,25 @@ export function protocolVotes(
   return out
 }
 
+/** How a vote went, as the model holds it: its facts and each party. */
+export type VoteFacts = { fact: VoteFactRow; parties: PartyVoteRow[] }
+
+type Counts = Pick<VoteFactRow, "Ja" | "Nej" | "Avstår" | "Frånvarande">
+const counts = ({ Ja, Nej, Avstår, Frånvarande }: Counts) => ({
+  Ja,
+  Nej,
+  Avstår,
+  Frånvarande,
+})
+
 /** The committee's points with how the chamber decided each. */
 export function casePoints(
-  report: RawDocStatus,
-  protocol: Map<string, ProtocolPoint>
+  report: DocumentRows,
+  protocol: Map<string, ProtocolPoint>,
+  votes: Map<string, VoteFacts>
 ): CasePoint[] {
-  return report.dokutskottsforslag.map((p) => {
-    const { byParty, totals } = partyTable(p.votering_sammanfattning_html)
+  return report.utskottsforslag.map((p) => {
+    const vote = p.votering_id ? votes.get(p.votering_id) : undefined
     const fromProtocol = protocol.get(p.punkt)
     const voted = p.beslutstyp === "röstning"
     return {
@@ -174,10 +206,12 @@ export function casePoints(
         ? { nr: p.motforslag_nummer, parties: partyList(p.motforslag_partier) }
         : null,
       winner: p.vinnare || null,
-      totals,
-      voteId: voted ? voteringId(p.votering_id) : null,
-      margin: voted ? voteMargin(totals) : null,
-      byParty,
+      totals: vote ? counts(vote.fact) : {},
+      voteId: voted ? p.votering_id : null,
+      margin: vote
+        ? { margin: vote.fact.margin, absentCouldChange: vote.fact.absentCouldChange }
+        : null,
+      byParty: (vote?.parties ?? []).map((v) => ({ party: v.parti, ...counts(v) })),
       preliminary: fromProtocol?.preliminary ?? [],
       notes: fromProtocol?.notes ?? [],
     }
@@ -229,9 +263,9 @@ export function firstMotionPerParty(refs: MotionRef[]): {
   }
 }
 
-export function toMotion(doc: RawDocStatus): Motion {
-  const signer = byRole(doc.dokintressent, "undertecknare")[0]
-  const filed = doc.dokaktivitet.find((a) => a.kod === "INL")?.datum
+export function toMotion(doc: DocumentRows): Motion {
+  const signer = byRole(doc.intressent, "undertecknare")[0]
+  const filed = doc.aktivitet.find((a) => a.kod === "INL")?.datum
   return {
     id: doc.dokument.dok_id,
     nr: doc.dokument.beteckning,
@@ -239,19 +273,19 @@ export function toMotion(doc: RawDocStatus): Motion {
     by: signer
       ? personOf(signer)
       : { id: "", name: doc.dokument.subtitel, party: "" },
-    text: doc.dokforslag[0]?.lydelse || null,
+    text: doc.forslag[0]?.lydelse || null,
   }
 }
 
 // ---- the case --------------------------------------------------------------
 
-const refsOf = (doc: RawDocStatus, typ: string, dokTyp?: string) =>
-  doc.dokreferens.filter(
+const refsOf = (doc: DocumentRows, typ: string, dokTyp?: string) =>
+  doc.referens.filter(
     (r) => r.referenstyp === typ && (!dokTyp || r.ref_dok_typ === dokTyp)
   )
 
 /** What a case route needs to fetch, read from the report. */
-export function caseSources(report: RawDocStatus) {
+export function caseSources(report: DocumentRows) {
   const motions = firstMotionPerParty(
     refsOf(report, "behandlar", "mot").map((r) => ({
       id: r.ref_dok_id,
@@ -277,9 +311,11 @@ const headingOf = (s: string | null) =>
   s?.replace(/\s*\([^)]*\)\s*$/, "") ?? null
 
 export type CaseInput = {
-  report: RawDocStatus
-  propositions: RawDocStatus[]
-  motions: RawDocStatus[]
+  report: DocumentRows
+  propositions: DocumentRows[]
+  motions: DocumentRows[]
+  /** How each voted point went, by vote id. */
+  votes: Map<string, VoteFacts>
   debate: Debate | null
   protocolText: string | null
   committee: string
@@ -292,12 +328,14 @@ export function toCase({
   debate,
   protocolText,
   committee,
+  votes,
 }: CaseInput): Case {
   const d = report.dokument
   const sources = caseSources(report)
   const points = casePoints(
     report,
-    protocolText ? protocolVotes(protocolText, d.beteckning) : new Map()
+    protocolText ? protocolVotes(protocolText, d.beteckning) : new Map(),
+    votes
   )
   const decided = uppgift(report, "beslutdatumtid")
   const notis = uppgift(report, "notis") ?? uppgift(report, "utsknotis")
@@ -306,18 +344,18 @@ export function toCase({
     nr: `${p.dokument.rm}:${p.dokument.beteckning}`,
     title: p.dokument.titel,
     date: day(p.dokument.datum),
-    ministers: p.dokintressent
+    ministers: p.intressent
       .filter((i) => i.roll.startsWith("Statsråd"))
       .map(personOf),
-    proposals: [...new Set(p.dokforslag.map((f) => f.lydelse).filter(Boolean))],
+    proposals: [...new Set(p.forslag.map((f) => f.lydelse).filter(Boolean))],
   }))
   const shownMotions = motions.map(toMotion)
-  const reservations = report.dokmotforslag
+  const reservations = report.motforslag
     .filter((r) => r.typ === "reservation")
     .map((r) => ({
       nr: r.nummer,
       parties: partyList(r.partier),
-      punkt: r.utskottsforslag_punkt,
+      punkt: r.punkt,
     }))
   const reportDate = day(d.datum)
 
@@ -369,7 +407,7 @@ export function toCase({
 
 /** "Ärendets gång": the steps a case went through, with dates. */
 export function caseTimeline(c: {
-  report: RawDocStatus
+  report: DocumentRows
   committee: string
   propositions: { date: string }[]
   motions: Motion[]
@@ -398,7 +436,7 @@ export function caseTimeline(c: {
       label: prop ? "Följdmotioner" : "Motioner",
       detail: `${c.motionCount} st, från ${c.motionParties.join(", ")}`,
     })
-  const work = c.report.dokaktivitet.filter((a) =>
+  const work = c.report.aktivitet.filter((a) =>
     ["UBE", "JUS"].includes(a.kod)
   )
   if (work.length)
@@ -434,9 +472,9 @@ export function caseTimeline(c: {
 // ---- DMs -------------------------------------------------------------------
 
 /** Who asked whom: the pair a DM is about. */
-export function dmPair(q: RawDocStatus): { asker: Person; minister: Person } {
-  const asker = byRole(q.dokintressent, "undertecknare", "fragestallare")[0]
-  const minister = byRole(q.dokintressent, "besvaradav", "stalldtill")[0]
+export function dmPair(q: DocumentRows): { asker: Person; minister: Person } {
+  const asker = byRole(q.intressent, "undertecknare", "fragestallare")[0]
+  const minister = byRole(q.intressent, "besvaradav", "stalldtill")[0]
   return {
     asker: asker
       ? personOf(asker)
@@ -451,16 +489,19 @@ export function dmPair(q: RawDocStatus): { asker: Person; minister: Person } {
   }
 }
 
+/** A short document's text, as the model keeps it: one paragraph a line. */
+const paragraphs = (text: string | null) => (text ? text.split("\n") : [])
+
 /** The question's own words: what follows its "till <minister>" line. */
-function questionText(html: string) {
-  const paras = htmlParagraphs(html)
+function questionText(text: string | null) {
+  const paras = paragraphs(text)
   const to = paras.findIndex((p) => /^till /.test(p))
   return to < 0 ? paras : paras.slice(to + 1)
 }
 
 /** The answer's own words: after its headings, before "Stockholm den …". */
-function answerText(html: string, title: string) {
-  const paras = htmlParagraphs(html)
+function answerText(text: string | null, title: string) {
+  const paras = paragraphs(text)
   const end = paras.findIndex((p) => /^Stockholm den/.test(p))
   const body = paras.slice(0, end < 0 ? undefined : end)
   const start = body.findLastIndex(
@@ -474,8 +515,8 @@ function answerText(html: string, title: string) {
  * document, or, for an interpellation, the minister's speech in the debate.
  */
 export function toDmQuestion(
-  q: RawDocStatus,
-  answer: RawDocStatus | null,
+  q: DocumentRows,
+  answer: DocumentRows | null,
   debate: Debate | null
 ): DmQuestion {
   const d = q.dokument
@@ -485,11 +526,11 @@ export function toDmQuestion(
   let reply: DmQuestion["answer"] = null
   if (answer) {
     const a = answer.dokument
-    const by = byRole(answer.dokintressent, "besvaradav")[0]
+    const by = byRole(answer.intressent, "besvaradav")[0]
     reply = {
       date: day(a.datum),
       by: by ? personOf(by) : minister,
-      text: answerText(a.html, a.titel),
+      text: answerText(a.text, a.titel),
       days: replyDelayDays(date, day(a.datum)),
     }
   } else if (debate) {
@@ -522,21 +563,21 @@ export function toDmQuestion(
     nr: `${d.rm}:${d.beteckning}`,
     title: d.titel,
     date,
-    text: questionText(d.html),
+    text: questionText(d.text),
     answer: reply,
   }
 }
 
 /** The written answer to a question, if Riksdagen links one. */
-export const answerRef = (q: RawDocStatus) =>
+export const answerRef = (q: DocumentRows) =>
   refsOf(q, "frågesvar")[0]?.ref_dok_id ?? null
 
 /** The protocol of an interpellation's debate, and its riksmöte. */
-export const interpellationDebateRef = (q: RawDocStatus) => {
+export const interpellationDebateRef = (q: DocumentRows) => {
   const r = refsOf(q, "ipsvarid")[0]
   return r ? { id: r.ref_dok_id, rm: r.ref_dok_rm } : null
 }
 
 /** For a proposition or motion: the report that handles it, if any. */
-export const handledIn = (doc: RawDocStatus) =>
+export const handledIn = (doc: DocumentRows) =>
   refsOf(doc, "behandlas_i", "bet")[0]?.ref_dok_id ?? null

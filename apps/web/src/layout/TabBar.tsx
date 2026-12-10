@@ -1,4 +1,4 @@
-import { Link, useMatchRoute } from "@tanstack/react-router"
+import { Link, useMatches } from "@tanstack/react-router"
 import { MessageCircleIcon, SunIcon, UsersIcon } from "lucide-react"
 
 /** The app's three places, the same on every screen that has a list. */
@@ -9,15 +9,16 @@ const TABS = [
 ] as const
 
 export function TabBar() {
-  const matchRoute = useMatchRoute()
-  // An MP's phone and its chats are part of Ledamöter.
-  const inMembers =
-    !!matchRoute({ to: "/ledamoter" }) || !!matchRoute({ to: "/$iid", fuzzy: true })
-  const current = inMembers
-    ? "/ledamoter"
-    : matchRoute({ to: "/idag" })
-      ? "/idag"
-      : "/"
+  // The section is the route the screen sits under, not the URL's shape:
+  // "/arende/x" and an MP's "/0123…" both have one segment and a child.
+  const current = useMatches({
+    select: (ms) => {
+      const ids: string[] = ms.map((m) => m.routeId)
+      if (ids.includes("/ledamoter") || ids.includes("/$iid")) return "/ledamoter"
+      if (ids.includes("/home/idag")) return "/idag"
+      return "/"
+    },
+  })
 
   return (
     <nav aria-label="Flikar" className="flex border-t">

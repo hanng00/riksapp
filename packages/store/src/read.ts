@@ -1,8 +1,15 @@
 /**
  * Reads the pipeline and the app need, as domain rows.
  */
-import type { DeviationRow, PartyVoteRow, VoteChoice, VoteFactRow } from "@workspace/domain"
+import type {
+  DeviationRow,
+  DocumentRows,
+  PartyVoteRow,
+  VoteChoice,
+  VoteFactRow,
+} from "@workspace/domain"
 import type { Database } from "./db.ts"
+import { CHILDREN } from "./write.ts"
 
 /** Each source file the model holds, and when Riksdagen built it. */
 export async function loadedFiles(db: Database): Promise<Map<string, string>> {
@@ -85,4 +92,64 @@ export async function voteDetail(
     members: members!.results as MemberVote[],
     deviations: deviations!.results as DeviationRow[],
   }
+}
+
+/** Documents with all their children, by id; ids the model lacks are left out. */
+export async function readDocuments(
+  db: Database,
+  ids: string[]
+): Promise<Map<string, DocumentRows>> {
+  const unique = [...new Set(ids)].slice(0, 90) // within D1's 100 parameters
+  if (!unique.length) return new Map()
+  const where = `WHERE dok_id IN (${unique.map(() => "?").join(", ")})`
+  const [docs, ...children] = (await db.batch([
+    db.prepare(`SELECT * FROM dokument ${where}`).bind(...unique),
+    // rowid: the order the load wrote them, which is Riksdagen's.
+    ...CHILDREN.map(([table]) =>
+      db.prepare(`SELECT * FROM ${table} ${where} ORDER BY rowid`).bind(...unique)
+    ),
+  ])) as { results: Record<string, unknown>[] }[]
+  const out = new Map<string, DocumentRows>()
+  for (const id of unique) {
+    const dokument = docs!.results.find((d) => d.dok_id === id)
+    if (!dokument) continue
+    const doc = { dokument } as Record<string, unknown>
+    CHILDREN.forEach(([, key], i) => {
+      doc[key] = children[i]!.results.filter((r) => r.dok_id === id)
+    })
+    out.set(id, doc as DocumentRows)
+  }
+  return out
+}
+
+/** How each vote went: its facts and each party, by id. */
+export async function voteFacts(
+  db: Database,
+  ids: string[]
+): Promise<Map<string, { fact: VoteFactRow; parties: PartyVoteRow[] }>> {
+  const unique = [...new Set(ids)].slice(0, 90)
+  if (!unique.length) return new Map()
+  const where = `WHERE votering_id IN (${unique.map(() => "?").join(", ")})`
+  const [facts, parties] = (await db.batch([
+    db.prepare(`SELECT * FROM vote_fact ${where}`).bind(...unique),
+    db.prepare(`SELECT * FROM party_vote ${where} ORDER BY parti`).bind(...unique),
+  ])) as { results: Record<string, unknown>[] }[]
+  type FactRow = Counts & { votering_id: string; margin: number; absent_could_change: number }
+  type PartyRow = Counts & { votering_id: string; parti: string; line: VoteChoice | null }
+  return new Map(
+    (facts!.results as FactRow[]).map((f) => [
+      f.votering_id,
+      {
+        fact: {
+          votering_id: f.votering_id,
+          ...totals(f),
+          margin: f.margin,
+          absentCouldChange: f.absent_could_change === 1,
+        },
+        parties: (parties!.results as PartyRow[])
+          .filter((p) => p.votering_id === f.votering_id)
+          .map((p) => ({ votering_id: p.votering_id, parti: p.parti, ...totals(p), line: p.line })),
+      },
+    ])
+  )
 }

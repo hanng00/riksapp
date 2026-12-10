@@ -9,7 +9,10 @@ import {
   protocolVotes,
   toCase,
   toDmQuestion,
+  type VoteFacts,
 } from "./cases.ts"
+import { voteMargin, voteringId } from "@workspace/domain"
+import { documentRows } from "@workspace/riksdagen"
 import { RawDocStatus } from "./riksdagen.ts"
 import type { Debate, Message } from "./schemas.ts"
 import type { IndexRow } from "@workspace/domain"
@@ -19,8 +22,34 @@ import { ftsQuery, latestPerPair, toStories } from "./search.ts"
 // its proposition and a motion, and written question 2025/26:811 with its answer.
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")
-const status = (id: string) =>
+const raw = (id: string) =>
   RawDocStatus.parse(JSON.parse(fixture(`${id}.json`))).dokumentstatus
+// The rules read the model: what the pipeline loads from the same records.
+const status = (id: string) => documentRows(raw(id))
+
+/** The model's facts for a report's votes, from Riksdagen's own vote tables. */
+const votesOf = (id: string): Map<string, VoteFacts> =>
+  new Map(
+    raw(id)
+      .dokutskottsforslag.filter((p) => p.votering_id)
+      .map((p) => {
+        const votering_id = voteringId(p.votering_id)!
+        const { byParty, totals } = partyTable(p.votering_sammanfattning_html)
+        const t = { Ja: 0, Nej: 0, Avstår: 0, Frånvarande: 0, ...totals }
+        return [
+          votering_id,
+          {
+            fact: { votering_id, ...t, ...voteMargin(t) },
+            parties: byParty.map(({ party, ...n }) => ({
+              votering_id,
+              parti: party,
+              ...n,
+              line: null,
+            })),
+          },
+        ]
+      })
+  )
 const protocol = fixture("HC09103-excerpt.txt")
 
 const msg = (nr: number, party: string, replik = false): Message => ({
@@ -35,7 +64,7 @@ const msg = (nr: number, party: string, replik = false): Message => ({
 })
 
 test("partyTable reads Riksdagen's vote table into votes per party and totals", () => {
-  const point = status("HC01SoU24").dokutskottsforslag[0]!
+  const point = raw("HC01SoU24").dokutskottsforslag[0]!
   const { byParty, totals } = partyTable(point.votering_sammanfattning_html)
   assert.deepEqual(
     byParty.find((p) => p.party === "C"),
@@ -119,6 +148,7 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
     debate,
     protocolText: protocol,
     committee: "Socialutskottet",
+    votes: votesOf("HC01SoU24"),
   })
   assert.equal(
     c.headline,
