@@ -2,12 +2,12 @@ import { useDeferredValue, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { Account, InboxItem, Reaction, Speaker } from "@workspace/shared"
-import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { Face } from "@/components/Face"
 import { ListSkeleton } from "@/components/ListSkeleton"
 import { EmptyState, ErrorState } from "@/components/States"
+import { SearchField } from "@/layout/SidebarHeader"
 import { queries } from "@/lib/queries"
 import {
   VOTE_EMOJI,
@@ -55,13 +55,11 @@ export function ChatList({ account, rm }: { account: Account; rm: string }) {
   return (
     <>
       <div className="px-4">
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+        <SearchField
+          label="Sök chattar"
           placeholder="Sök"
-          aria-label="Sök chattar"
-          className="h-9 rounded-[10px] border-none bg-muted text-base shadow-none"
+          value={query}
+          onChange={setQuery}
         />
       </div>
       <div className="flex items-center gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none]">
@@ -71,7 +69,7 @@ export function ChatList({ account, rm }: { account: Account; rm: string }) {
             type="button"
             aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className="h-8 shrink-0 rounded-full border px-3 text-sm whitespace-nowrap aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+            className="press h-8 shrink-0 rounded-full border px-3 text-sm whitespace-nowrap aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
           >
             {f.label}{" "}
             <span className="tabular-nums opacity-60">{count(f.id)}</span>

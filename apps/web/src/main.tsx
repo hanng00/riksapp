@@ -6,7 +6,7 @@ import { RouterProvider } from "@tanstack/react-router"
 import "@workspace/ui/globals.css"
 import "@/motion.css"
 import { ApiError } from "@/lib/api"
-import { createAppRouter } from "@/router"
+import { createAppRouter } from "@/app/router"
 
 const queryClient = new QueryClient({
   defaultOptions: {
