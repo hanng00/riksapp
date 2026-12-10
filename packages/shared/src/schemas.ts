@@ -192,12 +192,16 @@ export const CasePoint = z.object({
   /** Who won, once decided: "utskottet" or "reservation". */
   winner: z.string().nullable(),
   totals: VoteTotals,
-  /** The vote's id, for "Se röster"; null when decided without a vote. */
-  voteId: z.string().nullable(),
-  /** How close it was; null when decided without a vote. */
+  /**
+   * The vote's id, for "Se röster"; null when decided without a vote.
+   * Defaults keep an answer cached before these fields existed readable.
+   */
+  voteId: z.string().nullable().default(null),
+  /** How close it was; null without a vote, or until the vote is loaded. */
   margin: z
     .object({ margin: z.number(), absentCouldChange: z.boolean() })
-    .nullable(),
+    .nullable()
+    .default(null),
   byParty: z.array(PartyVote),
   preliminary: z.array(PreliminaryVote),
   /** "X (M) anmälde att han avsett att avstå …" from the protocol. */

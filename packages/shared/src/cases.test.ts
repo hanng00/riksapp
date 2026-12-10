@@ -14,7 +14,7 @@ import {
 import { voteMargin, voteringId } from "@workspace/domain"
 import { documentRows } from "@workspace/riksdagen"
 import { RawDocStatus } from "./riksdagen.ts"
-import type { Debate, Message } from "./schemas.ts"
+import { CasePoint, type Debate, type Message } from "./schemas.ts"
 import type { IndexRow } from "@workspace/domain"
 import { ftsQuery, latestPerPair, toStories } from "./search.ts"
 
@@ -301,5 +301,16 @@ test("toStories leads with votes, then the day's biggest debate and new document
       ["debate", "2 anföranden", "HE01FiU1"],
       ["ip", "1 ny, bl.a. från Rebecka Le Moine (MP)", "HE10200"],
     ]
+  )
+})
+
+test("a case point cached before vote ids existed still reads, without a vote", () => {
+  const old = {
+    punkt: "1", title: "", proposal: "", voted: true, against: null,
+    winner: "utskottet", totals: {}, byParty: [], preliminary: [], notes: [],
+  }
+  assert.deepEqual(
+    { voteId: CasePoint.parse(old).voteId, margin: CasePoint.parse(old).margin },
+    { voteId: null, margin: null }
   )
 })
