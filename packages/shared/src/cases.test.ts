@@ -330,6 +330,10 @@ test("outcomeSentence: a neutral line, only when a party decided the vote", () =
     "Vann med M, KD, L och SD. SD:s nedlagda röster avgjorde."
   )
   assert.equal(
+    outcomeSentence({ coalition: ["C", "KD", "L", "M"], deciding: [], abstentionDeciding: ["SD", "V"] }),
+    "Vann med C, KD, L och M. SD:s och V:s nedlagda röster avgjorde var för sig."
+  )
+  assert.equal(
     outcomeSentence({ coalition, deciding: ["SD"], abstentionDeciding: [] }),
     "Vann med M, KD, L och SD. SD:s röster avgjorde."
   )

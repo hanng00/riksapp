@@ -210,7 +210,7 @@ export function outcomeSentence(outcome: CasePoint["outcome"]): string | null {
   const { coalition, deciding, abstentionDeciding } = outcome
   const won = `Vann med ${andList(coalition)}.`
   if (abstentionDeciding.length)
-    return `${won} ${andList(abstentionDeciding.map((p) => `${p}:s`))} nedlagda röster avgjorde.`
+    return `${won} ${andList(abstentionDeciding.map((p) => `${p}:s`))} nedlagda röster avgjorde${abstentionDeciding.length > 1 ? " var för sig" : ""}.`
   if (deciding.length === 1) return `${won} ${deciding[0]}:s röster avgjorde.`
   if (deciding.length > 1 && deciding.length === coalition.length && deciding.every((p) => coalition.includes(p)))
     return `${won} Vilket av partierna som helst hade kunnat vända utfallet.`

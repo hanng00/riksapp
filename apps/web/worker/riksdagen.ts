@@ -8,7 +8,6 @@ import {
   ListedDocs,
   RawDocStatus,
   MpVotes,
-  PartyVotes,
   parseSpeechDoc,
   PersonList,
   ReportVotes,
@@ -56,16 +55,6 @@ export function riksdagen(ctx: Background) {
     votesBy: async (rm: string, iid: string) =>
       (await fetchJson(upstream.votes(rm, iid), MpVotes, TTL.hour, ctx))
         .voteringlista.votering,
-
-    partyVotes: async (rm: string, party: string) =>
-      (
-        await fetchJson(
-          upstream.partyVotes(rm, party),
-          PartyVotes,
-          TTL.hour,
-          ctx
-        )
-      ).voteringlista.votering,
 
     /** Every MP's vote on one report. Final once the votes are held. */
     reportVotes: async (rm: string, beteckning: string) =>

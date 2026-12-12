@@ -13,6 +13,7 @@ import { queries } from "@/lib/queries"
 import {
   CURRENT_RM,
   HomeSearch,
+  PartiesSearch,
   PhoneSearch,
   RootSearch,
   StorySearch,
@@ -24,6 +25,8 @@ import { ChatScreen } from "@/features/members/ChatScreen"
 import { MemberLayout } from "@/features/members/MemberLayout"
 import { MemberPicker } from "@/features/members/MemberPicker"
 import { StoryScreen } from "@/features/today/StoryScreen"
+import { PartiesLayout } from "@/features/parties/PartiesLayout"
+import { PartyScreen } from "@/features/parties/PartyScreen"
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The riksmöte travels with every link once picked.
@@ -87,6 +90,25 @@ const pickerRoute = createRoute({
   component: MemberPicker,
 })
 
+// Partierna: who votes with whom. Static, so it wins over an MP's `/$iid`.
+const partiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "partier",
+  validateSearch: PartiesSearch,
+  search: { middlewares: [retainSearchParams(["utskott"])] },
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(queries.partyAgreement())
+  },
+  component: PartiesLayout,
+  errorComponent: RouteError,
+})
+
+const partyRoute = createRoute({
+  getParentRoute: () => partiesRoute,
+  path: "$parti",
+  component: PartyScreen,
+})
+
 const phoneRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "$iid",
@@ -117,6 +139,7 @@ const chatRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute.addChildren([feedRoute, caseRoute, dmRoute, storyRoute]),
   pickerRoute,
+  partiesRoute.addChildren([partyRoute]),
   phoneRoute.addChildren([chatRoute]),
 ])
 

@@ -4,6 +4,7 @@
 import type {
   DeviationRow,
   DocumentRows,
+  PartyLineRow,
   PartyVoteRow,
   VoteChoice,
   VoteFactRow,
@@ -151,5 +152,40 @@ export async function voteFacts(
           .map((p) => ({ votering_id: p.votering_id, parti: p.parti, ...totals(p), line: p.line })),
       },
     ])
+  )
+}
+
+/** Every party's line in every vote, with the report it was on. */
+export async function partyLines(db: Database): Promise<PartyLineRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.votering_id, v.beteckning, p.parti, p.line
+       FROM party_vote p JOIN votering v USING (votering_id)
+       WHERE p.parti != '-' AND p.line IS NOT NULL`
+    )
+    .all<PartyLineRow>()
+  return results
+}
+
+/**
+ * A member's line in each vote they were in: their party's line that day,
+ * and whether the pipeline recorded them as breaking it (`deviation`).
+ */
+export async function memberLines(
+  db: Database,
+  intressentId: string
+): Promise<Map<string, { line: VoteChoice | null; deviated: boolean }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT r.votering_id, p.line, d.votering_id IS NOT NULL AS deviated
+       FROM rost r
+       LEFT JOIN party_vote p ON p.votering_id = r.votering_id AND p.parti = r.parti
+       LEFT JOIN deviation d ON d.votering_id = r.votering_id AND d.intressent_id = r.intressent_id
+       WHERE r.intressent_id = ?`
+    )
+    .bind(intressentId)
+    .all<{ votering_id: string; line: VoteChoice | null; deviated: number }>()
+  return new Map(
+    results.map((r) => [r.votering_id, { line: r.line, deviated: r.deviated === 1 }])
   )
 }

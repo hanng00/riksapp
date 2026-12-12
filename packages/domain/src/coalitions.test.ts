@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   agreementRows,
+  contestedVotes,
   partnersOf,
   utskottOf,
   voteOutcome,
@@ -176,4 +177,19 @@ test("partnersOf: the other parties, by how often they agreed, most first", () =
     { party: "S", votes: 10, same: 7, share: 0.7 },
   ])
   assert.deepEqual(partnersOf(rows, "X", "alla"), [])
+})
+
+test("contestedVotes: how many contested votes each scope has", () => {
+  assert.deepEqual(
+    contestedVotes([
+      line("v1", "KU1", "M", "Ja"),
+      line("v1", "KU1", "S", "Ja"),
+      line("v2", "KU2", "M", "Ja"),
+      line("v2", "KU2", "S", "Nej"),
+      line("v3", "FiU1", "M", "Ja"),
+      line("v3", "FiU1", "S", "Avstår"),
+      line("v3", "FiU1", "-", "Nej"),
+    ]),
+    { alla: 2, KU: 1, FiU: 1 }
+  )
 })

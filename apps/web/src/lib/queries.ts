@@ -72,6 +72,12 @@ export const queries = {
       queryFn: () => api.dm(dokId),
       staleTime: HOUR,
     }),
+  partyAgreement: () =>
+    queryOptions({
+      queryKey: ["partyAgreement"],
+      queryFn: api.partyAgreement,
+      staleTime: HOUR,
+    }),
   vote: (voteId: string) =>
     queryOptions({
       queryKey: ["vote", voteId],

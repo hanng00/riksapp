@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { toVoteDetail } from "./mappers.ts"
+import { toPartyAgreement, toVoteDetail } from "./mappers.ts"
 
 test("toVoteDetail groups members by party and puts who broke the line first", () => {
   const detail = toVoteDetail({
@@ -27,4 +27,24 @@ test("toVoteDetail groups members by party and puts who broke the line first", (
     [["B", true], ["A", false], ["C", false]]
   )
   assert.equal(detail.parties[0]!.line, "Nej")
+})
+
+test("toPartyAgreement: all votes first, then committees by contested votes", () => {
+  const l = (v: string, bet: string, parti: string, line: "Ja" | "Nej") => ({
+    votering_id: v, beteckning: bet, parti, line,
+  })
+  const out = toPartyAgreement([
+    l("1", "KU1", "M", "Ja"), l("1", "KU1", "S", "Nej"),
+    l("2", "FiU1", "M", "Ja"), l("2", "FiU1", "S", "Nej"),
+    l("3", "FiU2", "M", "Ja"), l("3", "FiU2", "S", "Ja"), l("3", "FiU2", "V", "Nej"),
+  ])
+  assert.deepEqual(out.scopes, [
+    { id: "alla", name: "Alla utskott", votes: 3 },
+    { id: "FiU", name: "Finansutskottet", votes: 2 },
+    { id: "KU", name: "Konstitutionsutskottet", votes: 1 },
+  ])
+  assert.deepEqual(
+    out.pairs.find((p) => p.scope === "alla" && p.a === "M" && p.b === "S"),
+    { scope: "alla", a: "M", b: "S", votes: 3, same: 1 }
+  )
 })

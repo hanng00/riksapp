@@ -10,6 +10,7 @@ import {
   Dm,
   FeedItem,
   InboxItem,
+  PartyAgreement,
   Post,
   Reaction,
   Today,
@@ -61,4 +62,5 @@ export const api = {
   case: (dokId: string) => get(`/cases/${dokId}`, Case),
   dm: (dokId: string) => get(`/dms/${dokId}`, Dm),
   vote: (voteId: string) => get(`/votes/${voteId}`, VoteDetail),
+  partyAgreement: () => get("/parties/agreement", PartyAgreement),
 }

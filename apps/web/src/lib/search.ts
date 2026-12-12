@@ -31,3 +31,8 @@ export const HomeSearch = z.object({
 export const StorySearch = z.object({
   i: z.coerce.number().int().min(0).optional().catch(undefined),
 })
+
+/** Partierna: `?utskott=KU` narrows the agreement to one committee's votes. */
+export const PartiesSearch = z.object({
+  utskott: z.string().optional().catch(undefined),
+})

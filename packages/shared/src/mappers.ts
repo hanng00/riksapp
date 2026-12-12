@@ -2,11 +2,15 @@
  * Raw Riksdagen records → RiksApp domain objects. Pure functions, so the
  * Worker routes stay thin and the rules are testable without the network.
  */
-import type {
-  DeviationRow,
-  PartyVoteRow,
-  RostRow,
-  VoteFactRow,
+import {
+  agreementRows,
+  ALL_SCOPE,
+  contestedVotes,
+  type DeviationRow,
+  type PartyLineRow,
+  type PartyVoteRow,
+  type RostRow,
+  type VoteFactRow,
 } from "@workspace/domain"
 import type { RawPerson, RawReportVote, RawSpeech } from "./riksdagen.ts"
 import {
@@ -23,9 +27,11 @@ import type {
   DebateSummary,
   DebateVote,
   Message,
+  PartyAgreement,
   Speaker,
   VoteDetail,
 } from "./schemas.ts"
+import { committeeName } from "./rules.ts"
 
 export const chatKind = (
   kammaraktivitet: string | null | undefined
@@ -189,4 +195,19 @@ export function toVoteDetail(v: {
           .sort((a, b) => Number(b.deviated) - Number(a.deviated)),
       })),
   }
+}
+
+/** Every party's line in every vote → the agreement view's pairs and scopes. */
+export function toPartyAgreement(lines: PartyLineRow[]): PartyAgreement {
+  const votes = contestedVotes(lines)
+  const scopes = Object.entries(votes)
+    .map(([id, n]) => ({
+      id,
+      name: id === ALL_SCOPE ? "Alla utskott" : committeeName(id),
+      votes: n,
+    }))
+    .sort((a, b) =>
+      a.id === ALL_SCOPE ? -1 : b.id === ALL_SCOPE ? 1 : b.votes - a.votes
+    )
+  return { scopes, pairs: agreementRows(lines) }
 }

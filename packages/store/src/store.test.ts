@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { voteFacts, type DocumentRows, type RostRow } from "@workspace/domain"
 import { migrate } from "./migrate.ts"
-import { loadedFiles, readDocuments, voteDetail, voteFacts as readVoteFacts } from "./read.ts"
+import { loadedFiles, memberLines, partyLines, readDocuments, voteDetail, voteFacts as readVoteFacts } from "./read.ts"
 import { memoryDatabase } from "./sqlite.test-helper.ts"
 import { runBatched, writeDocument, writeSourceFile, writeVote } from "./write.ts"
 
@@ -128,4 +128,39 @@ test("voteFacts reads each vote's facts and parties by id", async () => {
     fact,
     parties: parties.toSorted((a, b) => a.parti.localeCompare(b.parti)),
   })
+})
+
+test("partyLines: each party's line per vote, with its report, and no members without a party", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  const rost: RostRow[] = [
+    { votering_id: "V1", intressent_id: "a", namn: "A", parti: "S", valkrets: "", rost: "Ja" },
+    { votering_id: "V1", intressent_id: "b", namn: "B", parti: "M", valkrets: "", rost: "Nej" },
+    { votering_id: "V1", intressent_id: "c", namn: "C", parti: "-", valkrets: "", rost: "Nej" },
+    { votering_id: "V1", intressent_id: "d", namn: "D", parti: "V", valkrets: "", rost: "Frånvarande" },
+  ]
+  const votering = { votering_id: "V1", rm: "2024/25", beteckning: "SoU24", punkt: "1", avser: "sakfrågan", datum: "2025-04-23" }
+  await runBatched(db, writeVote(db, { votering, rost, ...voteFacts(rost) }))
+  const lines = (await partyLines(db)).map((l) => ({ ...l })).sort((a, b) => a.parti.localeCompare(b.parti))
+  assert.deepEqual(lines, [
+    { votering_id: "V1", beteckning: "SoU24", parti: "M", line: "Nej" },
+    { votering_id: "V1", beteckning: "SoU24", parti: "S", line: "Ja" },
+  ])
+})
+
+test("memberLines: the member's party line per vote, and whether they deviated", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  const rost: RostRow[] = [
+    { votering_id: "V1", intressent_id: "a", namn: "A", parti: "S", valkrets: "", rost: "Ja" },
+    { votering_id: "V1", intressent_id: "b", namn: "B", parti: "S", valkrets: "", rost: "Nej" },
+    { votering_id: "V1", intressent_id: "c", namn: "C", parti: "S", valkrets: "", rost: "Nej" },
+    { votering_id: "V1", intressent_id: "d", namn: "D", parti: "-", valkrets: "", rost: "Ja" },
+  ]
+  const votering = { votering_id: "V1", rm: "2024/25", beteckning: "SoU24", punkt: "1", avser: "sakfrågan", datum: "2025-04-23" }
+  await runBatched(db, writeVote(db, { votering, rost, ...voteFacts(rost) }))
+  assert.deepEqual(Object.fromEntries(await memberLines(db, "a")), { V1: { line: "Nej", deviated: true } })
+  assert.deepEqual(Object.fromEntries(await memberLines(db, "b")), { V1: { line: "Nej", deviated: false } })
+  assert.deepEqual(Object.fromEntries(await memberLines(db, "d")), { V1: { line: null, deviated: false } })
+  assert.equal((await memberLines(db, "nobody")).size, 0)
 })

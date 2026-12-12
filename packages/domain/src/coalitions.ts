@@ -103,6 +103,26 @@ export type AgreementRow = {
   same: number
 }
 
+/** Each vote's party lines, when the parties did not all take the same one. */
+function contested(lines: PartyLineRow[]): PartyLineRow[][] {
+  const byVote = Map.groupBy(
+    lines.filter((l) => l.parti !== NO_PARTY && l.line !== null),
+    (l) => l.votering_id
+  )
+  return [...byVote.values()].filter((rows) => new Set(rows.map((r) => r.line)).size > 1)
+}
+
+/** How many contested votes there were, overall ("alla") and per committee. */
+export function contestedVotes(lines: PartyLineRow[]): Record<string, number> {
+  const out: Record<string, number> = { [ALL_SCOPE]: 0 }
+  for (const rows of contested(lines)) {
+    out[ALL_SCOPE]!++
+    const utskott = utskottOf(rows[0]!.beteckning)
+    if (utskott) out[utskott] = (out[utskott] ?? 0) + 1
+  }
+  return out
+}
+
 export function agreementRows(lines: PartyLineRow[]): AgreementRow[] {
   const out = new Map<string, AgreementRow>()
   const add = (scope: string, a: string, b: string, same: boolean) => {
@@ -112,12 +132,7 @@ export function agreementRows(lines: PartyLineRow[]): AgreementRow[] {
     if (same) row.same++
     out.set(key, row)
   }
-  const byVote = Map.groupBy(
-    lines.filter((l) => l.parti !== NO_PARTY && l.line !== null),
-    (l) => l.votering_id
-  )
-  for (const rows of byVote.values()) {
-    if (new Set(rows.map((r) => r.line)).size < 2) continue
+  for (const rows of contested(lines)) {
     const utskott = utskottOf(rows[0]!.beteckning)
     const sorted = rows.toSorted((x, y) => (x.parti < y.parti ? -1 : 1))
     for (let i = 0; i < sorted.length; i++)

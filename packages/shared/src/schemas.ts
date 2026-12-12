@@ -400,3 +400,22 @@ export type Story = z.infer<typeof Story>
 
 export const Today = z.object({ date: z.string(), stories: z.array(Story) })
 export type Today = z.infer<typeof Today>
+
+/**
+ * Partierna: how often each pair of parties took the same line in contested
+ * votes, overall ("alla") and per committee.
+ */
+export const PartyAgreement = z.object({
+  /** "alla" first, then each committee by its number of contested votes. */
+  scopes: z.array(z.object({ id: z.string(), name: z.string(), votes: z.number() })),
+  pairs: z.array(
+    z.object({
+      scope: z.string(),
+      a: z.string(),
+      b: z.string(),
+      votes: z.number(),
+      same: z.number(),
+    })
+  ),
+})
+export type PartyAgreement = z.infer<typeof PartyAgreement>

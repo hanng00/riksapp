@@ -4,13 +4,13 @@ import {
   chatHeader,
   DebateSummary,
   debateIndexKey,
-  isRebel,
-  partyLine,
   toAccount,
+  voteringId,
   type InboxItem,
   type Post,
   type Reaction,
 } from "@workspace/shared"
+import { memberLines } from "@workspace/store"
 import { z } from "zod"
 import { riksmoteOf, type AppContext, type AppEnv } from "../env.ts"
 import { riksdagen } from "../riksdagen.ts"
@@ -74,7 +74,11 @@ async function debateSummaries(c: AppContext, rm: string) {
   return new Map(list.map((d) => [d.id, d]))
 }
 
-/** Every vote the MP cast, against the line of their party. */
+/**
+ * Every vote the MP cast, against the line of the party they sat for that
+ * day. The line and who broke it are the pipeline's facts (party_vote and
+ * deviation); a vote held today has none until tonight's load.
+ */
 accounts.get("/:iid/reactions", async (c) => {
   const iid = c.req.param("iid")
   const rm = riksmoteOf(c)
@@ -82,22 +86,21 @@ accounts.get("/:iid/reactions", async (c) => {
   const person = await api.person(iid)
   if (!person) return c.json(notFound, 404)
 
-  const [votes, partyTotals] = await Promise.all([
+  const [votes, lines] = await Promise.all([
     api.votesBy(rm, iid),
-    api.partyVotes(rm, person.parti),
+    memberLines(c.env.DB, iid),
   ])
-  const lineOf = new Map(partyTotals.map((t) => [t.votering_id, partyLine(t)]))
   const reactions: Reaction[] = votes
     .map((v) => {
-      const line = lineOf.get(v.votering_id) ?? null
+      const fact = lines.get(voteringId(v.votering_id) ?? "")
       return {
         dok: v.dok_id,
         bet: v.beteckning,
         punkt: v.punkt,
         date: v.systemdatum.slice(0, 10),
         vote: v.rost,
-        partyLine: line,
-        rebel: person.parti !== "-" && isRebel(v.rost, line),
+        partyLine: fact?.line ?? null,
+        rebel: fact?.deviated ?? false,
       }
     })
     .sort((a, b) => b.date.localeCompare(a.date))
