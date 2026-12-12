@@ -1,7 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { VoteOutcomeRow } from "@workspace/domain"
-import { partyContext, reportId, stateLine, type DatedLine } from "./v1.ts"
+import {
+  partyContext,
+  reportId,
+  reportKey,
+  stateLine,
+  youAndParties,
+  type DatedLine,
+} from "./v1.ts"
 
 test("reportId: riksmöte and beteckning → dok_id", () => {
   assert.equal(reportId("2024/25", "SoU24"), "HC01SoU24")
@@ -95,6 +102,57 @@ test("partyContext: each other party with the votes behind the share, newest fir
     [
       ["2026-11-25", true, "HE01SoU3"],
       ["2026-11-01", false, "HE01SoU3"],
+    ]
+  )
+})
+
+test("reportKey: dok_id → riksmöte and beteckning", () => {
+  assert.deepEqual(reportKey("HC01SoU24"), {
+    rm: "2024/25",
+    beteckning: "SoU24",
+  })
+  assert.deepEqual(reportKey("HE01FiU1"), { rm: "2026/27", beteckning: "FiU1" })
+  assert.equal(reportKey("HC0386"), null)
+  for (const [rm, bet] of [
+    ["2022/23", "KU1"],
+    ["2025/26", "AU6"],
+  ] as const)
+    assert.deepEqual(reportKey(reportId(rm, bet)), { rm, beteckning: bet })
+})
+
+test("youAndParties: matches per party over the answered points", () => {
+  const points = [
+    {
+      dokId: "HE01SoU3",
+      punkt: "2",
+      title: "Abort",
+      date: null,
+      lines: { KD: "Nej", MP: "Ja" },
+    },
+    {
+      dokId: "HE01FiU1",
+      punkt: "1",
+      title: "Budget",
+      date: null,
+      lines: { KD: "Ja", MP: "Nej" },
+    },
+  ]
+  const answers = [
+    { dokId: "HE01SoU3", punkt: "2", answer: "Ja" as const },
+    { dokId: "HE01FiU1", punkt: "1", answer: "Ja" as const },
+    // A point with no vote yet is left out.
+    { dokId: "HE01KU1", punkt: "1", answer: "Nej" as const },
+  ]
+  const rows = youAndParties(answers, points)
+  const kd = rows.find((r) => r.party === "KD")!
+  const mp = rows.find((r) => r.party === "MP")!
+  assert.deepEqual([kd.same, kd.votes.length], [1, 2])
+  assert.deepEqual([mp.same, mp.votes.length], [1, 2])
+  assert.deepEqual(
+    kd.votes.map((v) => [v.title, v.you, v.party, v.same]),
+    [
+      ["Abort", "Ja", "Nej", false],
+      ["Budget", "Ja", "Ja", true],
     ]
   )
 })

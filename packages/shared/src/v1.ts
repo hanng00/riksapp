@@ -200,3 +200,102 @@ export function partyContext(
       .filter((p) => p.votes > 0),
   }
 }
+
+/** A report's riksmöte and beteckning from its dok_id; `reportId` reversed. */
+export function reportKey(
+  dokId: string
+): { rm: string; beteckning: string } | null {
+  const m = dokId.match(/^H([0-9A-Z])01(\p{Lu}\p{L}*\d+)$/u)
+  if (!m) return null
+  const start = 2012 + parseInt(m[1]!, 36)
+  return {
+    rm: `${start}/${String((start + 1) % 100).padStart(2, "0")}`,
+    beteckning: m[2]!,
+  }
+}
+
+/** Dina ledamöter: the members sitting for one constituency, and their breaks. */
+export const V1Constituency = z.object({
+  valkrets: z.string(),
+  since: z.string(),
+  members: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      party: z.string(),
+      /** Votes they were present for since `since`. */
+      present: z.number(),
+      breaks: z.array(
+        z.object({
+          dokId: z.string(),
+          title: z.string().nullable(),
+          punkt: z.string(),
+          date: z.string().nullable(),
+          vote: z.string(),
+          line: z.string(),
+        })
+      ),
+    })
+  ),
+})
+export type V1Constituency = z.infer<typeof V1Constituency>
+
+/** Each party's line in the vote on one point, for comparing your answers. */
+export const V1PointLines = z.array(
+  z.object({
+    dokId: z.string(),
+    punkt: z.string(),
+    title: z.string().nullable(),
+    date: z.string().nullable(),
+    lines: z.record(z.string(), z.string()),
+  })
+)
+export type V1PointLines = z.infer<typeof V1PointLines>
+
+/** One poll answer kept on the device. */
+export type PollAnswer = { dokId: string; punkt: string; answer: VoteChoice }
+
+/** You beside one party: the points you both answered, and where you matched. */
+export type YouAndParty = {
+  party: string
+  votes: {
+    dokId: string
+    punkt: string
+    title: string | null
+    you: string
+    party: string
+    same: boolean
+  }[]
+  same: number
+}
+
+/**
+ * How often your answer was the party's line, over the points where both
+ * exist. Counts and the votes behind them only: no ranking, no advice.
+ */
+export function youAndParties(
+  answers: PollAnswer[],
+  points: V1PointLines
+): YouAndParty[] {
+  const at = new Map(points.map((p) => [`${p.dokId}|${p.punkt}`, p]))
+  const byParty = new Map<string, YouAndParty>()
+  for (const a of answers) {
+    const p = at.get(`${a.dokId}|${a.punkt}`)
+    if (!p) continue
+    for (const [party, line] of Object.entries(p.lines)) {
+      const row = byParty.get(party) ?? { party, votes: [], same: 0 }
+      const same = line === a.answer
+      row.votes.push({
+        dokId: a.dokId,
+        punkt: a.punkt,
+        title: p.title,
+        you: a.answer,
+        party: line,
+        same,
+      })
+      if (same) row.same++
+      byParty.set(party, row)
+    }
+  }
+  return [...byParty.values()]
+}

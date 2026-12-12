@@ -4,6 +4,9 @@ import { voteFacts, type DocumentRows, type RostRow } from "@workspace/domain"
 import { migrate } from "./migrate.ts"
 import {
   changedReports,
+  constituencies,
+  constituencyMembers,
+  pointLines,
   datedPartyLines,
   loadedFiles,
   memberLines,
@@ -476,4 +479,39 @@ test("v1 reads: changed reports, the next decision day, votes and titles", async
     ["M", "2026/27", "2", "2026-12-09"],
     ["S", "2026/27", "2", "2026-12-09"],
   ])
+})
+
+test("v1 reads: a constituency's members, their breaks, and lines per point", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  const rost: RostRow[] = [
+    { votering_id: "V1", intressent_id: "a", namn: "Anna", parti: "S", valkrets: "Uppsala län", rost: "Ja" },
+    { votering_id: "V1", intressent_id: "b", namn: "Bo", parti: "S", valkrets: "Uppsala län", rost: "Nej" },
+    { votering_id: "V1", intressent_id: "c", namn: "Cia", parti: "S", valkrets: "Uppsala län", rost: "Ja" },
+    { votering_id: "V1", intressent_id: "d", namn: "Dan", parti: "M", valkrets: "Gotlands län", rost: "Nej" },
+  ]
+  const votering = { votering_id: "V1", rm: "2026/27", beteckning: "SoU3", punkt: "2", avser: "sakfrågan", datum: "2026-11-25" }
+  await runBatched(db, writeVote(db, { votering, rost, ...voteFacts(rost) }))
+  assert.deepEqual(await constituencies(db), ["Gotlands län", "Uppsala län"])
+  const { members, breaks } = await constituencyMembers(db, "Uppsala län", "2025-12-01")
+  assert.deepEqual(
+    members.map((m) => [m.namn, m.parti, m.present]),
+    [
+      ["Anna", "S", 1],
+      ["Bo", "S", 1],
+      ["Cia", "S", 1],
+    ]
+  )
+  assert.deepEqual(
+    breaks.map((b) => [b.intressent_id, b.rost, b.line, b.beteckning, b.punkt]),
+    [["b", "Nej", "Ja", "SoU3", "2"]]
+  )
+  const lines = await pointLines(db, [{ rm: "2026/27", beteckning: "SoU3", punkt: "2" }])
+  assert.deepEqual(
+    lines.map((l) => [l.parti, l.line]).sort(),
+    [
+      ["M", "Nej"],
+      ["S", "Ja"],
+    ]
+  )
 })

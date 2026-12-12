@@ -332,3 +332,104 @@ export async function reportTitles(
     .all<{ id: string; preview: string }>()
   return new Map(results.map((r) => [r.id, r.preview]))
 }
+
+/** The votes the current members sat in: the latest ten, by date. */
+const LATEST = `SELECT votering_id FROM votering WHERE datum IS NOT NULL ORDER BY datum DESC LIMIT 10`
+
+/** The constituencies of the members sitting now, by name. */
+export async function constituencies(db: Database): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT valkrets FROM rost
+       WHERE votering_id IN (${LATEST}) AND valkrets != '' ORDER BY valkrets`
+    )
+    .all<{ valkrets: string }>()
+  return results.map((r) => r.valkrets)
+}
+
+/** A member sitting now, with the votes they took part in since a date. */
+export type SeatRow = {
+  intressent_id: string
+  namn: string
+  parti: string
+  present: number
+}
+
+/** A vote a member broke their party's line in, with where it sits. */
+export type BreakRow = DeviationRow & {
+  rm: string
+  beteckning: string
+  punkt: string
+  datum: string | null
+}
+
+/**
+ * The members sitting now for `valkrets`, how many votes each was present
+ * for since `since`, and the votes they broke their party's line in.
+ */
+export async function constituencyMembers(
+  db: Database,
+  valkrets: string,
+  since: string
+): Promise<{ members: SeatRow[]; breaks: BreakRow[] }> {
+  const { results: members } = await db
+    .prepare(
+      `SELECT r.intressent_id, r.namn, r.parti,
+         sum(r.rost != 'Frånvarande') AS present
+       FROM rost r JOIN votering v USING (votering_id)
+       WHERE r.valkrets = ?1 AND v.datum >= ?2 AND r.intressent_id IN (
+         SELECT intressent_id FROM rost WHERE valkrets = ?1 AND votering_id IN (${LATEST}))
+       GROUP BY r.intressent_id ORDER BY r.namn`
+    )
+    .bind(valkrets, since)
+    .all<SeatRow>()
+  if (!members.length) return { members: [], breaks: [] }
+  const ids = members.map((m) => m.intressent_id)
+  const { results: breaks } = await db
+    .prepare(
+      `SELECT d.*, v.rm, v.beteckning, v.punkt, v.datum
+       FROM deviation d JOIN votering v USING (votering_id)
+       WHERE d.intressent_id IN (${ids.map(() => "?").join(", ")}) AND v.datum >= ?
+       ORDER BY v.datum DESC, v.punkt`
+    )
+    .bind(...ids, since)
+    .all<BreakRow>()
+  return {
+    members: members.map((m) => ({ ...m, present: Number(m.present) })),
+    breaks: breaks.map((b) => ({ ...b })),
+  }
+}
+
+/** Each party's line in the vote on a report's point, as answered in a poll. */
+export type PointLineRow = {
+  rm: string
+  beteckning: string
+  punkt: string
+  datum: string | null
+  parti: string
+  line: VoteChoice | null
+}
+
+/** Party lines in the votes on the substance of these points. */
+export async function pointLines(
+  db: Database,
+  points: { rm: string; beteckning: string; punkt: string }[]
+): Promise<PointLineRow[]> {
+  const out: PointLineRow[] = []
+  // Three parameters a point, under D1's 100.
+  for (let i = 0; i < points.length; i += 30) {
+    const chunk = points.slice(i, i + 30)
+    const { results } = await db
+      .prepare(
+        `SELECT v.rm, v.beteckning, v.punkt, v.datum, p.parti, p.line
+         FROM votering v JOIN party_vote p USING (votering_id)
+         WHERE v.avser = 'sakfrågan' AND p.parti != '-' AND (${chunk
+           .map(() => "(v.rm = ? AND v.beteckning = ? AND v.punkt = ?)")
+           .join(" OR ")})`
+      )
+      .bind(...chunk.flatMap((p) => [p.rm, p.beteckning, p.punkt]))
+      .all<PointLineRow>()
+    out.push(...results.map((r) => ({ ...r })))
+  }
+  return out
+}

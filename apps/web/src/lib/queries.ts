@@ -54,6 +54,24 @@ export const queries = {
       queryFn: () => api.search(q),
       staleTime: HOUR,
     }),
+  v1Valkretsar: () =>
+    queryOptions({
+      queryKey: ["v1", "valkretsar"],
+      queryFn: api.v1Valkretsar,
+      staleTime: HOUR,
+    }),
+  v1Valkrets: (namn: string) =>
+    queryOptions({
+      queryKey: ["v1", "valkrets", namn],
+      queryFn: () => api.v1Valkrets(namn),
+      staleTime: HOUR,
+    }),
+  v1Lines: (points: string[]) =>
+    queryOptions({
+      queryKey: ["v1", "lines", points],
+      queryFn: () => api.v1Lines(points),
+      staleTime: HOUR,
+    }),
   v1Home: (vecka: number) =>
     queryOptions({
       queryKey: ["v1", "home", vecka],
