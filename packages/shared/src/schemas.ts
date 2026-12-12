@@ -203,6 +203,18 @@ export const CasePoint = z.object({
     .nullable()
     .default(null),
   byParty: z.array(PartyVote),
+  /**
+   * Who won together and which parties decided it (see voteOutcome); null
+   * without a vote, or until the vote is loaded.
+   */
+  outcome: z
+    .object({
+      coalition: z.array(z.string()),
+      deciding: z.array(z.string()),
+      abstentionDeciding: z.array(z.string()),
+    })
+    .nullable()
+    .default(null),
   preliminary: z.array(PreliminaryVote),
   /** "X (M) anmälde att han avsett att avstå …" from the protocol. */
   notes: z.array(z.string()),

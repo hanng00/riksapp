@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react"
-import { partyLine, type CasePoint, type VoteChoice } from "@workspace/shared"
+import {
+  outcomeSentence,
+  partyLine,
+  type CasePoint,
+  type VoteChoice,
+} from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { PartyFaces } from "@/components/PartyFaces"
@@ -216,6 +221,7 @@ function Footnotes({
   const [notesOpen, setNotesOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
   const absent = point.totals.Frånvarande ?? 0
+  const outcome = outcomeSentence(point.outcome)
   return (
     <div className="text-xs text-muted-foreground">
       {point.margin && (
@@ -227,6 +233,7 @@ function Footnotes({
             ` De ${formatNumber(absent)} frånvarande hade kunnat ändra utfallet.`}
         </p>
       )}
+      {outcome && <p className="mb-1 text-sm text-foreground">{outcome}</p>}
       <p className="flex flex-wrap items-center gap-x-1">
         <span>{formatNumber(absent)} frånvarande</span>
         {point.voteId && (

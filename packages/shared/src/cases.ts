@@ -12,6 +12,7 @@ import {
   type DokIntressentRow,
   type PartyVoteRow,
   type VoteFactRow,
+  voteOutcome,
 } from "@workspace/domain"
 import { replyDelayDays } from "./rules.ts"
 import type {
@@ -187,6 +188,37 @@ const counts = ({ Ja, Nej, Avstår, Frånvarande }: Counts) => ({
   Frånvarande,
 })
 
+const outcomeOf = (parties: PartyVoteRow[]): CasePoint["outcome"] => {
+  const o = voteOutcome(parties)
+  return o.winner
+    ? { coalition: o.coalition, deciding: o.deciding, abstentionDeciding: o.abstentionDeciding }
+    : null
+}
+
+/** "M, KD, L och SD" */
+const andList = (xs: string[], and = "och") =>
+  xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${and} ${xs.at(-1)}`
+
+/**
+ * One neutral line on who won a vote and what decided it, for the poll's
+ * footnote; null when no single party could have turned it, since then the
+ * coalition is already plain from the result. Abstentions come first: had
+ * they joined the losing side, it would have won.
+ */
+export function outcomeSentence(outcome: CasePoint["outcome"]): string | null {
+  if (!outcome) return null
+  const { coalition, deciding, abstentionDeciding } = outcome
+  const won = `Vann med ${andList(coalition)}.`
+  if (abstentionDeciding.length)
+    return `${won} ${andList(abstentionDeciding.map((p) => `${p}:s`))} nedlagda röster avgjorde.`
+  if (deciding.length === 1) return `${won} ${deciding[0]}:s röster avgjorde.`
+  if (deciding.length > 1 && deciding.length === coalition.length && deciding.every((p) => coalition.includes(p)))
+    return `${won} Vilket av partierna som helst hade kunnat vända utfallet.`
+  if (deciding.length > 1)
+    return `${won} ${andList(deciding, "eller")} hade ensamt kunnat vända utfallet.`
+  return null
+}
+
 /** The committee's points with how the chamber decided each. */
 export function casePoints(
   report: DocumentRows,
@@ -212,6 +244,7 @@ export function casePoints(
         ? { margin: vote.fact.margin, absentCouldChange: vote.fact.absentCouldChange }
         : null,
       byParty: (vote?.parties ?? []).map((v) => ({ party: v.parti, ...counts(v) })),
+      outcome: vote ? outcomeOf(vote.parties) : null,
       preliminary: fromProtocol?.preliminary ?? [],
       notes: fromProtocol?.notes ?? [],
     }
