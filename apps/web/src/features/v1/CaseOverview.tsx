@@ -1,6 +1,12 @@
 import { useState } from "react"
 import { PinIcon, Share2Icon } from "lucide-react"
-import { partyLine, type Case, type CasePoint } from "@workspace/shared"
+import { Link } from "@tanstack/react-router"
+import {
+  partyLine,
+  utskottOf,
+  type Case,
+  type CasePoint,
+} from "@workspace/shared"
 
 import { Divider, Note } from "@/components/ChatLines"
 import { PartyFaces } from "@/components/PartyFaces"
@@ -79,6 +85,23 @@ export function StateCard({ c }: { c: Case }) {
                 >
                   Visa omröstningen
                 </button>
+                {w.pair && (
+                  <>
+                    {" · "}
+                    <Link
+                      to="/v1/parti/$parti"
+                      params={{ parti: w.pair[0] }}
+                      search={{
+                        utskott: utskottOf(c.bet) ?? undefined,
+                        med: w.pair[1],
+                        fran: c.id,
+                      }}
+                      className="text-sm text-primary"
+                    >
+                      Så brukar de rösta
+                    </Link>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -202,6 +225,7 @@ export function Alternatives({ c }: { c: Case }) {
         </span>
       </Divider>
       <Bubble
+        c={c}
         title="Utskottets förslag"
         parties={forCommittee}
         footer={c.committee}
@@ -211,6 +235,7 @@ export function Alternatives({ c }: { c: Case }) {
       {reservations.map((r) => (
         <Bubble
           key={r.nr}
+          c={c}
           title={`Reservation ${r.nr}`}
           parties={r.parties}
           footer="Ur reservationens ställningstagande"
@@ -227,11 +252,13 @@ export function Alternatives({ c }: { c: Case }) {
 }
 
 function Bubble({
+  c,
   title,
   parties,
   footer,
   children,
 }: {
+  c: Case
   title: string
   parties: string[]
   footer: string
@@ -240,7 +267,7 @@ function Bubble({
   return (
     <article className="mt-1.5 max-w-[min(88%,36rem)] rounded-2xl bg-bubble-them px-3 py-2 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
       <p className="flex items-center gap-2 text-xs font-semibold">
-        {parties.length > 0 && <PartyFaces parties={parties} />}
+        {parties.length > 0 && <PartyLinks c={c} parties={parties} />}
         {title}
         {parties.length > 0 && (
           <span className="font-normal text-muted-foreground">
@@ -253,6 +280,29 @@ function Bubble({
         {footer}
       </p>
     </article>
+  )
+}
+
+/**
+ * The parties behind an alternative, each opening how it votes in this
+ * committee: the question a line-up raises, answered where it is raised.
+ */
+function PartyLinks({ c, parties }: { c: Case; parties: string[] }) {
+  return (
+    <span className="inline-flex -space-x-1.5">
+      {parties.map((p) => (
+        <Link
+          key={p}
+          to="/v1/parti/$parti"
+          params={{ parti: p }}
+          search={{ utskott: utskottOf(c.bet) ?? undefined, fran: c.id }}
+          aria-label={`Så röstar ${p} i ${c.committee.toLowerCase()}`}
+          className="press rounded-full"
+        >
+          <PartyFaces parties={[p]} />
+        </Link>
+      ))}
+    </span>
   )
 }
 

@@ -89,7 +89,13 @@ export function reservationStances(html: string): Map<string, string> {
 // ---- "Varför blev det så?" ----------------------------------------------------
 
 /** One line on why a vote went as it did, tied to the vote that proves it. */
-export type WhyLine = { punkt: string; voteId: string | null; text: string }
+export type WhyLine = {
+  punkt: string
+  voteId: string | null
+  text: string
+  /** An unusual line-up's two parties, for "see how they usually vote". */
+  pair: [string, string] | null
+}
 
 const percent = (share: number) => `${Math.round(share * 100)} %`
 const andList = (xs: string[]) =>
@@ -135,14 +141,15 @@ function unusualPair(
   byParty: Party[],
   baseline: AgreementRow[],
   scope: string
-): string | null {
+): { text: string; pair: [string, string] } | null {
   const lines = byParty
     .filter((p) => p.party !== NO_PARTY)
     .map((p) => ({ party: p.party, line: partyLine(p) }))
     // Two parties abstaining together took no side: not a line-up.
     .filter((p) => p.line === "Ja" || p.line === "Nej")
   if (new Set(lines.map((l) => l.line)).size < 2) return null
-  let best: { surprise: number; text: string } | null = null
+  let best: { surprise: number; text: string; pair: [string, string] } | null =
+    null
   for (const x of lines) {
     const known = new Map(
       partnersOf(baseline, x.party, scope)
@@ -161,13 +168,14 @@ function unusualPair(
       )
         best = {
           surprise,
+          pair: [x.party, y.party],
           text: together
             ? `${x.party} och ${y.party} röstade likadant här. I utskottets omstridda voteringar gör de det i ${percent(share)} av fallen.`
             : `${x.party} och ${y.party} röstade olika här. I utskottets omstridda voteringar röstar de likadant i ${percent(share)} av fallen.`,
         }
     }
   }
-  return best?.text ?? null
+  return best ? { text: best.text, pair: best.pair } : null
 }
 
 /**
@@ -181,7 +189,10 @@ export function whyLines(
   baseline: AgreementRow[],
   scope = "alla"
 ): WhyLine[] {
-  const found: (WhyLine & { rank: number })[] = []
+  const found: (Omit<WhyLine, "pair"> & {
+    rank: number
+    pair?: [string, string]
+  })[] = []
   for (const p of points.filter((x) => x.voted && x.byParty.length)) {
     const at = { punkt: p.punkt, voteId: p.voteId }
     const o = p.outcome
@@ -222,7 +233,7 @@ export function whyLines(
       })
     }
     const unusual = unusualPair(p.byParty, baseline, scope)
-    if (unusual) found.push({ ...at, rank: 3, text: unusual })
+    if (unusual) found.push({ ...at, rank: 3, ...unusual })
   }
   return (
     found
@@ -230,6 +241,11 @@ export function whyLines(
       // The same fact on several points is said once, on the first.
       .filter((l, i, all) => all.findIndex((x) => x.text === l.text) === i)
       .slice(0, 2)
-      .map(({ punkt, voteId, text }) => ({ punkt, voteId, text }))
+      .map(({ punkt, voteId, text, pair }) => ({
+        punkt,
+        voteId,
+        text,
+        pair: pair ?? null,
+      }))
   )
 }

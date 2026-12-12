@@ -36,3 +36,16 @@ export const StorySearch = z.object({
 export const PartiesSearch = z.object({
   utskott: z.string().optional().catch(undefined),
 })
+
+/** v1: `?vecka=1` is the home list's week before this one. */
+export const V1HomeSearch = z.object({
+  vecka: z.coerce.number().int().min(0).max(52).optional().catch(undefined),
+})
+
+/** v1 party in context: `?utskott=SoU` counts one committee; `?med=MP` opens that pair. */
+export const V1PartySearch = z.object({
+  utskott: z.string().optional().catch(undefined),
+  med: z.string().optional().catch(undefined),
+  /** The ärende it was opened from, for the back link. */
+  fran: z.string().optional().catch(undefined),
+})

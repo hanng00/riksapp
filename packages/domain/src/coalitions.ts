@@ -109,7 +109,9 @@ function contested(lines: PartyLineRow[]): PartyLineRow[][] {
     lines.filter((l) => l.parti !== NO_PARTY && l.line !== null),
     (l) => l.votering_id
   )
-  return [...byVote.values()].filter((rows) => new Set(rows.map((r) => r.line)).size > 1)
+  return [...byVote.values()].filter(
+    (rows) => new Set(rows.map((r) => r.line)).size > 1
+  )
 }
 
 /** How many contested votes there were, overall ("alla") and per committee. */
@@ -147,7 +149,12 @@ export function agreementRows(lines: PartyLineRow[]): AgreementRow[] {
 }
 
 /** One party's agreement with another, as a share of their contested votes. */
-export type Partner = { party: string; votes: number; same: number; share: number }
+export type Partner = {
+  party: string
+  votes: number
+  same: number
+  share: number
+}
 
 /** The parties `party` agreed with in `scope`, most often first. */
 export function partnersOf(
@@ -156,7 +163,10 @@ export function partnersOf(
   scope: string
 ): Partner[] {
   return rows
-    .filter((r) => r.scope === scope && (r.a === party || r.b === party) && r.votes > 0)
+    .filter(
+      (r) =>
+        r.scope === scope && (r.a === party || r.b === party) && r.votes > 0
+    )
     .map((r) => ({
       party: r.a === party ? r.b : r.a,
       votes: r.votes,
@@ -164,4 +174,38 @@ export function partnersOf(
       share: r.same / r.votes,
     }))
     .sort((x, y) => y.share - x.share || x.party.localeCompare(y.party))
+}
+
+/** One contested vote two parties both took a line in. */
+export type PairVote = {
+  votering_id: string
+  beteckning: string
+  a: VoteChoice
+  b: VoteChoice
+  same: boolean
+}
+
+/**
+ * The contested votes behind a pair's agreement, in the order given: the
+ * same votes `agreementRows` counts, so the list proves the percentage.
+ */
+export function pairVotes(
+  lines: PartyLineRow[],
+  a: string,
+  b: string
+): PairVote[] {
+  const out: PairVote[] = []
+  for (const rows of contested(lines)) {
+    const x = rows.find((r) => r.parti === a)
+    const y = rows.find((r) => r.parti === b)
+    if (!x?.line || !y?.line) continue
+    out.push({
+      votering_id: x.votering_id,
+      beteckning: x.beteckning,
+      a: x.line,
+      b: y.line,
+      same: x.line === y.line,
+    })
+  }
+  return out
 }

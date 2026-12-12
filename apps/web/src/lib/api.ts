@@ -14,6 +14,8 @@ import {
   Post,
   Reaction,
   Today,
+  V1Home,
+  V1Party,
   VoteDetail,
 } from "@workspace/shared"
 
@@ -59,6 +61,12 @@ export const api = {
   search: (q: string) =>
     get(`/search?q=${encodeURIComponent(q)}`, z.array(FeedItem)),
   today: () => get("/today", Today),
+  v1Home: (vecka: number) => get(`/v1/home?vecka=${vecka}`, V1Home),
+  v1Party: (parti: string, utskott?: string) =>
+    get(
+      `/v1/party/${encodeURIComponent(parti)}${utskott ? `?utskott=${encodeURIComponent(utskott)}` : ""}`,
+      V1Party
+    ),
   case: (dokId: string) => get(`/cases/${dokId}`, Case),
   dm: (dokId: string) => get(`/dms/${dokId}`, Dm),
   vote: (voteId: string) => get(`/votes/${voteId}`, VoteDetail),

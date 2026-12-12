@@ -91,6 +91,7 @@ test("whyLines: an abstention that decided it comes first", () => {
     punkt: "1",
     voteId: "V1",
     text: "SD lade ned sina röster. Hade SD röstat med förlorarna hade utfallet blivit det motsatta.",
+    pair: null,
   })
 })
 
@@ -140,6 +141,7 @@ test("whyLines: an unusual line-up, with its basis in the committee", () => {
       punkt: "1",
       voteId: "V1",
       text: "S och SD röstade likadant här. I utskottets omstridda voteringar gör de det i 30\u00a0% av fallen.",
+      pair: ["S", "SD"],
     },
   ])
 })

@@ -14,6 +14,7 @@ import { dms } from "./routes/dms.ts"
 import { feed } from "./routes/feed.ts"
 import { parties } from "./routes/parties.ts"
 import { photos } from "./routes/photos.ts"
+import { v1 } from "./routes/v1.ts"
 import { votes } from "./routes/votes.ts"
 import { UpstreamError } from "./upstream.ts"
 
@@ -27,6 +28,7 @@ app.route("/cases", cases)
 app.route("/dms", dms)
 app.route("/votes", votes)
 app.route("/parties", parties)
+app.route("/v1", v1)
 app.route("/", feed)
 
 app.notFound((c) => c.json({ error: "No such API route" }, 404))

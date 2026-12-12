@@ -324,7 +324,14 @@ export const Case = z.object({
   points: z.array(CasePoint),
   /** "Varför blev det så?": at most two lines, each tied to a vote (see whyLines). */
   why: z
-    .array(z.object({ punkt: z.string(), voteId: z.string().nullable(), text: z.string() }))
+    .array(
+      z.object({
+        punkt: z.string(),
+        voteId: z.string().nullable(),
+        text: z.string(),
+        pair: z.tuple([z.string(), z.string()]).nullable().default(null),
+      })
+    )
     .default([]),
   timeline: z.array(TimelineStep),
 })

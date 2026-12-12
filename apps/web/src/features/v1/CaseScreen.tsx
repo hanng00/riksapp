@@ -11,7 +11,14 @@ import type { Case, Message } from "@workspace/shared"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { MessageBubble } from "@/components/MessageBubble"
-import { TabBar } from "@/layout/TabBar"
+import { useV1Section, V1TabBar } from "@/features/v1/V1Layout"
+
+/** Back goes to the list the ärende was opened from. */
+const BACK = {
+  hem: { to: "/v1", label: "Hem" },
+  sok: { to: "/v1/sok", label: "Sök" },
+  du: { to: "/v1/du", label: "Du" },
+} as const
 import {
   Alternatives,
   ShareButton,
@@ -37,19 +44,19 @@ const OPEN_POLLS = 3
  * why, the alternatives, the polls, and the whole story one tap down.
  */
 export function V1CaseScreen() {
-  const { dokId } = useParams({ from: "/home/v1/arende/$dokId" })
+  const { dokId } = useParams({ from: "/v1/arende/$dokId" })
+  const section = useV1Section()
   const c = useQuery(queries.case(dokId))
 
   return (
     <>
       <header className="z-10 flex min-h-[60px] items-center gap-2.5 border-b bg-card py-1.5 pr-3 pl-1 md:px-4">
         <Link
-          to="/"
-          aria-label="Tillbaka till chattarna"
+          to={BACK[section].to}
           className="flex min-h-11 shrink-0 items-center pr-1 text-[17px] text-primary md:hidden"
         >
           <ChevronLeftIcon className="size-7" />
-          <span className="-ml-1">Chattar</span>
+          <span className="-ml-1">{BACK[section].label}</span>
         </Link>
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#6b4fbb] text-white">
           <GavelIcon className="size-5" />
@@ -88,7 +95,7 @@ export function V1CaseScreen() {
 
       {/* On a phone the list is hidden: keep the app's places in reach. */}
       <div className="bg-card md:hidden">
-        <TabBar />
+        <V1TabBar />
       </div>
       <footer className="hidden items-center justify-center gap-2 border-t bg-card px-3 py-3 text-sm text-muted-foreground md:flex">
         <LockIcon className="size-4" aria-hidden /> Bara ledamöter kan skriva i

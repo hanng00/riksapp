@@ -3,6 +3,7 @@ import { test } from "node:test"
 import {
   agreementRows,
   contestedVotes,
+  pairVotes,
   partnersOf,
   utskottOf,
   voteOutcome,
@@ -100,7 +101,11 @@ test("voteOutcome: abstention decided when its abstainers joining the loser flip
 })
 
 test("voteOutcome: members without a party are never a coalition or decide", () => {
-  const out = voteOutcome([party("M", 10, 0), party("S", 0, 9), party("-", 2, 0)])
+  const out = voteOutcome([
+    party("M", 10, 0),
+    party("S", 0, 9),
+    party("-", 2, 0),
+  ])
   assert.deepEqual(out.coalition, ["M"])
   assert.deepEqual(out.deciding, ["M"])
 })
@@ -151,13 +156,50 @@ test("agreementRows: share of contested votes two parties had the same line", ()
   ])
   const get = (scope: string, a: string, b: string) =>
     rows.find((r) => r.scope === scope && r.a === a && r.b === b)
-  assert.deepEqual(get("alla", "M", "S"), { scope: "alla", a: "M", b: "S", votes: 3, same: 1 })
-  assert.deepEqual(get("alla", "M", "V"), { scope: "alla", a: "M", b: "V", votes: 2, same: 0 })
-  assert.deepEqual(get("alla", "S", "V"), { scope: "alla", a: "S", b: "V", votes: 2, same: 1 })
-  assert.deepEqual(get("KU", "M", "S"), { scope: "KU", a: "M", b: "S", votes: 1, same: 1 })
-  assert.deepEqual(get("FiU", "M", "S"), { scope: "FiU", a: "M", b: "S", votes: 2, same: 0 })
-  assert.equal(get("alla", "S", "M"), undefined, "each pair once, in order a < b")
-  assert.equal(rows.some((r) => r.a === "-" || r.b === "-"), false)
+  assert.deepEqual(get("alla", "M", "S"), {
+    scope: "alla",
+    a: "M",
+    b: "S",
+    votes: 3,
+    same: 1,
+  })
+  assert.deepEqual(get("alla", "M", "V"), {
+    scope: "alla",
+    a: "M",
+    b: "V",
+    votes: 2,
+    same: 0,
+  })
+  assert.deepEqual(get("alla", "S", "V"), {
+    scope: "alla",
+    a: "S",
+    b: "V",
+    votes: 2,
+    same: 1,
+  })
+  assert.deepEqual(get("KU", "M", "S"), {
+    scope: "KU",
+    a: "M",
+    b: "S",
+    votes: 1,
+    same: 1,
+  })
+  assert.deepEqual(get("FiU", "M", "S"), {
+    scope: "FiU",
+    a: "M",
+    b: "S",
+    votes: 2,
+    same: 0,
+  })
+  assert.equal(
+    get("alla", "S", "M"),
+    undefined,
+    "each pair once, in order a < b"
+  )
+  assert.equal(
+    rows.some((r) => r.a === "-" || r.b === "-"),
+    false
+  )
 })
 
 test("partnersOf: the other parties, by how often they agreed, most first", () => {
@@ -192,4 +234,30 @@ test("contestedVotes: how many contested votes each scope has", () => {
     ]),
     { alla: 2, KU: 1, FiU: 1 }
   )
+})
+
+test("pairVotes: the contested votes behind a pair's share", () => {
+  const lines: PartyLineRow[] = [
+    { votering_id: "v1", beteckning: "SoU1", parti: "S", line: "Ja" },
+    { votering_id: "v1", beteckning: "SoU1", parti: "M", line: "Ja" },
+    { votering_id: "v1", beteckning: "SoU1", parti: "V", line: "Nej" },
+    // Everyone agreed: not contested, so not counted.
+    { votering_id: "v2", beteckning: "SoU2", parti: "S", line: "Ja" },
+    { votering_id: "v2", beteckning: "SoU2", parti: "M", line: "Ja" },
+    { votering_id: "v3", beteckning: "SoU3", parti: "S", line: "Nej" },
+    { votering_id: "v3", beteckning: "SoU3", parti: "M", line: "Ja" },
+  ]
+  const votes = pairVotes(lines, "S", "M")
+  assert.deepEqual(
+    votes.map((v) => [v.votering_id, v.same]),
+    [
+      ["v1", true],
+      ["v3", false],
+    ]
+  )
+  const row = agreementRows(lines).find(
+    (r) => r.scope === "alla" && r.a === "M" && r.b === "S"
+  )
+  assert.equal(row?.votes, votes.length)
+  assert.equal(row?.same, votes.filter((v) => v.same).length)
 })

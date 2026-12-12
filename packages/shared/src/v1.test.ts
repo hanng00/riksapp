@@ -1,0 +1,100 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import type { VoteOutcomeRow } from "@workspace/domain"
+import { partyContext, reportId, stateLine, type DatedLine } from "./v1.ts"
+
+test("reportId: riksmöte and beteckning → dok_id", () => {
+  assert.equal(reportId("2024/25", "SoU24"), "HC01SoU24")
+  assert.equal(reportId("2025/26", "AU6"), "HD01AU6")
+  assert.equal(reportId("2026/27", "FiU1"), "HE01FiU1")
+  assert.equal(reportId("2022/23", "KU1"), "HA01KU1")
+})
+
+const outcome = (o: Partial<VoteOutcomeRow>): VoteOutcomeRow => ({
+  votering_id: "v",
+  winner: "Ja",
+  coalition: [],
+  deciding: [],
+  abstentionDeciding: [],
+  ...o,
+})
+
+test("stateLine: not yet decided", () => {
+  const base = { date: "2026-12-10", today: "2026-12-12", votes: [] }
+  assert.equal(
+    stateLine({ ...base, done: "2026-12-15" }),
+    "Utskottets förslag klart · röstas tis 15 dec"
+  )
+  assert.equal(stateLine({ ...base, done: null }), "Utskottets förslag klart")
+})
+
+test("stateLine: decided, by acclamation or by the closest vote", () => {
+  const base = { date: "2026-12-01", done: "2026-12-09", today: "2026-12-12" }
+  assert.equal(stateLine({ ...base, votes: [] }), "Klubbat utan omröstning")
+  assert.equal(
+    stateLine({
+      ...base,
+      votes: [
+        {
+          ja: 175,
+          nej: 174,
+          outcome: outcome({ coalition: ["M", "SD"], deciding: ["SD"] }),
+        },
+      ],
+    }),
+    "Klubbat 175–174 · SD avgjorde"
+  )
+  assert.equal(
+    stateLine({
+      ...base,
+      votes: [
+        { ja: 280, nej: 40, outcome: null },
+        {
+          ja: 150,
+          nej: 140,
+          outcome: outcome({ abstentionDeciding: ["MP", "V"] }),
+        },
+      ],
+    }),
+    "Klubbat · 2 omröstningar, jämnast 150–140 · MP och V avgjorde genom att lägga ned"
+  )
+  assert.equal(
+    stateLine({ ...base, votes: [{ ja: 140, nej: 150, outcome: null }] }),
+    "Klubbat reservationen vann 150–140"
+  )
+})
+
+test("partyContext: each other party with the votes behind the share, newest first", () => {
+  const line = (
+    id: string,
+    datum: string,
+    parti: string,
+    l: "Ja" | "Nej"
+  ): DatedLine => ({
+    votering_id: id,
+    beteckning: "SoU3",
+    rm: "2026/27",
+    punkt: id.slice(1),
+    datum,
+    parti,
+    line: l,
+  })
+  const lines = [
+    line("v1", "2026-11-01", "S", "Ja"),
+    line("v1", "2026-11-01", "M", "Nej"),
+    line("v1", "2026-11-01", "V", "Ja"),
+    line("v2", "2026-11-25", "S", "Nej"),
+    line("v2", "2026-11-25", "M", "Nej"),
+    line("v2", "2026-11-25", "V", "Ja"),
+  ]
+  const ctx = partyContext(lines, "S", "SoU")
+  const m = ctx.partners.find((p) => p.party === "M")!
+  assert.deepEqual([m.votes, m.same], [2, 1])
+  assert.deepEqual(
+    m.recent.map((r) => [r.date, r.same, r.dokId]),
+    [
+      ["2026-11-25", true, "HE01SoU3"],
+      ["2026-11-01", false, "HE01SoU3"],
+    ]
+  )
+})

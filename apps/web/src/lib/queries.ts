@@ -54,6 +54,18 @@ export const queries = {
       queryFn: () => api.search(q),
       staleTime: HOUR,
     }),
+  v1Home: (vecka: number) =>
+    queryOptions({
+      queryKey: ["v1", "home", vecka],
+      queryFn: () => api.v1Home(vecka),
+      staleTime: 10 * 60_000,
+    }),
+  v1Party: (parti: string, utskott?: string) =>
+    queryOptions({
+      queryKey: ["v1", "party", parti, utskott ?? null],
+      queryFn: () => api.v1Party(parti, utskott),
+      staleTime: HOUR,
+    }),
   today: () =>
     queryOptions({
       queryKey: ["today"],
