@@ -11,6 +11,7 @@ import type { Case, Message } from "@workspace/shared"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { MessageBubble } from "@/components/MessageBubble"
+import { TabBar } from "@/layout/TabBar"
 import {
   Alternatives,
   ShareButton,
@@ -85,7 +86,11 @@ export function V1CaseScreen() {
         {c.data && <CaseAside c={c.data} />}
       </div>
 
-      <footer className="flex items-center justify-center gap-2 border-t bg-card px-3 py-3 text-sm text-muted-foreground">
+      {/* On a phone the list is hidden: keep the app's places in reach. */}
+      <div className="bg-card md:hidden">
+        <TabBar />
+      </div>
+      <footer className="hidden items-center justify-center gap-2 border-t bg-card px-3 py-3 text-sm text-muted-foreground md:flex">
         <LockIcon className="size-4" aria-hidden /> Bara ledamöter kan skriva i
         kammaren
       </footer>

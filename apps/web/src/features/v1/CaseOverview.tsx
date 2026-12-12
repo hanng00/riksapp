@@ -82,9 +82,45 @@ export function StateCard({ c }: { c: Case }) {
               </li>
             ))}
           </ul>
+          <HowWeCount />
         </section>
       )}
     </article>
+  )
+}
+
+/** The rules behind the lines above, for whoever wants to check them. */
+function HowWeCount() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-2 text-xs text-muted-foreground">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="underline decoration-dotted underline-offset-2"
+      >
+        {open ? "Dölj hur vi räknar" : "Hur räknar vi?"}
+      </button>
+      {open && (
+        <ul className="mt-1 animate-in list-disc pl-4 duration-200 fade-in-0">
+          <li>
+            Ett partis linje är det som flest av dess närvarande ledamöter
+            röstade.
+          </li>
+          <li>
+            Ett parti avgjorde om utfallet hade blivit det motsatta när dess ja-
+            och nej-röster byttes. Nedlagda röster avgjorde om de, lagda på den
+            förlorande sidan, hade gett den sidan fler röster.
+          </li>
+          <li>
+            Ovanliga konstellationer jämförs med alla omstridda voteringar i
+            samma utskott sedan riksmötet 2022/23. En votering är omstridd när
+            partierna inte alla röstade likadant.
+          </li>
+          <li>Vi visar högst två rader, och bara när de stämmer.</li>
+        </ul>
+      )}
+    </div>
   )
 }
 
