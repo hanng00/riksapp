@@ -82,6 +82,7 @@ export function riksdagen(ctx: Background) {
 
     /** A protocol's text. Final once the protocol is published. */
     text: (dokId: string) => fetchText(upstream.text(dokId), TTL.day, ctx),
+    html: (dokId: string) => fetchText(upstream.html(dokId), TTL.day, ctx),
 
     documentsBetween: async (doktyp: string, from: string, tom: string) =>
       (

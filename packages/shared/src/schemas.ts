@@ -308,6 +308,8 @@ export const Case = z.object({
         nr: z.string(),
         parties: z.array(z.string()),
         punkt: z.string(),
+        /** The first sentence of its "Ställningstagande", as Riksdagen wrote it. */
+        quote: z.string().nullable().default(null),
       })
     ),
   }),
@@ -320,6 +322,10 @@ export const Case = z.object({
     })
     .nullable(),
   points: z.array(CasePoint),
+  /** "Varför blev det så?": at most two lines, each tied to a vote (see whyLines). */
+  why: z
+    .array(z.object({ punkt: z.string(), voteId: z.string().nullable(), text: z.string() }))
+    .default([]),
   timeline: z.array(TimelineStep),
 })
 export type Case = z.infer<typeof Case>
@@ -400,6 +406,7 @@ export type Story = z.infer<typeof Story>
 
 export const Today = z.object({ date: z.string(), stories: z.array(Story) })
 export type Today = z.infer<typeof Today>
+
 
 /**
  * Partierna: how often each pair of parties took the same line in contested

@@ -11,9 +11,12 @@ import {
   type DocumentRows,
   type DokIntressentRow,
   type PartyVoteRow,
+  type AgreementRow,
   type VoteFactRow,
+  utskottOf,
   voteOutcome,
 } from "@workspace/domain"
+import { reservationStances, whyLines } from "./insights.ts"
 import { replyDelayDays } from "./rules.ts"
 import type {
   Case,
@@ -352,6 +355,10 @@ export type CaseInput = {
   debate: Debate | null
   protocolText: string | null
   committee: string
+  /** The report's own HTML, for each reservation's argument; null if not fetched. */
+  reportHtml?: string | null
+  /** How often parties agree in this committee's contested votes (agreementRows). */
+  baseline?: AgreementRow[]
 }
 
 export function toCase({
@@ -362,6 +369,8 @@ export function toCase({
   protocolText,
   committee,
   votes,
+  reportHtml = null,
+  baseline = [],
 }: CaseInput): Case {
   const d = report.dokument
   const sources = caseSources(report)
@@ -383,12 +392,14 @@ export function toCase({
     proposals: [...new Set(p.forslag.map((f) => f.lydelse).filter(Boolean))],
   }))
   const shownMotions = motions.map(toMotion)
+  const quotes = reportHtml ? reservationStances(reportHtml) : new Map()
   const reservations = report.motforslag
     .filter((r) => r.typ === "reservation")
     .map((r) => ({
       nr: r.nummer,
       parties: partyList(r.partier),
       punkt: r.punkt,
+      quote: quotes.get(r.nummer) ?? null,
     }))
   const reportDate = day(d.datum)
 
@@ -424,6 +435,7 @@ export function toCase({
           }
         : null,
     points,
+    why: whyLines(points, baseline, utskottOf(d.beteckning) ?? "alla"),
     timeline: caseTimeline({
       report,
       committee,

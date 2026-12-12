@@ -37,6 +37,8 @@ export const upstream = {
   status: (dokId: string) => `${RIKSDAGEN_API}/dokumentstatus/${q(dokId)}.json`,
   /** A document's full text. For a protocol, about 1 MB of escaped HTML. */
   text: (dokId: string) => `${RIKSDAGEN_API}/dokument/${q(dokId)}.text`,
+  /** A document as published, with its sections, e.g. a report's reservations. */
+  html: (dokId: string) => `${RIKSDAGEN_API}/dokument/${q(dokId)}.html`,
   /** One page (200, the API's maximum) of a document type in a riksmöte, newest first. */
   documents: (doktyp: string, rm: string, page: number) =>
     `${RIKSDAGEN_API}/dokumentlista/?doktyp=${q(doktyp)}&rm=${q(rm)}&sz=200&p=${page}&sort=datum&sortorder=desc&utformat=json`,

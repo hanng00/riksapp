@@ -25,6 +25,7 @@ import { ChatScreen } from "@/features/members/ChatScreen"
 import { MemberLayout } from "@/features/members/MemberLayout"
 import { MemberPicker } from "@/features/members/MemberPicker"
 import { StoryScreen } from "@/features/today/StoryScreen"
+import { V1CaseScreen } from "@/features/v1/CaseScreen"
 import { PartiesLayout } from "@/features/parties/PartiesLayout"
 import { PartyScreen } from "@/features/parties/PartyScreen"
 
@@ -66,6 +67,16 @@ const caseRoute = createRoute({
     void queryClient.prefetchQuery(queries.case(params.dokId))
   },
   component: CaseScreen,
+})
+
+// v1: the ärende landing being tried out beside the current screen.
+const v1CaseRoute = createRoute({
+  getParentRoute: () => homeRoute,
+  path: "v1/arende/$dokId",
+  loader: ({ context: { queryClient }, params }) => {
+    void queryClient.prefetchQuery(queries.case(params.dokId))
+  },
+  component: V1CaseScreen,
 })
 
 const dmRoute = createRoute({
@@ -137,7 +148,13 @@ const chatRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  homeRoute.addChildren([feedRoute, caseRoute, dmRoute, storyRoute]),
+  homeRoute.addChildren([
+    feedRoute,
+    caseRoute,
+    v1CaseRoute,
+    dmRoute,
+    storyRoute,
+  ]),
   pickerRoute,
   partiesRoute.addChildren([partyRoute]),
   phoneRoute.addChildren([chatRoute]),

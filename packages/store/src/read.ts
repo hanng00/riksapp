@@ -155,14 +155,21 @@ export async function voteFacts(
   )
 }
 
-/** Every party's line in every vote, with the report it was on. */
-export async function partyLines(db: Database): Promise<PartyLineRow[]> {
+/**
+ * Every party's line in every vote, with the report it was on; with
+ * `beteckningPrefix` ("JuU"), only that committee's reports.
+ */
+export async function partyLines(
+  db: Database,
+  beteckningPrefix?: string
+): Promise<PartyLineRow[]> {
   const { results } = await db
     .prepare(
       `SELECT p.votering_id, v.beteckning, p.parti, p.line
        FROM party_vote p JOIN votering v USING (votering_id)
-       WHERE p.parti != '-' AND p.line IS NOT NULL`
+       WHERE p.parti != '-' AND p.line IS NOT NULL AND v.beteckning LIKE ?`
     )
+    .bind(`${beteckningPrefix ?? ""}%`)
     .all<PartyLineRow>()
   return results
 }
