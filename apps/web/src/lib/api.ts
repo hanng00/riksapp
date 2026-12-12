@@ -68,7 +68,7 @@ export const api = {
     get(`/v1/valkrets/${encodeURIComponent(namn)}`, V1Constituency),
   v1Lines: (points: string[]) =>
     get(`/v1/lines?p=${encodeURIComponent(points.join(","))}`, V1PointLines),
-  v1Home: (vecka: number) => get(`/v1/home?vecka=${vecka}`, V1Home),
+  v1Home: (vecka: number) => get(`/v1/home?vecka=${vecka}&s=2`, V1Home),
   v1Party: (parti: string, utskott?: string) =>
     get(
       `/v1/party/${encodeURIComponent(parti)}${utskott ? `?utskott=${encodeURIComponent(utskott)}` : ""}`,

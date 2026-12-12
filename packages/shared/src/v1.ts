@@ -91,9 +91,9 @@ export const V1HomeItem = z.object({
   changed: z.string(),
   decided: z.boolean(),
   /** Not yet decided: the day the chamber is to vote, if set. */
-  scheduled: z.string().nullable(),
+  scheduled: z.string().nullable().default(null),
   /** "Socialutskottet" */
-  committee: z.string(),
+  committee: z.string().default(""),
   line: z.string(),
 })
 export type V1HomeItem = z.infer<typeof V1HomeItem>

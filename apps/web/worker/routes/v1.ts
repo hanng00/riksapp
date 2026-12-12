@@ -29,7 +29,6 @@ import {
   voteFacts,
 } from "@workspace/store"
 import type { AppEnv } from "../env.ts"
-import { TTL } from "../upstream.ts"
 
 export const v1 = new Hono<AppEnv>()
 
@@ -119,7 +118,8 @@ v1.get("/home", async (c) => {
     },
     items,
   }
-  c.header("Cache-Control", "public, max-age=600")
+  // Short while v1 changes shape often: a stale body would not parse.
+  c.header("Cache-Control", "public, max-age=60")
   return c.json(body)
 })
 
@@ -144,13 +144,13 @@ v1.get("/party/:parti", async (c) => {
   )
   for (const p of ctx.partners)
     for (const r of p.recent) r.title = titles.get(r.dokId) ?? null
-  c.header("Cache-Control", `public, max-age=${TTL.hour}`)
+  c.header("Cache-Control", "public, max-age=60")
   return c.json(ctx)
 })
 
 /** The constituencies of the members sitting now, for "Dina ledamöter". */
 v1.get("/valkretsar", async (c) => {
-  c.header("Cache-Control", `public, max-age=${TTL.hour}`)
+  c.header("Cache-Control", "public, max-age=60")
   return c.json(await constituencies(c.env.DB))
 })
 
@@ -193,7 +193,7 @@ v1.get("/valkrets/:namn", async (c) => {
         }),
     })),
   }
-  c.header("Cache-Control", `public, max-age=${TTL.hour}`)
+  c.header("Cache-Control", "public, max-age=60")
   return c.json(body)
 })
 
@@ -236,6 +236,6 @@ v1.get("/lines", async (c) => {
       }
     })
     .filter((p) => Object.keys(p.lines).length > 0)
-  c.header("Cache-Control", `public, max-age=${TTL.hour}`)
+  c.header("Cache-Control", "public, max-age=60")
   return c.json(body)
 })
