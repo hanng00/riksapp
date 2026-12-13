@@ -55,7 +55,18 @@ const caseQuery = (id: string) => ({
   staleTime: Infinity,
 })
 
-/* ---------- Navigation: a stack, and a back link that names its parent ---------- */
+/* ---------- The grammar every screen follows ----------
+ *
+ * 1. One screen is one layer. The bar on top says which layers you went
+ *    through to get here (Hem › Ärende › Omröstning), and back names where
+ *    it goes.
+ * 2. Every layer answers one question, written under its name.
+ * 3. Text on the background is to read. Tapping it does nothing.
+ * 4. A white card is something you can open. Its last line, in blue with a
+ *    ›, says what you will find on the next layer and why you would go there.
+ * 5. ˅ folds more out on the same layer. ↗ leaves the app for Riksdagen.
+ * 6. A card never holds another card: one level of grouping, no more.
+ */
 
 export type Screen =
   | { kind: "hem"; vecka: number }
@@ -70,6 +81,13 @@ export type Screen =
     }
   | { kind: "kallor"; id: string }
 
+const LAYER: Record<Screen["kind"], string> = {
+  hem: "Hem",
+  arende: "Ärende",
+  omrostning: "Omröstning",
+  parti: "Parti",
+  kallor: "Källor",
+}
 const BACK: Record<Screen["kind"], string> = {
   hem: "Hem",
   arende: "Ärendet",
@@ -88,18 +106,39 @@ export function FlowPhone({ start, label }: { start: Screen; label?: string }) {
   const nav: Nav = { push: (s) => setStack([...stack, s]) }
   return (
     <Phone label={label}>
-      <div className="flex h-[800px] flex-col bg-[#f6f5f2]">
-        <div className="flex h-11 shrink-0 items-center px-2 text-primary">
-          {parent && (
-            <button
-              type="button"
-              onClick={() => setStack(stack.slice(0, -1))}
-              className="flex items-center"
-            >
-              <ChevronLeftIcon className="size-6" />
-              <span className="text-[15px]">{BACK[parent.kind]}</span>
-            </button>
-          )}
+      <div className="flex h-[800px] flex-col bg-[#f2f1ee]">
+        <div className="shrink-0 border-b border-black/5 bg-[#f2f1ee]/95 px-2 pt-2 pb-1.5">
+          <div className="flex h-8 items-center">
+            {parent ? (
+              <button
+                type="button"
+                onClick={() => setStack(stack.slice(0, -1))}
+                className="flex items-center text-primary"
+              >
+                <ChevronLeftIcon className="size-6" />
+                <span className="text-[16px]">{BACK[parent.kind]}</span>
+              </button>
+            ) : (
+              <span className="px-2 text-[13px] text-muted-foreground">
+                {start.kind === "hem" ? "RiksApp" : "Öppnad från en länk"}
+              </span>
+            )}
+          </div>
+          {/* Where you are: every layer you went through, this one in bold. */}
+          <ol className="flex items-center gap-1 px-2 text-[12px] text-muted-foreground">
+            {stack.map((x, i) => (
+              <li key={i} className="flex items-center gap-1">
+                {i > 0 && <ChevronRightIcon className="size-3" />}
+                <span
+                  className={cn(
+                    i === stack.length - 1 && "font-semibold text-foreground"
+                  )}
+                >
+                  {LAYER[x.kind]}
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
         <div key={stack.length} className="min-h-0 flex-1 overflow-y-auto">
           <ScreenView s={top} nav={nav} />
@@ -141,7 +180,120 @@ const Oops = ({ error }: { error: Error }) => (
   <p className="p-5 text-sm text-vote-nej">{error.message}</p>
 )
 
-/* ---------- Shared pieces ---------- */
+/* ---------- The grammar's parts ---------- */
+
+/** A layer's name, its question, and its title. */
+function LayerHeader({
+  question,
+  title,
+  children,
+}: {
+  question: string
+  title: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <header className="px-5 pt-4">
+      <p className="text-[13px] font-medium text-muted-foreground">
+        {question}
+      </p>
+      <h1 className="mt-1 text-[26px] leading-[1.12] font-bold tracking-[-0.02em] text-balance">
+        {title}
+      </h1>
+      {children}
+    </header>
+  )
+}
+
+/** A heading inside a layer: plain text on the background, not tappable. */
+function Section({
+  title,
+  note,
+  children,
+}: {
+  title: string
+  note?: string
+  children: ReactNode
+}) {
+  return (
+    <section className="mt-7">
+      <h2 className="px-5 text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h2>
+      {note && <p className="px-5 text-[13px] text-muted-foreground">{note}</p>}
+      <div className="mt-2">{children}</div>
+    </section>
+  )
+}
+
+/** Rule 4: a white card that opens the next layer, and says what is there. */
+function OpenCard({
+  onOpen,
+  action,
+  children,
+}: {
+  onOpen: () => void
+  action: string
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group w-full rounded-2xl bg-white text-left shadow-[0_1px_2px_rgb(0_0_0/0.08)] transition active:scale-[0.99]"
+    >
+      <div className="px-4 pt-3.5 pb-3">{children}</div>
+      <div className="flex items-center justify-between border-t border-black/5 px-4 py-2.5 text-[14px] font-medium text-primary">
+        <span>{action}</span>
+        <ChevronRightIcon className="size-4" />
+      </div>
+    </button>
+  )
+}
+
+/** Rule 4, as a row in a list of things to open. */
+function OpenRow({
+  onOpen,
+  children,
+}: {
+  onOpen: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center gap-2 border-b border-black/5 px-4 py-2.5 text-left last:border-0"
+    >
+      <span className="min-w-0 flex-1">{children}</span>
+      <ChevronRightIcon className="size-4 shrink-0 text-primary" />
+    </button>
+  )
+}
+
+/** Rule 5: fold more out on the same layer. */
+function Fold({
+  label,
+  open,
+  onToggle,
+}: {
+  label: ReactNode
+  open: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex w-full items-center justify-between px-5 py-2 text-left text-[14px] font-medium text-primary"
+    >
+      <span>{label}</span>
+      <ChevronDownIcon
+        className={cn("size-4 transition", open && "rotate-180")}
+      />
+    </button>
+  )
+}
 
 const andList = (xs: string[]) =>
   xs.length < 2
@@ -167,16 +319,13 @@ function Askers({ d }: { d: Demand }) {
 function Verdict({ d }: { d: Demand }) {
   const close = Math.abs(d.votesFor - d.votesAgainst) <= 5
   return (
-    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+    <span className="flex flex-wrap items-baseline gap-x-2 text-[15px]">
       <span
-        className={cn(
-          "rounded-md px-1.5 py-0.5 text-[13px] font-bold whitespace-nowrap",
-          d.got ? "bg-vote-ja/15 text-vote-ja" : "bg-vote-nej/12 text-vote-nej"
-        )}
+        className={cn("font-bold", d.got ? "text-vote-ja" : "text-vote-nej")}
       >
         {d.got ? "Fick igenom det" : "Fick inte igenom det"}
       </span>
-      <span className="text-[14px] font-semibold whitespace-nowrap tabular-nums">
+      <span className="font-semibold whitespace-nowrap tabular-nums">
         {d.votesFor} mot {d.votesAgainst}
       </span>
       {close && (
@@ -212,26 +361,8 @@ const byMargin = (c: Case) =>
       Math.abs(b.votesFor - b.votesAgainst)
   )
 
-function Section({
-  title,
-  note,
-  children,
-}: {
-  title: string
-  note?: string
-  children: ReactNode
-}) {
-  return (
-    <section className="mt-5">
-      <h2 className="px-5 text-[15px] font-semibold">{title}</h2>
-      {note && <p className="px-5 text-[13px] text-muted-foreground">{note}</p>}
-      <div className="mt-2">{children}</div>
-    </section>
-  )
-}
-
 /* =====================================================================
- * F2 · Hem: what was decided this week, and what is next. Then it ends.
+ * Layer 1 · Hem: what was decided this week? Contested first, then it ends.
  * ===================================================================== */
 
 function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
@@ -240,90 +371,105 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
     queryKey: ["flow", "home", vecka],
     queryFn: () => get(`/v1/home?vecka=${vecka}&s=2`, (x) => V1Home.parse(x)),
   })
+  const [quietOpen, setQuietOpen] = useState(false)
   const [soonOpen, setSoonOpen] = useState(false)
   const decided = home.data?.items.filter((i) => i.decided) ?? []
   const cases = useQueries({ queries: decided.map((i) => caseQuery(i.id)) })
   if (home.isPending) return <Wait />
   if (home.isError) return <Oops error={home.error} />
   const h = home.data
+  const rows = decided.map((i, n) => {
+    const c = cases[n]?.data
+    return { i, c, d: c ? byMargin(c)[0] : undefined }
+  })
+  const contested = rows
+    .filter((r) => r.d)
+    .sort(
+      (a, b) =>
+        Math.abs(a.d!.votesFor - a.d!.votesAgainst) -
+        Math.abs(b.d!.votesFor - b.d!.votesAgainst)
+    )
+  const quiet = rows.filter((r) => !r.d)
   const soon = h.items
     .filter((i) => i.scheduled)
     .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
-  const range = `${shortDay(h.from).replace(/^\S+ /, "")} – ${shortDay(h.to).replace(/^\S+ /, "")}`
+  const day = (d: string) => shortDay(d).replace(/^\S+ /, "")
 
   return (
-    <div className="pb-8">
-      <header className="px-5">
-        <h1 className="text-[30px] font-bold tracking-tight">Riksdagen</h1>
-        <p className="text-[15px] text-muted-foreground">
-          {vecka === 0 ? "Den här veckan" : "Veckan"}, {range}:{" "}
-          <span className="text-foreground">
-            {h.signal.decided} beslut, {h.signal.votes} omröstningar
-            {h.signal.close > 0 && `, ${h.signal.close} jämna`}.
-          </span>
+    <div className="pb-10">
+      <LayerHeader
+        question="Vad beslutade riksdagen?"
+        title={vecka === 0 ? "Den här veckan" : `${day(h.from)} – ${day(h.to)}`}
+      >
+        <p className="mt-2 text-[15px] leading-snug">
+          {h.signal.decided} beslut. {contested.length} av dem gick till
+          omröstning
+          {h.signal.close > 0 && `, ${h.signal.close} var jämna`}.
         </p>
-      </header>
+      </LayerHeader>
 
-      <Section title="Beslutat">
-        {decided.length === 0 && (
-          <p className="px-5 text-sm text-muted-foreground">
-            Inga beslut den här veckan.
-          </p>
-        )}
-        <ul className="flex flex-col gap-2 px-3">
-          {decided.map((i, n) => {
-            const c = cases[n]?.data
-            const d = c ? byMargin(c)[0] : undefined
-            return (
+      {contested.length > 0 && (
+        <Section title="Där partierna var oense" note="Jämnast först">
+          <ul className="flex flex-col gap-2.5 px-3">
+            {contested.map(({ i, c, d }) => (
               <li key={i.id}>
-                <button
-                  type="button"
-                  onClick={() => nav.push({ kind: "arende", id: i.id })}
-                  className="w-full rounded-2xl bg-card p-3.5 text-left shadow-[0_1px_2px_rgb(0_0_0/0.06)]"
+                <OpenCard
+                  onOpen={() => nav.push({ kind: "arende", id: i.id })}
+                  action="Vem ville vad, och varför"
                 >
-                  <p className="text-[16px] leading-snug font-semibold">
+                  <p className="text-[17px] leading-snug font-semibold">
                     {c?.headline ?? i.title}
                   </p>
-                  {c && !d && (
-                    <p className="mt-1.5 text-[13px] text-muted-foreground">
-                      Klubbat utan omröstning. Ingen begärde en.
-                    </p>
-                  )}
-                  {d && (
-                    <div className="mt-2 flex flex-col gap-1.5">
-                      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                        <Askers d={d} /> ville
-                      </span>
-                      <Verdict d={d} />
-                    </div>
-                  )}
-                </button>
+                  <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[14px] text-muted-foreground">
+                    <Askers d={d!} /> ville något annat.
+                  </p>
+                  <div className="mt-1">
+                    <Verdict d={d!} />
+                  </div>
+                </OpenCard>
               </li>
-            )
-          })}
-        </ul>
-      </Section>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {quiet.length > 0 && (
+        <Section title="Klubbat utan omröstning">
+          <Fold
+            label={`${quiet.length} beslut som ingen begärde omröstning om`}
+            open={quietOpen}
+            onToggle={() => setQuietOpen(!quietOpen)}
+          />
+          {quietOpen && (
+            <div className="mx-3 overflow-hidden rounded-2xl bg-white">
+              {quiet.map(({ i, c }) => (
+                <OpenRow
+                  key={i.id}
+                  onOpen={() => nav.push({ kind: "arende", id: i.id })}
+                >
+                  <span className="block text-[15px] leading-snug">
+                    {c?.headline ?? i.title}
+                  </span>
+                </OpenRow>
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
 
       {soon.length > 0 && (
         <Section title="Röstas snart">
-          <button
-            type="button"
-            onClick={() => setSoonOpen(!soonOpen)}
-            className="mx-3 flex w-[calc(100%-1.5rem)] items-center justify-between rounded-2xl bg-card px-3.5 py-3 text-left text-[15px]"
-          >
-            <span>
-              {soon.length} ärenden, första {shortDay(soon[0]!.scheduled!)}
-            </span>
-            <ChevronDownIcon
-              className={cn("size-4 transition", soonOpen && "rotate-180")}
-            />
-          </button>
+          <Fold
+            label={`${soon.length} ärenden, första ${shortDay(soon[0]!.scheduled!)}`}
+            open={soonOpen}
+            onToggle={() => setSoonOpen(!soonOpen)}
+          />
           {soonOpen && (
-            <ul className="mx-3 mt-1 rounded-2xl bg-card px-3.5 py-1">
+            <ul className="px-5">
               {soon.map((i) => (
                 <li
                   key={i.id}
-                  className="flex justify-between gap-3 border-b py-2 text-[14px] last:border-0"
+                  className="flex justify-between gap-3 border-b border-black/5 py-2 text-[14px] last:border-0"
                 >
                   <span className="min-w-0 truncate">{i.title}</span>
                   <span className="shrink-0 text-muted-foreground">
@@ -336,14 +482,14 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
         </Section>
       )}
 
-      <div className="mt-8 flex flex-col items-center gap-2 px-6 text-center">
+      <div className="mt-10 flex flex-col items-center gap-2 px-6 text-center">
         <p className="font-semibold">Det var allt från veckan</p>
         <button
           type="button"
           onClick={() => setVecka(vecka + 1)}
-          className="rounded-full border px-3 py-1.5 text-sm"
+          className="rounded-full bg-white px-4 py-2 text-sm font-medium text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
         >
-          Veckan innan
+          ‹ Veckan innan
         </button>
       </div>
     </div>
@@ -351,24 +497,26 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
 }
 
 /* =====================================================================
- * F1 · Ärendet: the decision, who wanted what, did they get it, why.
+ * Layer 2 · Ärende: who wanted what, and did they get it?
  * ===================================================================== */
 
 function Arende({ c, nav }: { c: Case; nav: Nav }) {
   const [more, setMore] = useState(false)
+  const [quietOpen, setQuietOpen] = useState(false)
   const ds = byMargin(c)
-  const quiet = c.points.length - ds.length
+  const voted = new Set(ds.map((d) => d.point.punkt))
+  const quiet = c.points.filter((p) => !voted.has(p.punkt))
   const summary = c.summary[0] ?? ""
   return (
-    <div className="pb-8">
-      <header className="px-5">
-        <p className="text-[13px] text-muted-foreground">
+    <div className="pb-10">
+      <LayerHeader
+        question="Vem ville vad, och fick de det?"
+        title={c.headline ?? c.title}
+      >
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
           {c.decided ? `Beslutat ${formatDate(c.decided)}` : "Inte beslutat än"}{" "}
           · {c.committee}
         </p>
-        <h1 className="mt-1 text-[26px] leading-[1.12] font-bold tracking-[-0.02em] text-balance">
-          {c.headline ?? c.title}
-        </h1>
         {summary && (
           <p
             className={cn(
@@ -379,27 +527,25 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
             {summary}
           </p>
         )}
-        {summary && (
-          <button
-            type="button"
-            onClick={() => setMore(!more)}
-            className="mt-1 text-sm text-primary"
-          >
-            {more ? "Visa mindre" : "Läs mer"}
-          </button>
-        )}
-      </header>
+      </LayerHeader>
+      {summary && (
+        <Fold
+          label={more ? "Visa mindre" : "Hela beslutet i korthet"}
+          open={more}
+          onToggle={() => setMore(!more)}
+        />
+      )}
 
       {ds.length > 0 && (
         <Section
           title={
             ds.length === 1
-              ? "En sak gick till omröstning"
-              : `${ds.length} saker gick till omröstning`
+              ? "Det här röstade de om"
+              : `De röstade om ${ds.length} saker`
           }
-          note={ds.length > 1 ? "Den jämnaste först" : undefined}
+          note={ds.length > 1 ? "Jämnast först" : undefined}
         >
-          <ul className="flex flex-col gap-3 px-3">
+          <ul className="flex flex-col gap-2.5 px-3">
             {ds.map((d) => (
               <li key={d.point.punkt}>
                 <DemandCard
@@ -418,26 +564,43 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
           </ul>
         </Section>
       )}
-      {quiet > 0 && (
-        <p className="mx-3 mt-3 rounded-2xl border border-dashed border-foreground/15 px-4 py-3 text-sm text-muted-foreground">
-          {quiet} {quiet === 1 ? "punkt" : "punkter"} till, där ingen begärde
-          omröstning.
-        </p>
+
+      {quiet.length > 0 && (
+        <Section title="Utan omröstning">
+          <Fold
+            label={`${quiet.length} ${quiet.length === 1 ? "punkt" : "punkter"} till, som alla gick med på`}
+            open={quietOpen}
+            onToggle={() => setQuietOpen(!quietOpen)}
+          />
+          {quietOpen && (
+            <ul className="px-5 text-[14px]">
+              {quiet.map((p) => (
+                <li
+                  key={p.punkt}
+                  className="border-b border-black/5 py-2 last:border-0"
+                >
+                  {p.punkt}. {p.title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
       )}
 
-      <button
-        type="button"
-        onClick={() => nav.push({ kind: "kallor", id: c.id })}
-        className="mx-3 mt-5 flex w-[calc(100%-1.5rem)] items-center justify-between rounded-2xl bg-card px-4 py-3 text-left"
-      >
-        <span>
-          <span className="block text-[15px] font-semibold">Källor</span>
-          <span className="block text-[13px] text-muted-foreground">
-            Propositionen, {c.motionCount} motioner, betänkandet, debatten
-          </span>
-        </span>
-        <ChevronRightIcon className="size-4 text-muted-foreground" />
-      </button>
+      <Section title="Kan jag lita på det här?">
+        <div className="px-3">
+          <OpenCard
+            onOpen={() => nav.push({ kind: "kallor", id: c.id })}
+            action="Se källorna hos Riksdagen"
+          >
+            <p className="text-[15px] leading-snug">
+              Allt ovan kommer från{" "}
+              {c.propositions.length ? "propositionen, " : ""}
+              {c.motionCount} motioner, betänkandet och debatten.
+            </p>
+          </OpenCard>
+        </div>
+      </Section>
     </div>
   )
 }
@@ -451,61 +614,36 @@ function DemandCard({
   d: Demand
   onOpen: () => void
 }) {
-  const why = c.why.filter((w) => w.punkt === d.point.punkt)
-  const broke = saidVsDid(d)
+  const why = c.why.filter((w) => w.punkt === d.point.punkt)[0]
+  const broke = saidVsDid(d)[0]
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="w-full overflow-hidden rounded-3xl bg-card text-left shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.12)]"
-    >
-      <div className="px-4 pt-4">
-        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-          <Askers d={d} /> ville
-        </p>
-        <p
-          className="mt-2 line-clamp-4 text-[18px] leading-[1.4]"
-          style={{ fontFamily: SERIF }}
-        >
-          {d.text}
-        </p>
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          om {d.point.title.toLowerCase()}
-        </p>
+    <OpenCard onOpen={onOpen} action="Hur röstade varje parti och ledamot">
+      <p className="text-[12px] font-medium text-muted-foreground">
+        Punkt {d.point.punkt} · {d.point.title}
+      </p>
+      <p className="mt-2 flex items-center gap-1.5 text-[14px] text-muted-foreground">
+        <Askers d={d} /> ville:
+      </p>
+      <p
+        className="mt-1.5 line-clamp-4 text-[17px] leading-[1.4]"
+        style={{ fontFamily: SERIF }}
+      >
+        {d.text}
+      </p>
+      <div className="mt-3">
+        <Verdict d={d} />
       </div>
-      <div className="mt-3 flex items-center gap-3 border-t bg-muted/40 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <Verdict d={d} />
-        </div>
-        <Hemicycle
-          point={d.point}
-          size={84}
-          labels={false}
-          invert={!d.government}
-        />
-      </div>
-      {(why.length > 0 || broke.length > 0) && (
-        <div className="flex flex-col gap-1.5 border-t px-4 py-3 text-[14px] leading-snug">
-          {why.map((w) => (
-            <p key={w.text}>
-              <b className="font-semibold">Därför: </b>
-              {w.text}
-            </p>
-          ))}
-          {broke.map((t) => (
-            <p key={t}>
-              <b className="font-semibold">Sa och gjorde: </b>
-              {t}
-            </p>
-          ))}
-        </div>
+      {(why || broke) && (
+        <p className="mt-2 text-[14px] leading-snug text-foreground/80">
+          {why?.text ?? broke}
+        </p>
       )}
-    </button>
+    </OpenCard>
   )
 }
 
 /* =====================================================================
- * The proof of one card: both sides, the chamber, every party, every member.
+ * Layer 3 · Omröstning: the proof. How did everyone vote?
  * ===================================================================== */
 
 function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
@@ -520,22 +658,18 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
     lead(parseProposal(p.proposal).prose[0] ?? p.proposal)[0] ?? p.proposal
   const utskott = utskottOf(c.bet)
   const why = c.why.filter((w) => w.punkt === punkt)
+  const broke = saidVsDid(d)
+  const where = committeeName(utskott ?? "").toLowerCase()
   return (
-    <div className="pb-8">
-      <header className="px-5">
-        <p className="text-[13px] text-muted-foreground">
-          Punkt {p.punkt} · {c.headline ?? c.title}
-        </p>
-        <h1 className="mt-1 text-[24px] leading-[1.15] font-bold text-balance">
-          {p.title}
-        </h1>
+    <div className="pb-10">
+      <LayerHeader question="Hur röstade alla?" title={p.title}>
         <div className="mt-2">
           <Verdict d={d} />
         </div>
-      </header>
+      </LayerHeader>
 
-      <Section title="Två förslag">
-        <div className="flex flex-col gap-2 px-3">
+      <Section title="Två förslag stod mot varandra">
+        <div className="flex flex-col gap-4 px-5">
           <Side
             title="Utskottets förslag"
             parties={partiesVoting(p, "Ja")}
@@ -555,7 +689,53 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
         <div className="flex justify-center px-3">
           <Hemicycle point={p} size={320} />
         </div>
-        <ul className="mx-3 mt-2 rounded-2xl bg-card px-3.5 py-1">
+      </Section>
+
+      {(why.length > 0 || broke.length > 0) && (
+        <Section title="Därför blev det så">
+          <div className="flex flex-col gap-2 px-5 text-[15px] leading-snug">
+            {why.map((w) => (
+              <p key={w.text}>{w.text}</p>
+            ))}
+            {broke.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+          </div>
+          {why.find((w) => w.pair) && (
+            <div className="mt-3 px-3">
+              {why
+                .filter((w) => w.pair)
+                .map((w) => (
+                  <OpenCard
+                    key={w.text}
+                    onOpen={() =>
+                      nav.push({
+                        kind: "parti",
+                        parti: w.pair![0],
+                        utskott,
+                        med: w.pair![1],
+                        from: c.id,
+                      })
+                    }
+                    action={`Hur ofta röstar ${w.pair![0]} som ${w.pair![1]}?`}
+                  >
+                    <p className="flex items-center gap-1.5 text-[14px]">
+                      <PartyChip code={w.pair![0]} /> och{" "}
+                      <PartyChip code={w.pair![1]} /> brukar sällan rösta lika i{" "}
+                      {where}.
+                    </p>
+                  </OpenCard>
+                ))}
+            </div>
+          )}
+        </Section>
+      )}
+
+      <Section
+        title="Partierna"
+        note={`Öppna ett parti för att se hur det brukar rösta i ${where}.`}
+      >
+        <div className="mx-3 overflow-hidden rounded-2xl bg-white">
           {[...p.byParty]
             .filter((b) => b.party !== "-")
             .sort(
@@ -565,95 +745,58 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
             .map((b) => {
               const line = partyLine(b)
               return (
-                <li key={b.party}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      nav.push({
-                        kind: "parti",
-                        parti: b.party,
-                        utskott,
-                        from: c.id,
-                      })
-                    }
-                    className="flex w-full items-center gap-2 border-b py-2 text-left text-[14px]"
-                  >
+                <OpenRow
+                  key={b.party}
+                  onOpen={() =>
+                    nav.push({
+                      kind: "parti",
+                      parti: b.party,
+                      utskott,
+                      from: c.id,
+                    })
+                  }
+                >
+                  <span className="flex items-center gap-2 text-[14px]">
                     <PartyChip code={b.party} />
                     <span className="flex-1">
                       {line === "Ja"
-                        ? "röstade ja"
+                        ? "för utskottet"
                         : line === "Nej"
-                          ? "röstade nej"
+                          ? "emot utskottet"
                           : line === "Avstår"
                             ? "lade ned"
                             : "—"}
                     </span>
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {b.Ja} ja · {b.Nej} nej · {b.Avstår} avst ·{" "}
-                      {b.Frånvarande} borta
+                      {b.Ja + b.Nej + b.Avstår} av{" "}
+                      {b.Ja + b.Nej + b.Avstår + b.Frånvarande} röstade
                     </span>
-                    <ChevronRightIcon className="size-3.5 text-muted-foreground" />
-                  </button>
-                </li>
+                  </span>
+                </OpenRow>
               )
             })}
-        </ul>
-        <p className="px-5 pt-1.5 text-xs text-muted-foreground">
-          Tryck på ett parti för hur det brukar rösta i{" "}
-          {committeeName(utskott ?? "").toLowerCase()}.
-        </p>
+        </div>
       </Section>
-
-      {why.length > 0 && (
-        <Section title="Därför">
-          <div className="flex flex-col gap-2 px-5 text-[15px] leading-snug">
-            {why.map((w) => (
-              <p key={w.text}>
-                {w.text}{" "}
-                {w.pair && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      nav.push({
-                        kind: "parti",
-                        parti: w.pair![0],
-                        utskott,
-                        med: w.pair![1],
-                        from: c.id,
-                      })
-                    }
-                    className="text-primary"
-                  >
-                    Så brukar de rösta
-                  </button>
-                )}
-              </p>
-            ))}
-          </div>
-        </Section>
-      )}
 
       {p.voteId && (
         <Section title="Ledamöterna">
-          <div className="px-5">
-            {membersOpen ? (
+          <Fold
+            label="Hur var och en av de 349 röstade"
+            open={membersOpen}
+            onToggle={() => setMembersOpen(!membersOpen)}
+          />
+          {membersOpen && (
+            <div className="px-5">
               <VoteMembers voteId={p.voteId} />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setMembersOpen(true)}
-                className="text-sm text-primary"
-              >
-                Visa hur alla 349 röstade
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </Section>
       )}
     </div>
   )
 }
 
+/** One side of the vote: plain text with a coloured rule, not a card. */
 function Side({
   title,
   parties,
@@ -668,8 +811,8 @@ function Side({
   return (
     <div
       className={cn(
-        "rounded-2xl bg-card p-3.5",
-        won && "ring-2 ring-vote-ja/50"
+        "border-l-[3px] pl-3",
+        won ? "border-vote-ja" : "border-foreground/15"
       )}
     >
       <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
@@ -677,10 +820,10 @@ function Side({
         {parties.map((x) => (
           <PartyChip key={x} code={x} size="sm" />
         ))}
-        {won && <span className="ml-auto text-xs text-vote-ja">Vann</span>}
+        {won && <span className="text-xs text-vote-ja">· vann</span>}
       </p>
       <p
-        className="mt-1.5 text-[16px] leading-[1.45]"
+        className="mt-1 text-[16px] leading-[1.45]"
         style={{ fontFamily: SERIF }}
       >
         {text}
@@ -720,17 +863,19 @@ function Parti({
   )
   return (
     <div className="pb-8">
-      <header className="px-5">
-        <p className="text-[13px] text-muted-foreground">I {where}</p>
-        <h1 className="mt-1 text-[26px] font-bold">{party(s.parti).name}</h1>
+      <LayerHeader
+        question={`Vilka röstar ${s.parti} med?`}
+        title={party(s.parti).name}
+      >
         <p className="mt-2 text-[15px] leading-snug">
-          När partierna inte var överens: hur ofta {s.parti} röstade som vart
-          och ett av de andra.
+          I {where}, när partierna inte var överens: hur ofta {s.parti} röstade
+          som vart och ett av de andra. Fäll ut ett parti för besluten bakom
+          siffran.
         </p>
-      </header>
-      <ul className="mt-4 flex flex-col gap-2 px-3">
+      </LayerHeader>
+      <ul className="mt-5 flex flex-col gap-2 px-3">
         {partners.map((p) => (
-          <li key={p.party} className="rounded-2xl bg-card">
+          <li key={p.party} className="overflow-hidden rounded-2xl bg-white">
             <button
               type="button"
               onClick={() => setOpen(open === p.party ? null : p.party)}
@@ -751,19 +896,24 @@ function Parti({
               <span className="text-[15px] tabular-nums">
                 {Math.round((100 * p.same) / p.votes)} %
               </span>
+              <ChevronDownIcon
+                className={cn(
+                  "size-4 text-primary transition",
+                  open === p.party && "rotate-180"
+                )}
+              />
             </button>
             {open === p.party && (
-              <ul className="border-t px-3 py-2">
+              <div className="border-t border-black/5 bg-[#faf9f7]">
                 {p.recent.map((v) => (
-                  <li key={v.dokId + v.punkt}>
-                    <button
-                      type="button"
-                      onClick={() => nav.push({ kind: "arende", id: v.dokId })}
-                      className="flex w-full items-baseline gap-2 py-1.5 text-left"
-                    >
+                  <OpenRow
+                    key={v.dokId + v.punkt}
+                    onOpen={() => nav.push({ kind: "arende", id: v.dokId })}
+                  >
+                    <span className="flex items-baseline gap-2">
                       <span
                         className={cn(
-                          "w-12 shrink-0 text-xs font-semibold",
+                          "w-11 shrink-0 text-xs font-semibold",
                           v.same ? "text-foreground" : "text-muted-foreground"
                         )}
                       >
@@ -777,10 +927,10 @@ function Parti({
                           {formatShortDate(v.date)}
                         </span>
                       )}
-                    </button>
-                  </li>
+                    </span>
+                  </OpenRow>
                 ))}
-              </ul>
+              </div>
             )}
           </li>
         ))}
@@ -832,16 +982,18 @@ function Kallor({ c }: { c: Case }) {
   ]
   return (
     <div className="pb-8">
-      <header className="px-5">
-        <h1 className="text-[26px] font-bold">Källor</h1>
-        <p className="mt-1 text-[15px] text-muted-foreground">
-          Allt som ledde fram till beslutet, i ordning. Varje rad är Riksdagens
-          egen.
+      <LayerHeader question="Var kommer det ifrån?" title="Källor">
+        <p className="mt-2 text-[15px] leading-snug">
+          Allt som ledde fram till beslutet, i ordning. ↗ öppnar dokumentet hos
+          Riksdagen.
         </p>
-      </header>
-      <ol className="mx-3 mt-4 rounded-2xl bg-card px-4 py-1">
+      </LayerHeader>
+      <ol className="mt-5 px-5">
         {rows.map((r) => (
-          <li key={r.title} className="border-b py-2.5 last:border-0">
+          <li
+            key={r.title}
+            className="border-b border-black/5 py-2.5 last:border-0"
+          >
             {r.href ? (
               <a
                 href={r.href}
@@ -850,14 +1002,14 @@ function Kallor({ c }: { c: Case }) {
                 className="flex items-start gap-2"
               >
                 <span className="flex-1">
-                  <span className="block text-[15px] font-semibold">
+                  <span className="block text-[15px] font-semibold text-primary">
                     {r.title}
                   </span>
                   <span className="block text-[13px] text-muted-foreground">
                     {r.detail}
                   </span>
                 </span>
-                <ExternalLinkIcon className="mt-1 size-3.5 text-muted-foreground" />
+                <ExternalLinkIcon className="mt-1 size-4 text-primary" />
               </a>
             ) : (
               <>
@@ -873,5 +1025,52 @@ function Kallor({ c }: { c: Case }) {
         ))}
       </ol>
     </div>
+  )
+}
+
+/** The grammar beside the phone, so a review can check each screen against it. */
+export function Legend() {
+  const rows: [ReactNode, string][] = [
+    [
+      <span className="font-semibold">Hem › Ärende › Omröstning</span>,
+      "Var du är: varje lager du gått igenom. ‹ tillbaka säger vart.",
+    ],
+    [
+      <span className="text-muted-foreground">Vem ville vad?</span>,
+      "Varje lager svarar på en fråga, skriven ovanför rubriken.",
+    ],
+    ["Text på bakgrunden", "Att läsa. Inget händer om du trycker."],
+    [
+      <span className="inline-block rounded-lg bg-white px-2 py-1 shadow-sm">
+        Vitt kort <span className="text-primary">Vad du hittar ›</span>
+      </span>,
+      "Går ett lager djupare. Sista raden säger vad som finns där och varför du ska dit.",
+    ],
+    [
+      <span className="text-primary">Fäll ut ˅</span>,
+      "Visar mer på samma lager.",
+    ],
+    [
+      <span className="text-primary">Dokument ↗</span>,
+      "Lämnar appen, till Riksdagen.",
+    ],
+  ]
+  return (
+    <aside className="w-[300px] shrink-0 self-start rounded-2xl bg-white/70 p-4 text-[13px] leading-snug">
+      <p className="mb-2 text-[15px] font-semibold">Så läser du skärmen</p>
+      <dl className="flex flex-col gap-3">
+        {rows.map(([k, v], i) => (
+          <div key={i}>
+            <dt className="text-[14px]">{k}</dt>
+            <dd className="text-muted-foreground">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-4 border-t pt-3 text-muted-foreground">
+        Lagren: Hem (vad beslutades?) → Ärende (vem ville vad?) → Omröstning
+        (hur röstade alla?) → Parti (vilka röstar de med?). Källor nås från
+        ärendet.
+      </p>
+    </aside>
   )
 }

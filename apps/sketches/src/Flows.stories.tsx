@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { Board } from "./kit"
-import { FlowPhone } from "./flows"
+import { FlowPhone, Legend } from "./flows"
 
 /**
  * The flows, clickable, on live data (run the app with `pnpm dev`; /api is
@@ -28,6 +28,7 @@ export const F1: StoryObj<Args> = {
         label="Någon delade en länk"
         start={{ kind: "arende", id: dokId }}
       />
+      <Legend />
     </Board>
   ),
 }
@@ -43,6 +44,7 @@ export const F2: StoryObj<Args> = {
         label="Öppnar appen igen"
         start={{ kind: "hem", vecka }}
       />
+      <Legend />
     </Board>
   ),
 }
