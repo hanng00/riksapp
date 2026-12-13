@@ -5,7 +5,7 @@ import {
   Fold,
   LayerBar,
   LayerHeader,
-  OpenCard,
+  OpenItem,
   OpenList,
   OpenRow,
   Outcome,
@@ -36,8 +36,8 @@ function Block({
   children: ReactNode
 }) {
   return (
-    <section className="border-t border-border py-8">
-      <h2 className="text-title2">{title}</h2>
+    <section className="mt-10 border-t border-foreground pt-3 pb-2">
+      <h2 className="font-heading text-title2">{title}</h2>
       <p className="mt-1 max-w-[60ch] text-subhead text-muted-foreground">
         {why}
       </p>
@@ -47,10 +47,10 @@ function Block({
 }
 
 const TYPE: [string, string, string][] = [
-  ["text-large", "34 · bold", "Riksdagen"],
-  ["text-title1", "28 · bold", "En förändrad abortlag"],
-  ["text-title2", "22 · bold", "Två förslag stod mot varandra"],
-  ["text-title3", "20 · semibold", "Liberalerna"],
+  ["text-large", "34 · serif", "Riksdagen"],
+  ["text-title1", "28 · serif", "En förändrad abortlag"],
+  ["text-title2", "22 · serif", "Två förslag stod mot varandra"],
+  ["text-title3", "20 · serif", "Liberalerna"],
   ["text-headline", "17 · semibold", "Det var allt från veckan"],
   ["text-body", "17", "Riksdagen sa ja till regeringens förslag."],
   [
@@ -66,14 +66,10 @@ const TYPE: [string, string, string][] = [
 ]
 
 const SURFACES: [string, string, string][] = [
-  [
-    "bg-background",
-    "Bakgrunden",
-    "Text här läses, den går inte att trycka på.",
-  ],
-  ["bg-card", "Kort", "Vitt = går att öppna."],
-  ["bg-muted", "Dämpad", "Fält och utfällt innehåll."],
-  ["bg-primary", "Primär", "iOS-blått: allt du kan trycka på."],
+  ["bg-background", "Papper", "Allt står direkt på pappret. Inga kort."],
+  ["bg-card", "Ljusare papper", "Sällan: ett fält att skriva i."],
+  ["bg-muted", "Dämpad", "Staplar och spår."],
+  ["bg-foreground", "Bläck", "Text, linjer och det du kan trycka på."],
   ["bg-highlight", "Överstrykning", "Det enda faktum skärmen handlar om."],
 ]
 
@@ -92,31 +88,29 @@ function Demo() {
         </div>
       </LayerHeader>
       <Section title="Det här röstade de om" note="Jämnast först">
-        <div className="px-3">
-          <OpenCard
-            onOpen={() => {}}
-            action="Hur röstade varje parti och ledamot"
-          >
-            <p className="flex items-center gap-1.5 text-subhead text-muted-foreground">
-              <PartyChip code="L" /> <PartyChip code="KD" />{" "}
-              <PartyChip code="M" /> <PartyChip code="SD" /> ville:
-            </p>
-            <Quote className="mt-1.5">
-              Att ordet kvinna är centralt i lagstiftning bör avspeglas i
-              lagtexten.
-            </Quote>
-            <div className="mt-3">
-              <Outcome got={false} votesFor={155} votesAgainst={156} />
-            </div>
-          </OpenCard>
-        </div>
+        <OpenItem
+          onOpen={() => {}}
+          action="Hur röstade varje parti och ledamot"
+        >
+          <p className="flex items-center gap-1.5 text-subhead text-muted-foreground">
+            <PartyChip code="L" /> <PartyChip code="KD" />{" "}
+            <PartyChip code="M" /> <PartyChip code="SD" /> ville:
+          </p>
+          <Quote className="mt-1.5">
+            Att ordet kvinna är centralt i lagstiftning bör avspeglas i
+            lagtexten.
+          </Quote>
+          <div className="mt-3">
+            <Outcome got={false} votesFor={155} votesAgainst={156} />
+          </div>
+        </OpenItem>
       </Section>
       <Section title="Partierna">
         <OpenList>
           {["V", "S", "M"].map((p) => (
             <OpenRow key={p} onOpen={() => {}}>
               <span className="flex items-center gap-2 text-subhead">
-                <PartyChip code={p} /> för utskottet
+                <PartyChip code={p} /> för förslaget
               </span>
             </OpenRow>
           ))}
@@ -129,7 +123,7 @@ function Demo() {
           onToggle={() => setOpen(!open)}
         />
         {open && (
-          <Unfold className="px-5 text-subhead">
+          <Unfold className="text-subhead">
             <p className="py-2">1. Ändringar i abortlagen</p>
             <p className="py-2">4. Motioner om fosterdiagnostik</p>
           </Unfold>
@@ -142,14 +136,14 @@ function Demo() {
 export const Allt: StoryObj = {
   name: "Tokens och delar",
   render: () => (
-    <div className="min-h-screen bg-card px-10 py-8 text-foreground">
-      <h1 className="text-large">RiksApps designsystem</h1>
+    <div className="min-h-screen bg-background px-10 py-8 text-foreground">
+      <h1 className="font-heading text-large">RiksApps designsystem</h1>
       <p className="mt-2 max-w-[62ch] text-reading text-muted-foreground">
         Allt kommer från globals.css och @/components/system: inga px-storlekar,
-        hex-färger eller handskrivna skuggor i skärmarna. Struktur från Apples
-        riktlinjer, tokens som i shadcn, läsning som i en tidning (serif bara
-        för partiernas och riksdagens egna ord), siffror som hos Our World in
-        Data.
+        hex-färger eller skuggor i skärmarna. Utseendet är en tidnings, inte en
+        telefons: papper och bläck, serif i rubriker och citat, linjer i stället
+        för kort. Storlekarna från Apples skala, tokens som i shadcn, siffror
+        som hos Our World in Data.
       </p>
 
       <Block
@@ -168,18 +162,17 @@ export const Allt: StoryObj = {
               (LayerHeader).
             </li>
             <li>
-              <b>Text på bakgrunden är till för att läsas.</b> Inget händer om
-              du trycker.
+              <b>Text är till för att läsas.</b> Inget utan pil gör något.
             </li>
             <li>
-              <b>Ett vitt kort går att öppna</b> (OpenCard, OpenRow). Sista
-              raden säger vad som finns där.
+              <b>Det som slutar med → går att öppna</b> (OpenItem, OpenRow).
+              Raden säger vad som finns där.
             </li>
             <li>
-              <b>˅ fäller ut på samma lager</b> (Fold, Unfold). ↗ lämnar appen.
+              <b>+ fäller ut på samma lager</b> (Fold, Unfold). ↗ lämnar appen.
             </li>
             <li>
-              <b>Aldrig ett kort i ett kort.</b>
+              <b>Linjer, inte lådor.</b> Inga kort, inga skuggor.
             </li>
           </ol>
         </div>
@@ -187,7 +180,7 @@ export const Allt: StoryObj = {
 
       <Block
         title="Typografi"
-        why="Apples skala, så att appen känns hemma på telefonen. Rubriker, brödtext och fotnoter: inget annat."
+        why="Storlekar från Apples skala. Rubriker i serif som i en tidning, brödtext i systemets sans."
       >
         <table className="w-full max-w-[900px]">
           <tbody>
@@ -199,7 +192,11 @@ export const Allt: StoryObj = {
                 <td className="w-32 py-3 align-baseline text-caption text-muted-foreground">
                   {spec}
                 </td>
-                <td className={`py-3 ${cls}`}>{sample}</td>
+                <td
+                  className={`py-3 ${cls} ${/large|title/.test(cls) ? "font-heading font-semibold" : ""}`}
+                >
+                  {sample}
+                </td>
               </tr>
             ))}
             <tr>
@@ -222,12 +219,14 @@ export const Allt: StoryObj = {
 
       <Block
         title="Ytor"
-        why="Färg betyder något: vitt går att öppna, blått går att trycka på."
+        why="Papper och bläck. Färg bara där den betyder något: röster och partier."
       >
         <div className="flex flex-wrap gap-4">
           {SURFACES.map(([cls, name, why]) => (
             <div key={cls} className="w-48">
-              <div className={`h-20 rounded-2xl shadow-card ${cls}`} />
+              <div
+                className={`h-20 rounded-sm border border-hairline ${cls}`}
+              />
               <p className="mt-2 text-subhead font-semibold">{name}</p>
               <p className="font-mono text-caption text-muted-foreground">
                 {cls}
@@ -267,26 +266,23 @@ export const Allt: StoryObj = {
       </Block>
 
       <Block
-        title="Djup och rörelse"
-        why="Två skuggor och två hastigheter. Djupare glider in från höger, tillbaka från vänster; utfällt faller ner ovanifrån."
+        title="Linjer och rörelse"
+        why="Inga skuggor och små hörn. Det som hör ihop skiljs med linjer: tunn mellan rader, svart över ett avsnitt, dubbel där något tar slut."
       >
-        <div className="flex flex-wrap gap-6">
-          {[
-            ["shadow-card", "Kort"],
-            ["shadow-raised", "Lyft (hover)"],
-          ].map(([cls, name]) => (
-            <div
-              key={cls}
-              className={`flex h-20 w-48 items-end rounded-2xl bg-card p-3 ${cls}`}
-            >
-              <span className="text-footnote">
-                {name} · <span className="font-mono">{cls}</span>
-              </span>
-            </div>
-          ))}
-          <p className="max-w-[40ch] text-footnote text-muted-foreground">
+        <div className="flex max-w-[640px] flex-col gap-4">
+          <div className="border-b border-hairline pb-2 text-footnote">
+            border-hairline · mellan rader
+          </div>
+          <div className="border-t border-foreground pt-2 text-footnote">
+            border-foreground · över ett avsnitt
+          </div>
+          <div className="border-t-4 border-double border-foreground pt-2 text-footnote">
+            border-double · slutet
+          </div>
+          <p className="text-footnote text-muted-foreground">
             duration-fast (150 ms): tryck, utfällning. duration-slow (300 ms):
-            byte av lager. ease-out. Av vid reducerad rörelse.
+            byte av lager, djupare från höger och tillbaka från vänster.
+            ease-out. Av vid reducerad rörelse.
           </p>
         </div>
       </Block>

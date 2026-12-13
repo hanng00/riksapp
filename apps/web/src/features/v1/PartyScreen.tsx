@@ -37,7 +37,7 @@ export function PartyScreen() {
         <Link
           to={fran ? "/v1/arende/$dokId" : "/v1"}
           params={fran ? { dokId: fran } : {}}
-          className="flex min-h-11 shrink-0 items-center pr-1 text-body text-primary"
+          className="flex min-h-11 shrink-0 items-center pr-1 text-body link"
         >
           <ChevronLeftIcon className="size-7" />
           <span className="-ml-1">{fran ? "Ärendet" : "Hem"}</span>
@@ -70,7 +70,7 @@ export function PartyScreen() {
                 to="/v1/parti/$parti"
                 params={{ parti }}
                 search={{ med, fran }}
-                className="text-primary"
+                className="link"
               >
                 Visa alla utskott
               </Link>

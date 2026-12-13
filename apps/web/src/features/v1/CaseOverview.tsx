@@ -51,7 +51,7 @@ export function StateCard({ c }: { c: Case }) {
         <button
           type="button"
           onClick={() => setMore(!more)}
-          className="mt-1 text-subhead text-primary"
+          className="mt-1 text-subhead link"
         >
           {more ? "Visa mindre" : "Läs mer"}
         </button>
@@ -79,7 +79,7 @@ export function StateCard({ c }: { c: Case }) {
                 <button
                   type="button"
                   onClick={() => scrollToPoint(w.punkt)}
-                  className="text-subhead text-primary"
+                  className="text-subhead link"
                 >
                   Visa omröstningen
                 </button>
@@ -94,7 +94,7 @@ export function StateCard({ c }: { c: Case }) {
                         med: w.pair[1],
                         fran: c.id,
                       }}
-                      className="text-subhead text-primary"
+                      className="text-subhead link"
                     >
                       Så brukar de rösta
                     </Link>
@@ -319,7 +319,7 @@ export function ShareButton({ title }: { title: string }) {
     <button
       type="button"
       onClick={share}
-      className="press mx-auto mt-4 flex min-h-11 items-center gap-2 rounded-full bg-card px-4 text-subhead font-medium text-primary shadow-card"
+      className="press mx-auto mt-4 flex min-h-11 items-center gap-2 rounded-full bg-card px-4 text-subhead font-medium link shadow-card"
     >
       <Share2Icon className="size-4" aria-hidden />
       {copied ? "Länken är kopierad" : "Dela ärendet"}

@@ -97,7 +97,7 @@ export function PollCard({
         <button
           type="button"
           onClick={() => setProposalOpen(!proposalOpen)}
-          className="text-primary"
+          className="link"
         >
           {proposalOpen ? "Dölj förslaget" : "Läs förslaget"}
         </button>
@@ -152,7 +152,7 @@ export function PollCard({
           <button
             type="button"
             onClick={() => setRevealed(true)}
-            className="mt-2 min-h-11 text-subhead text-primary"
+            className="mt-2 min-h-11 text-subhead link"
           >
             Visa resultat utan att svara
           </button>
@@ -273,7 +273,7 @@ function Footnotes({
           <button
             type="button"
             onClick={onUndo}
-            className="ml-auto min-h-8 text-subhead text-primary"
+            className="ml-auto min-h-8 text-subhead link"
           >
             Ändra mitt svar
           </button>

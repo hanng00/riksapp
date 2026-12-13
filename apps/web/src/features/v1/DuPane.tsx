@@ -134,7 +134,7 @@ function Constituency({
         <button
           type="button"
           onClick={onChange}
-          className="text-subhead font-normal text-primary"
+          className="text-subhead font-normal link"
         >
           Byt valkrets
         </button>
@@ -250,7 +250,7 @@ function YouAndTheParties() {
           Svara på ”Vilket alternativ håller du med?” i ett ärende, så visar vi
           här hur ofta du valde samma som varje parti.
         </p>
-        <Link to="/v1" className="mt-2 inline-block text-subhead text-primary">
+        <Link to="/v1" className="mt-2 inline-block text-subhead link">
           Till veckans ärenden
         </Link>
       </div>

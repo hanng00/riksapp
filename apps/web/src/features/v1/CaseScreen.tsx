@@ -53,7 +53,7 @@ export function V1CaseScreen() {
       <header className="z-10 flex min-h-[60px] items-center gap-2.5 border-b bg-card py-1.5 pr-3 pl-1 md:px-4">
         <Link
           to={BACK[section].to}
-          className="flex min-h-11 shrink-0 items-center pr-1 text-body text-primary md:hidden"
+          className="flex min-h-11 shrink-0 items-center pr-1 text-body link md:hidden"
         >
           <ChevronLeftIcon className="size-7" />
           <span className="-ml-1">{BACK[section].label}</span>
@@ -337,7 +337,7 @@ function CommitteeCard({ c }: { c: Case }) {
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="mt-1 text-subhead text-primary"
+          className="mt-1 text-subhead link"
         >
           {open ? "Visa mindre" : "Läs mer"}
         </button>
@@ -404,7 +404,7 @@ function Debate({ debate }: { debate: NonNullable<Case["debate"]> }) {
         <button
           type="button"
           onClick={() => setAll(!all)}
-          className="text-primary"
+          className="link"
         >
           {all
             ? "Visa bara partiernas första"
@@ -443,7 +443,7 @@ function CaseAside({ c }: { c: Case }) {
         {prop && (
           <li>
             <a
-              className="text-primary"
+              className="link"
               target="_blank"
               rel="noreferrer"
               href={`https://www.riksdagen.se/sv/dokument-och-lagar/dokument/proposition/_${prop.id}/`}
@@ -456,7 +456,7 @@ function CaseAside({ c }: { c: Case }) {
         )}
         <li>
           <a
-            className="text-primary"
+            className="link"
             target="_blank"
             rel="noreferrer"
             href={reportUrl(c.id)}
