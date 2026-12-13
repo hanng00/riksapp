@@ -9,15 +9,20 @@
  * /v2/arende/$id/kallor        Källor: where every fact comes from
  * /v2/parti/$parti             Parti: who it votes with
  */
-import { useEffect } from "react"
-import { useCanGoBack, useRouter } from "@tanstack/react-router"
+import { useEffect, useState } from "react"
+import { useCanGoBack, useRouter, useRouterState } from "@tanstack/react-router"
 import { SearchIcon } from "lucide-react"
 
 import { BarAction, LayerBar, LayerBody } from "@/components/system"
 
+import { NotFound } from "@/app/NotFound"
+
 import {
   BACK,
+  HemLead,
+  LEAD,
   LAYER,
+  OpenCase,
   ScreenView,
   Share,
   type Nav,
@@ -70,59 +75,229 @@ const trailOf = (s: Screen): string[] => {
   return [...(up ? trailOf(up) : []), LAYER[s.kind]]
 }
 
+/** The screen a v2 address shows: hrefOf, backwards. */
+export function screenOf(pathname: string, search: string): Screen | null {
+  const q = new URLSearchParams(search)
+  const parts = pathname
+    .replace(/^\/v2\/?/, "")
+    .split("/")
+    .filter(Boolean)
+    .map(decodeURIComponent)
+  const [a, b, c, d] = parts
+  if (!a) {
+    const v = Number(q.get("vecka"))
+    return { kind: "hem", vecka: Number.isInteger(v) && v > 0 ? v : 0 }
+  }
+  if (a === "sok" && !b) return { kind: "sok" }
+  if (a === "arende" && b) {
+    if (!c) return { kind: "arende", id: b }
+    if (c === "kallor" && !d) return { kind: "kallor", id: b }
+    if (c === "punkt" && d) return { kind: "omrostning", id: b, punkt: d }
+  }
+  if (a === "parti" && b && !c)
+    return {
+      kind: "parti",
+      parti: b,
+      utskott: q.get("utskott"),
+      med: q.get("med") ?? undefined,
+      from: q.get("from") ?? "",
+    }
+  return null
+}
+
 // Which way the last move went, for the slide: set just before navigating.
 let direction: "deeper" | "back" | null = null
+// The week Hem last showed, so a wide screen keeps it beside an open case.
+const remembered = { week: 0 }
 
-/** One layer, full height: the bar, then the screen. */
-export function V2Frame({ s }: { s: Screen }) {
+function useWide() {
+  const query = "(min-width: 1024px)"
+  const [wide, setWide] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(query).matches
+  )
+  useEffect(() => {
+    const m = window.matchMedia(query)
+    const on = () => setWide(m.matches)
+    m.addEventListener("change", on)
+    return () => m.removeEventListener("change", on)
+  }, [])
+  return wide
+}
+
+function useNav() {
   const router = useRouter()
   const canGoBack = useCanGoBack()
-  const parent = parentOf(s)
   const nav: Nav = {
     push: (next) => {
       direction = "deeper"
       router.history.push(hrefOf(next))
     },
   }
-  const back = () => {
+  const back = (parent: Screen | null) => {
     direction = "back"
     if (canGoBack) router.history.back()
     else if (parent) router.history.push(hrefOf(parent))
   }
+  return { nav, back, router }
+}
+
+/** Dela on a decision, Sök everywhere else it is not already open. */
+function BarEnd({ s, nav }: { s: Screen; nav: Nav }) {
+  return (
+    <span className="flex items-center gap-1">
+      {(s.kind === "arende" || s.kind === "omrostning") && <Share s={s} />}
+      {s.kind !== "sok" && (
+        <BarAction
+          icon={<SearchIcon />}
+          label="Sök"
+          onClick={() => nav.push({ kind: "sok" })}
+        />
+      )}
+    </span>
+  )
+}
+
+/** Every /v2 address: the screen it names, laid out for the screen it is on. */
+export function V2Shell() {
+  const location = useRouterState({ select: (r) => r.location })
+  const s = screenOf(location.pathname, location.searchStr)
+  const { nav, router } = useNav()
   // Old shared links put the vote in the hash: open that vote.
   useEffect(() => {
-    const m = s.kind === "arende" && location.hash.match(/^#punkt-(\w+)/)
-    if (m)
+    const m = s?.kind === "arende" && location.hash.match(/^punkt-(\w+)/)
+    if (m && s?.kind === "arende")
       router.history.replace(
         hrefOf({ kind: "omrostning", id: s.id, punkt: m[1]! })
       )
-  }, [s, router])
+  }, [s, location.hash, router])
+  useEffect(() => {
+    if (s?.kind === "hem") remembered.week = s.vecka
+  }, [s])
+  const wide = useWide()
+  if (!s) return <NotFound />
+  return wide ? <Wide s={s} nav={nav} /> : <V2Frame s={s} />
+}
+
+/** One layer, full height: the bar, then the screen. A phone's layout. */
+export function V2Frame({ s }: { s: Screen }) {
+  const { nav, back } = useNav()
+  const parent = parentOf(s)
   const key = hrefOf(s)
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-[560px] min-w-0 flex-col bg-background sm:border-x sm:border-hairline">
+    <div className="mx-auto flex h-full w-full max-w-[560px] min-w-0 flex-col bg-background sm:border-x sm:border-hairline">
       <LayerBar
         back={parent ? BACK[parent.kind] : undefined}
-        onBack={back}
+        onBack={() => back(parent)}
         trail={trailOf(s)}
         origin="RiksApp"
-        end={
-          <span className="flex items-center gap-1">
-            {(s.kind === "arende" || s.kind === "omrostning") && (
-              <Share s={s} />
-            )}
-            {s.kind !== "sok" && (
-              <BarAction
-                icon={<SearchIcon />}
-                label="Sök"
-                onClick={() => nav.push({ kind: "sok" })}
-              />
-            )}
-          </span>
-        }
+        end={<BarEnd s={s} nav={nav} />}
       />
       <LayerBody key={key} direction={direction}>
         <ScreenView key={key} s={s} nav={nav} />
       </LayerBody>
+    </div>
+  )
+}
+
+const today = () =>
+  new Intl.DateTimeFormat("sv-SE", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Stockholm",
+  }).format(new Date())
+
+/**
+ * A wide screen: a masthead, the week down the left like a front page's
+ * index, and the open layer beside it. Hem opens its lead story there, so
+ * the page is never half empty.
+ */
+function Wide({ s, nav }: { s: Screen; nav: Nav }) {
+  const { back } = useNav()
+  const week: Screen = {
+    kind: "hem",
+    vecka: s.kind === "hem" ? s.vecka : remembered.week,
+  }
+  const open =
+    s.kind === "arende" || s.kind === "omrostning" || s.kind === "kallor"
+      ? s.id
+      : s.kind === "parti"
+        ? s.from || null
+        : s.kind === "hem"
+          ? LEAD
+          : null
+  const parent = parentOf(s)
+  // Hem is always beside, so back to it is not a step worth a button.
+  const up = parent && parent.kind !== "hem" ? parent : null
+  const key = hrefOf(s)
+  return (
+    <div className="flex h-full flex-col bg-background">
+      <header className="shrink-0 px-8 pt-5">
+        <div className="mx-auto flex max-w-[1240px] items-end gap-8">
+          <button
+            type="button"
+            onClick={() => nav.push({ kind: "hem", vecka: 0 })}
+            className="font-heading text-[34px] leading-none font-semibold tracking-tight"
+          >
+            RiksApp
+          </button>
+          <p className="pb-0.5 text-footnote text-muted-foreground">
+            Vad riksdagen beslutade, och vem som ville vad.
+          </p>
+          <nav className="ml-auto flex items-center gap-5 pb-0.5 text-subhead font-medium">
+            <button
+              type="button"
+              aria-current={s.kind === "hem" || undefined}
+              onClick={() => nav.push({ kind: "hem", vecka: 0 })}
+              className="min-h-9 border-b-2 border-transparent aria-[current]:border-foreground"
+            >
+              Hem
+            </button>
+            <button
+              type="button"
+              aria-current={s.kind === "sok" || undefined}
+              onClick={() => nav.push({ kind: "sok" })}
+              className="flex min-h-9 items-center gap-1.5 border-b-2 border-transparent aria-[current]:border-foreground"
+            >
+              <SearchIcon className="size-4" /> Sök
+            </button>
+          </nav>
+        </div>
+        <div className="mx-auto mt-3 flex max-w-[1240px] justify-between border-t-[3px] border-double border-foreground pt-1 text-caption text-muted-foreground first-letter:uppercase">
+          <span className="first-letter:uppercase">{today()}</span>
+          <span>Källa: Riksdagens öppna data</span>
+        </div>
+      </header>
+      <div className="mx-auto flex min-h-0 w-full max-w-[1240px] flex-1 px-8">
+        <aside className="w-[420px] shrink-0 overflow-y-auto border-r border-foreground pr-3">
+          <OpenCase.Provider value={open}>
+            <ScreenView s={week} nav={nav} />
+          </OpenCase.Provider>
+        </aside>
+        <main className="flex min-w-0 flex-1 flex-col">
+          {s.kind !== "hem" && (
+            <div className="px-3">
+              <LayerBar
+                back={up ? BACK[up.kind] : undefined}
+                onBack={() => back(up)}
+                trail={trailOf(s).slice(1)}
+                origin={LAYER[s.kind]}
+                end={<BarEnd s={s} nav={nav} />}
+              />
+            </div>
+          )}
+          <LayerBody key={key} direction={direction}>
+            <div className="mx-auto max-w-[720px] px-3">
+              {s.kind === "hem" ? (
+                <HemLead vecka={s.vecka} nav={nav} />
+              ) : (
+                <ScreenView key={key} s={s} nav={nav} />
+              )}
+            </div>
+          </LayerBody>
+        </main>
+      </div>
     </div>
   )
 }

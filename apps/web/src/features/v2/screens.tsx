@@ -4,7 +4,7 @@
  * flows answer, in order: what was decided, who wanted what, why, can I
  * trust it. No polls, no chat: the log is a list of sources at the end.
  */
-import { useEffect, useState, type ReactNode } from "react"
+import { createContext, use, useEffect, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
@@ -419,12 +419,13 @@ const weight = (c: Case, d: Asked) =>
  * Layer 1 · Hem: what was decided this week? The lead, the rest, the end.
  * ===================================================================== */
 
-function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
-  const [vecka, setVecka] = useState(start)
+/**
+ * One request for the week: the list and every decided case, which then
+ * open without a wait (the cases go into the cache they are read from).
+ */
+function useWeek(vecka: number) {
   const qc = useQueryClient()
-  // One request for the week: the list and every decided case, which then
-  // open without a wait (the cases go into the cache they are read from).
-  const week = useQuery({
+  return useQuery({
     queryKey: ["flow", "week", vecka],
     queryFn: () =>
       get(`/v1/week?vecka=${vecka}`, (x) => {
@@ -439,22 +440,54 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
         return { home: V1Home.parse(w.home), cases }
       }),
   })
-  const [quietOpen, setQuietOpen] = useState(false)
-  const [soonOpen, setSoonOpen] = useState(false)
-  if (week.isPending) return <Wait />
-  if (week.isError) return <Oops error={week.error} />
-  const h = week.data.home
-  const decided = h.items.filter((i) => i.decided)
-  const cases = decided.map((i) => ({ data: week.data.cases.get(i.id) }))
-  const rows = decided.map((i, n) => {
-    const c = cases[n]?.data
+}
+
+type Week = NonNullable<ReturnType<typeof useWeek>["data"]>
+
+/** The week's decisions: contested ones by weight, then the quiet ones. */
+function weekRows(w: Week) {
+  const decided = w.home.items.filter((i) => i.decided)
+  const rows = decided.map((i) => {
+    const c = w.cases.get(i.id)
     return { i, c, d: c ? byMargin(c)[0] : undefined }
   })
   const contested = rows
     .filter((r) => r.c && r.d)
     .sort((a, b) => weight(a.c!, a.d!) - weight(b.c!, b.d!))
+  return { decided, contested, quiet: rows.filter((r) => !r.d) }
+}
+
+/** The case a wide screen opens beside Hem: the week's lead, else its first. */
+export function HemLead({ vecka, nav }: { vecka: number; nav: Nav }) {
+  const week = useWeek(vecka)
+  if (week.isPending) return <Wait />
+  if (week.isError) return <Oops error={week.error} />
+  const { decided, contested } = weekRows(week.data)
+  const id = contested[0]?.i.id ?? decided[0]?.id
+  if (!id)
+    return (
+      <p className="p-5 text-callout text-muted-foreground">
+        Inga beslut den här veckan.
+      </p>
+    )
+  return <WithCase id={id}>{(c) => <Arende c={c} nav={nav} />}</WithCase>
+}
+
+/** The case open beside the list on a wide screen, so the list can mark it. */
+export const OpenCase = createContext<string | null>(null)
+/** OpenCase's value when the week's lead is open beside Hem (HemLead). */
+export const LEAD = "lead"
+
+function Hem({ vecka, nav }: { vecka: number; nav: Nav }) {
+  const week = useWeek(vecka)
+  const openCase = use(OpenCase)
+  const [quietOpen, setQuietOpen] = useState(false)
+  const [soonOpen, setSoonOpen] = useState(false)
+  if (week.isPending) return <Wait />
+  if (week.isError) return <Oops error={week.error} />
+  const h = week.data.home
+  const { decided, contested, quiet } = weekRows(week.data)
   const [top, ...rest] = contested
-  const quiet = rows.filter((r) => !r.d)
   const soon = h.items
     .filter((i) => i.scheduled)
     .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
@@ -480,6 +513,7 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
           note="Vårt urval: regeringens förslag först, sedan jämnast omröstning"
         >
           <OpenItem
+            current={openCase === top.i.id || openCase === LEAD}
             onOpen={() => open(top.i.id)}
             action="Vem ville vad, och varför"
           >
@@ -514,6 +548,7 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
           {rest.map(({ i, c, d }) => (
             <OpenItem
               key={i.id}
+              current={openCase === i.id}
               onOpen={() => open(i.id)}
               action="Vem ville vad"
             >
@@ -539,7 +574,11 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
             <Unfold>
               <OpenList>
                 {quiet.map(({ i, c }) => (
-                  <OpenRow key={i.id} onOpen={() => open(i.id)}>
+                  <OpenRow
+                    key={i.id}
+                    current={openCase === i.id}
+                    onOpen={() => open(i.id)}
+                  >
                     <span className="block text-subhead">
                       {c?.headline ?? i.title}
                     </span>
@@ -600,7 +639,7 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
         </p>
         <button
           type="button"
-          onClick={() => setVecka(vecka + 1)}
+          onClick={() => nav.push({ kind: "hem", vecka: vecka + 1 })}
           className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-subhead font-medium underline decoration-foreground/30 underline-offset-[3px]"
         >
           <ArrowLeftIcon className="size-4" /> Veckan innan
