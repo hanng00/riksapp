@@ -223,6 +223,10 @@ export const CasePoint = z.object({
       text: z.string(),
       by: z.array(z.string()),
       side: z.enum(["Ja", "Nej"]),
+      /** The party whose motion the text is quoted from. */
+      from: z.string().default(""),
+      /** How many demands (yrkanden) the side would grant: the text is one of them. */
+      of: z.number().default(1),
     })
     .nullable()
     .default(null),
