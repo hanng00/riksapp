@@ -27,9 +27,6 @@ export const upstream = {
   /** One row per vote for one MP. */
   votes: (rm: string, iid: string) =>
     `${RIKSDAGEN_API}/voteringlista/?rm=${q(rm)}&iid=${q(iid)}&sz=10000&utformat=json`,
-  /** A party's totals per vote, used for "broke with the party". */
-  partyVotes: (rm: string, party: string) =>
-    `${RIKSDAGEN_API}/voteringlista/?rm=${q(rm)}&parti=${q(party)}&gruppering=votering_id&sz=10000&utformat=json`,
   /** Every MP's vote on every point of one report, e.g. "SoU40". */
   reportVotes: (rm: string, beteckning: string) =>
     `${RIKSDAGEN_API}/voteringlista/?rm=${q(rm)}&bet=${q(beteckning)}&sz=10000&utformat=json`,
@@ -40,6 +37,8 @@ export const upstream = {
   status: (dokId: string) => `${RIKSDAGEN_API}/dokumentstatus/${q(dokId)}.json`,
   /** A document's full text. For a protocol, about 1 MB of escaped HTML. */
   text: (dokId: string) => `${RIKSDAGEN_API}/dokument/${q(dokId)}.text`,
+  /** A document as published, with its sections, e.g. a report's reservations. */
+  html: (dokId: string) => `${RIKSDAGEN_API}/dokument/${q(dokId)}.html`,
   /** One page (200, the API's maximum) of a document type in a riksmöte, newest first. */
   documents: (doktyp: string, rm: string, page: number) =>
     `${RIKSDAGEN_API}/dokumentlista/?doktyp=${q(doktyp)}&rm=${q(rm)}&sz=200&p=${page}&sort=datum&sortorder=desc&utformat=json`,
@@ -149,21 +148,6 @@ export const RawMpVote = z.object({
 })
 export const MpVotes = z.object({
   voteringlista: z.object({ votering: many(RawMpVote) }),
-})
-
-const count = z.coerce.number().default(0)
-export const PartyVotes = z.object({
-  voteringlista: z.object({
-    votering: many(
-      z.object({
-        votering_id: z.string(),
-        Ja: count,
-        Nej: count,
-        Avstår: count,
-        Frånvarande: count,
-      })
-    ),
-  }),
 })
 
 export const RawReportVote = z.object({

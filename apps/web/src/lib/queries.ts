@@ -54,6 +54,36 @@ export const queries = {
       queryFn: () => api.search(q),
       staleTime: HOUR,
     }),
+  v1Valkretsar: () =>
+    queryOptions({
+      queryKey: ["v1", "valkretsar"],
+      queryFn: api.v1Valkretsar,
+      staleTime: HOUR,
+    }),
+  v1Valkrets: (namn: string) =>
+    queryOptions({
+      queryKey: ["v1", "valkrets", namn],
+      queryFn: () => api.v1Valkrets(namn),
+      staleTime: HOUR,
+    }),
+  v1Lines: (points: string[]) =>
+    queryOptions({
+      queryKey: ["v1", "lines", points],
+      queryFn: () => api.v1Lines(points),
+      staleTime: HOUR,
+    }),
+  v1Home: (vecka: number) =>
+    queryOptions({
+      queryKey: ["v1", "home", vecka],
+      queryFn: () => api.v1Home(vecka),
+      staleTime: 10 * 60_000,
+    }),
+  v1Party: (parti: string, utskott?: string) =>
+    queryOptions({
+      queryKey: ["v1", "party", parti, utskott ?? null],
+      queryFn: () => api.v1Party(parti, utskott),
+      staleTime: HOUR,
+    }),
   today: () =>
     queryOptions({
       queryKey: ["today"],
@@ -70,6 +100,12 @@ export const queries = {
     queryOptions({
       queryKey: ["dm", dokId],
       queryFn: () => api.dm(dokId),
+      staleTime: HOUR,
+    }),
+  partyAgreement: () =>
+    queryOptions({
+      queryKey: ["partyAgreement"],
+      queryFn: api.partyAgreement,
       staleTime: HOUR,
     }),
   vote: (voteId: string) =>

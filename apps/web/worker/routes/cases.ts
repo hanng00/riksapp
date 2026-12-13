@@ -5,8 +5,16 @@
  * Rules live in @workspace/shared (`toCase`); this only reads.
  */
 import { Hono } from "hono"
-import { caseSources, committeeName, handledIn, toCase } from "@workspace/shared"
-import { readDocuments, voteFacts } from "@workspace/store"
+import {
+  agreementRows,
+  caseSources,
+  committeeName,
+  handledIn,
+  issueMotionIds,
+  toCase,
+  utskottOf,
+} from "@workspace/shared"
+import { partyLines, readDocuments, voteFacts } from "@workspace/store"
 import type { AppEnv } from "../env.ts"
 import { debateAbout } from "../debates.ts"
 import { riksdagen } from "../riksdagen.ts"
@@ -29,17 +37,27 @@ cases.get("/:dokId", async (c) => {
   const src = caseSources(report)
   const voteIds = report.utskottsforslag.flatMap((p) => p.votering_id ?? [])
   const decided = report.uppgift.some((u) => u.kod === "beslutdatumtid")
-  const [docs, votes, debate, protocolText] = await Promise.all([
-    readDocuments(db, [...src.propositions.slice(0, 3), ...src.motions]),
-    voteFacts(db, voteIds),
-    src.protocol
-      ? debateAbout(c.env.DATA, src.protocol.rm, report.dokument.dok_id)
-      : null,
-    decided && src.protocol
-      ? riksdagen(c.executionCtx).text(src.protocol.id).catch(() => null)
-      : null,
-  ])
+  const utskott = utskottOf(report.dokument.beteckning)
+  const api = riksdagen(c.executionCtx)
+  const [docs, votes, debate, protocolText, reportHtml, lines] =
+    await Promise.all([
+      readDocuments(db, [...src.propositions.slice(0, 3), ...src.motions]),
+      voteFacts(db, voteIds),
+      src.protocol
+        ? debateAbout(c.env.DATA, src.protocol.rm, report.dokument.dok_id)
+        : null,
+      decided && src.protocol
+        ? api.text(src.protocol.id).catch(() => null)
+        : null,
+      // Each reservation's own argument; the case works without it.
+      api.html(report.dokument.dok_id).catch(() => null),
+      // How the parties usually vote in this committee, for "Varför blev det så?".
+      utskott ? partyLines(db, utskott) : [],
+    ])
   const present = (ids: string[]) => ids.flatMap((id) => docs.get(id) ?? [])
+  // The motions behind each contested point, for what the vote was about.
+  const issueIds = issueMotionIds(report, reportHtml)
+  const issueDocs = issueIds.length ? await readDocuments(db, issueIds) : new Map()
 
   // Short: a browser must not keep a case across a deploy or a night's load.
   c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
@@ -52,6 +70,11 @@ cases.get("/:dokId", async (c) => {
       debate,
       protocolText,
       committee: committeeName(report.dokument.organ),
+      reportHtml,
+      issueMotions: issueIds.flatMap((id) => issueDocs.get(id) ?? []),
+      baseline: agreementRows(
+        lines.filter((l) => utskottOf(l.beteckning) === utskott)
+      ),
     })
   )
 })

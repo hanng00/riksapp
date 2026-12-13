@@ -12,7 +12,6 @@ export const Riksmote = z
   .string()
   .regex(/^\d{4}\/\d{2}$/, "expected a riksmöte like 2024/25")
 
-
 /** An account in the app: one MP. `id` is Riksdagen's `intressent_id`. */
 export const Account = z.object({
   id: z.string(),
@@ -203,6 +202,30 @@ export const CasePoint = z.object({
     .nullable()
     .default(null),
   byParty: z.array(PartyVote),
+  /**
+   * Who won together and which parties decided it (see voteOutcome); null
+   * without a vote, or until the vote is loaded.
+   */
+  outcome: z
+    .object({
+      coalition: z.array(z.string()),
+      deciding: z.array(z.string()),
+      abstentionDeciding: z.array(z.string()),
+    })
+    .nullable()
+    .default(null),
+  /**
+   * What the vote was about, in the asker's words (see issueOf); null when
+   * no motion's demand could be found, or for a government bill.
+   */
+  issue: z
+    .object({
+      text: z.string(),
+      by: z.array(z.string()),
+      side: z.enum(["Ja", "Nej"]),
+    })
+    .nullable()
+    .default(null),
   preliminary: z.array(PreliminaryVote),
   /** "X (M) anmälde att han avsett att avstå …" from the protocol. */
   notes: z.array(z.string()),
@@ -296,6 +319,8 @@ export const Case = z.object({
         nr: z.string(),
         parties: z.array(z.string()),
         punkt: z.string(),
+        /** The first sentence of its "Ställningstagande", as Riksdagen wrote it. */
+        quote: z.string().nullable().default(null),
       })
     ),
   }),
@@ -308,6 +333,17 @@ export const Case = z.object({
     })
     .nullable(),
   points: z.array(CasePoint),
+  /** "Varför blev det så?": at most two lines, each tied to a vote (see whyLines). */
+  why: z
+    .array(
+      z.object({
+        punkt: z.string(),
+        voteId: z.string().nullable(),
+        text: z.string(),
+        pair: z.tuple([z.string(), z.string()]).nullable().default(null),
+      })
+    )
+    .default([]),
   timeline: z.array(TimelineStep),
 })
 export type Case = z.infer<typeof Case>
@@ -388,3 +424,24 @@ export type Story = z.infer<typeof Story>
 
 export const Today = z.object({ date: z.string(), stories: z.array(Story) })
 export type Today = z.infer<typeof Today>
+
+/**
+ * Partierna: how often each pair of parties took the same line in contested
+ * votes, overall ("alla") and per committee.
+ */
+export const PartyAgreement = z.object({
+  /** "alla" first, then each committee by its number of contested votes. */
+  scopes: z.array(
+    z.object({ id: z.string(), name: z.string(), votes: z.number() })
+  ),
+  pairs: z.array(
+    z.object({
+      scope: z.string(),
+      a: z.string(),
+      b: z.string(),
+      votes: z.number(),
+      same: z.number(),
+    })
+  ),
+})
+export type PartyAgreement = z.infer<typeof PartyAgreement>

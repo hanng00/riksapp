@@ -10,9 +10,14 @@ import {
   Dm,
   FeedItem,
   InboxItem,
+  PartyAgreement,
   Post,
   Reaction,
   Today,
+  V1Constituency,
+  V1Home,
+  V1Party,
+  V1PointLines,
   VoteDetail,
 } from "@workspace/shared"
 
@@ -58,7 +63,19 @@ export const api = {
   search: (q: string) =>
     get(`/search?q=${encodeURIComponent(q)}`, z.array(FeedItem)),
   today: () => get("/today", Today),
+  v1Valkretsar: () => get("/v1/valkretsar", z.array(z.string())),
+  v1Valkrets: (namn: string) =>
+    get(`/v1/valkrets/${encodeURIComponent(namn)}`, V1Constituency),
+  v1Lines: (points: string[]) =>
+    get(`/v1/lines?p=${encodeURIComponent(points.join(","))}`, V1PointLines),
+  v1Home: (vecka: number) => get(`/v1/home?vecka=${vecka}&s=2`, V1Home),
+  v1Party: (parti: string, utskott?: string) =>
+    get(
+      `/v1/party/${encodeURIComponent(parti)}${utskott ? `?utskott=${encodeURIComponent(utskott)}` : ""}`,
+      V1Party
+    ),
   case: (dokId: string) => get(`/cases/${dokId}`, Case),
   dm: (dokId: string) => get(`/dms/${dokId}`, Dm),
   vote: (voteId: string) => get(`/votes/${voteId}`, VoteDetail),
+  partyAgreement: () => get("/parties/agreement", PartyAgreement),
 }

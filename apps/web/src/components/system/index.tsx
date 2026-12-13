@@ -1,0 +1,401 @@
+/**
+ * RiksApp's own building blocks, on the tokens in globals.css. The look is
+ * a newspaper's: paper, ink, serif headlines, thin rules. Every screen is
+ * made of these, so every screen follows the same grammar:
+ *
+ * 1. One screen is one layer. LayerBar says which layers you came through,
+ *    and back names where it goes.
+ * 2. Every layer answers one question, the kicker above its headline.
+ * 3. Text is to read. Nothing without an arrow does anything.
+ * 4. Something you can open ends in a line with →, and that line says what
+ *    you will find there (OpenItem, OpenRow).
+ * 5. + folds more out on the same layer (Fold, Unfold). ↗ leaves the app.
+ * 6. Things are separated by rules, never boxed in boxes.
+ */
+import type { ReactNode } from "react"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  MinusIcon,
+  PlusIcon,
+} from "lucide-react"
+import { cn } from "@workspace/ui/lib/utils"
+
+import { party } from "@/lib/riksdag"
+
+/* ---------- Layers ---------- */
+
+/** The strip on top: back to the parent layer, and the trail to this one. */
+export function LayerBar({
+  back,
+  onBack,
+  trail,
+  origin,
+  end,
+}: {
+  /** The layer's own action, at the right: Sök on Hem, Dela on a decision. */
+  end?: ReactNode
+  /** The parent layer's name ("Ärendet"), or none on the first layer. */
+  back?: string
+  onBack?: () => void
+  trail: string[]
+  /** Shown where back would be on the first layer ("Öppnad från en länk"). */
+  origin?: string
+}) {
+  return (
+    <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-foreground px-5">
+      {back ? (
+        <button
+          type="button"
+          onClick={onBack}
+          className="-ml-1 flex min-h-11 items-center gap-1.5 pr-2 text-subhead font-medium"
+        >
+          <ArrowLeftIcon className="size-4" />
+          {back}
+        </button>
+      ) : (
+        <span className="font-heading text-headline">
+          {origin ?? "RiksApp"}
+        </span>
+      )}
+      {trail.length > 1 && (
+        <ol className="ml-auto flex min-w-0 items-center gap-1 truncate text-caption text-muted-foreground">
+          {trail.map((t, i) => (
+            <li key={i} className="flex items-center gap-1">
+              {i > 0 && <span aria-hidden>/</span>}
+              <span
+                className={cn(
+                  i === trail.length - 1 &&
+                    "text-foreground motion-safe:animate-in motion-safe:duration-slow motion-safe:fade-in-0"
+                )}
+              >
+                {t}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {end}
+    </div>
+  )
+}
+
+/**
+ * The body of a layer. Deeper slides in from the right, back from the left,
+ * so the motion says which way you went. Key it by depth to replay.
+ */
+export function LayerBody({
+  direction,
+  children,
+}: {
+  direction: "deeper" | "back" | null
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "min-h-0 flex-1 overflow-y-auto motion-safe:animate-in motion-safe:duration-slow motion-safe:ease-out",
+        direction === "deeper" &&
+          "motion-safe:fade-in-0 motion-safe:slide-in-from-right-6",
+        direction === "back" &&
+          "motion-safe:fade-in-0 motion-safe:slide-in-from-left-6"
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** A kicker that names the layer's question, the headline, and what follows. */
+export function LayerHeader({
+  question,
+  title,
+  children,
+}: {
+  question: string
+  title: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <header className="px-5 pt-5">
+      <p className="text-caption font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+        {question}
+      </p>
+      <h1 className="mt-2 font-heading text-title1 font-semibold text-balance">
+        {title}
+      </h1>
+      {children}
+    </header>
+  )
+}
+
+/** A section: a rule, and a small-caps label. Plain text, not tappable. */
+export function Section({
+  title,
+  note,
+  children,
+}: {
+  title: string
+  note?: string
+  children: ReactNode
+}) {
+  return (
+    <section className="mx-5 mt-8 border-t border-foreground pt-2">
+      <h2 className="flex items-baseline justify-between gap-3 text-caption font-semibold tracking-[0.08em] uppercase">
+        {title}
+        {note && (
+          <span className="font-normal tracking-normal text-muted-foreground normal-case">
+            {note}
+          </span>
+        )}
+      </h2>
+      <div className="mt-1">{children}</div>
+    </section>
+  )
+}
+
+/* ---------- Things you can open ---------- */
+
+/**
+ * An item that opens the next layer. Its last line says what is there, →.
+ * The whole item is the target (a stretched link), and tags inside it can
+ * still be tapped on their own: give them `relative z-10`.
+ */
+export function OpenItem({
+  onOpen,
+  action,
+  children,
+}: {
+  onOpen: () => void
+  /** What you will find on the next layer: "Hur röstade varje parti". */
+  action: string
+  children: ReactNode
+}) {
+  return (
+    <div className="group relative border-b border-hairline py-4 last:border-0">
+      {children}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-3 flex items-center gap-1.5 text-left text-subhead font-medium after:absolute after:inset-0 after:content-['']"
+      >
+        <span className="underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
+          {action}
+        </span>
+        <ArrowRightIcon className="size-4 transition duration-fast group-hover:translate-x-0.5 group-active:translate-x-1" />
+      </button>
+    </div>
+  )
+}
+
+/** Rows that open the next layer, one per line, between rules. */
+export function OpenList({ children }: { children: ReactNode }) {
+  return <div>{children}</div>
+}
+
+export function OpenRow({
+  onOpen,
+  children,
+}: {
+  onOpen: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex min-h-11 w-full items-center gap-3 border-b border-hairline py-2.5 text-left last:border-0"
+    >
+      <span className="min-w-0 flex-1">{children}</span>
+      <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition duration-fast group-hover:translate-x-0.5 group-hover:text-foreground" />
+    </button>
+  )
+}
+
+/* ---------- Things that fold out ---------- */
+
+/** +: fold more out on the same layer. */
+export function Fold({
+  label,
+  open,
+  onToggle,
+}: {
+  label: ReactNode
+  open: boolean
+  onToggle: () => void
+}) {
+  const Icon = open ? MinusIcon : PlusIcon
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-subhead"
+    >
+      <Icon className="size-4 shrink-0" />
+      <span className="underline decoration-foreground/30 underline-offset-[3px]">
+        {label}
+      </span>
+    </button>
+  )
+}
+
+/** What a Fold shows: it drops in from above. */
+export function Unfold({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "motion-safe:animate-in motion-safe:duration-fast motion-safe:fade-in-0 motion-safe:slide-in-from-top-1",
+        className
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+/* ---------- Content ---------- */
+
+/** Their words, not ours: what a party or Riksdagen wrote, set as a quote. */
+export function Quote({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <p
+      className={cn(
+        "border-l-2 border-foreground/70 pl-3 font-quote text-reading italic",
+        className
+      )}
+    >
+      {children}
+    </p>
+  )
+}
+
+/** A party as a small tag in its own colour. */
+export function PartyChip({
+  code,
+  size = "md",
+  muted = false,
+}: {
+  code: string
+  size?: "sm" | "md"
+  muted?: boolean
+}) {
+  const m = party(code)
+  return (
+    <span
+      title={m.name}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm font-semibold whitespace-nowrap",
+        size === "sm" ? "h-5 px-1 text-caption2" : "h-6 px-1.5 text-caption",
+        muted && "opacity-35"
+      )}
+      style={{
+        backgroundColor: `color-mix(in srgb, ${m.color} 14%, transparent)`,
+        color: m.ink,
+      }}
+    >
+      <span
+        aria-hidden
+        className="size-1.5 rounded-full"
+        style={{ backgroundColor: m.color }}
+      />
+      {code}
+    </span>
+  )
+}
+
+/** Did they get it: in words, never Ja/Nej (those say how someone voted). */
+export function Outcome({
+  got,
+  votesFor,
+  votesAgainst,
+}: {
+  got: boolean
+  votesFor: number
+  votesAgainst: number
+}) {
+  const close = Math.abs(votesFor - votesAgainst) <= 5
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-2 text-subhead">
+      <span
+        className={cn("font-semibold", got ? "text-vote-ja" : "text-vote-nej")}
+      >
+        {got ? "Fick igenom det" : "Fick inte igenom det"}
+      </span>
+      <span className="font-semibold whitespace-nowrap tabular-nums">
+        {votesFor}–{votesAgainst}
+      </span>
+      {close && (
+        <span className="text-footnote text-muted-foreground">knappt</span>
+      )}
+    </span>
+  )
+}
+
+/** Who voted which way: the line a reader came for. Tags open the party. */
+export function Sides({
+  forParties,
+  against,
+  onParty,
+}: {
+  forParties: string[]
+  against: string[]
+  onParty?: (party: string) => void
+}) {
+  const tag = (p: string) =>
+    onParty ? (
+      <button
+        key={p}
+        type="button"
+        onClick={() => onParty(p)}
+        title={`Vilka röstar ${p} med?`}
+        className="relative z-10 rounded-sm transition duration-fast hover:ring-1 hover:ring-foreground/40"
+      >
+        <PartyChip code={p} size="sm" />
+      </button>
+    ) : (
+      <PartyChip key={p} code={p} size="sm" />
+    )
+  return (
+    <dl className="grid grid-cols-[3.5rem_1fr] items-center gap-x-2 gap-y-1.5 text-footnote">
+      <dt className="text-muted-foreground">För</dt>
+      <dd className="flex flex-wrap gap-1">{forParties.map(tag)}</dd>
+      <dt className="text-muted-foreground">Emot</dt>
+      <dd className="flex flex-wrap gap-1">{against.map(tag)}</dd>
+    </dl>
+  )
+}
+
+/** The one action a layer bar carries: an icon and a word, never an icon alone. */
+export function BarAction({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-mr-1 flex min-h-11 shrink-0 items-center gap-1.5 pl-2 text-subhead font-medium [&_svg]:size-4"
+    >
+      {icon}
+      {label}
+    </button>
+  )
+}

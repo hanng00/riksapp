@@ -8,6 +8,7 @@ import {
   partyTable,
   protocolVotes,
   toCase,
+  outcomeSentence,
   toDmQuestion,
   type VoteFacts,
 } from "./cases.ts"
@@ -178,6 +179,13 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
   // 154 Ja to 129 Nej, with 47 away: enough to have turned it.
   assert.equal(p1.voteId, "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE")
   assert.deepEqual(p1.margin, { margin: 25, absentCouldChange: true })
+  // M, KD, L and SD won; a margin of 25 is small enough that any of them
+  // switching sides would have turned it.
+  assert.deepEqual(p1.outcome, {
+    coalition: ["SD", "M", "KD", "L"],
+    deciding: ["SD", "M", "KD", "L"],
+    abstentionDeciding: [],
+  })
   assert.deepEqual(
     c.timeline.map((s) => s.label),
     [
@@ -313,4 +321,38 @@ test("a case point cached before vote ids existed still reads, without a vote", 
     { voteId: CasePoint.parse(old).voteId, margin: CasePoint.parse(old).margin },
     { voteId: null, margin: null }
   )
+})
+
+test("outcomeSentence: a neutral line, only when a party decided the vote", () => {
+  const coalition = ["M", "KD", "L", "SD"]
+  assert.equal(
+    outcomeSentence({ coalition, deciding: [], abstentionDeciding: ["SD"] }),
+    "Vann med M, KD, L och SD. SD:s nedlagda röster avgjorde."
+  )
+  assert.equal(
+    outcomeSentence({ coalition: ["C", "KD", "L", "M"], deciding: [], abstentionDeciding: ["SD", "V"] }),
+    "Vann med C, KD, L och M. SD:s och V:s nedlagda röster avgjorde var för sig."
+  )
+  assert.equal(
+    outcomeSentence({ coalition, deciding: ["SD"], abstentionDeciding: [] }),
+    "Vann med M, KD, L och SD. SD:s röster avgjorde."
+  )
+  assert.equal(
+    outcomeSentence({ coalition, deciding: ["M", "SD"], abstentionDeciding: [] }),
+    "Vann med M, KD, L och SD. M eller SD hade ensamt kunnat vända utfallet."
+  )
+  assert.equal(
+    outcomeSentence({ coalition, deciding: coalition, abstentionDeciding: [] }),
+    "Vann med M, KD, L och SD. Vilket av partierna som helst hade kunnat vända utfallet."
+  )
+  assert.equal(
+    outcomeSentence({ coalition: ["S"], deciding: ["S"], abstentionDeciding: [] }),
+    "Vann med S. S:s röster avgjorde."
+  )
+  assert.equal(
+    outcomeSentence({ coalition, deciding: [], abstentionDeciding: [] }),
+    null,
+    "nothing decided it alone: no line"
+  )
+  assert.equal(outcomeSentence(null), null)
 })

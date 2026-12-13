@@ -1,11 +1,12 @@
 import { Link, useMatches } from "@tanstack/react-router"
-import { MessageCircleIcon, SunIcon, UsersIcon } from "lucide-react"
+import { MessageCircleIcon, SunIcon, UsersIcon, VoteIcon } from "lucide-react"
 
-/** The app's three places, the same on every screen that has a list. */
+/** The app's places, the same on every screen that has a list. */
 const TABS = [
   { to: "/", label: "Chattar", Icon: MessageCircleIcon },
   { to: "/idag", label: "Idag", Icon: SunIcon },
   { to: "/ledamoter", label: "Ledamöter", Icon: UsersIcon },
+  { to: "/partier", label: "Partier", Icon: VoteIcon },
 ] as const
 
 export function TabBar() {
@@ -14,8 +15,10 @@ export function TabBar() {
   const current = useMatches({
     select: (ms) => {
       const ids: string[] = ms.map((m) => m.routeId)
-      if (ids.includes("/ledamoter") || ids.includes("/$iid")) return "/ledamoter"
+      if (ids.includes("/ledamoter") || ids.includes("/$iid"))
+        return "/ledamoter"
       if (ids.includes("/home/idag")) return "/idag"
+      if (ids.includes("/partier")) return "/partier"
       return "/"
     },
   })

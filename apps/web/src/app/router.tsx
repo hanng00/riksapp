@@ -13,9 +13,12 @@ import { queries } from "@/lib/queries"
 import {
   CURRENT_RM,
   HomeSearch,
+  PartiesSearch,
   PhoneSearch,
   RootSearch,
   StorySearch,
+  V1HomeSearch,
+  V1PartySearch,
 } from "@/lib/search"
 import { CaseScreen } from "@/features/case/CaseScreen"
 import { DmScreen } from "@/features/dm/DmScreen"
@@ -24,6 +27,11 @@ import { ChatScreen } from "@/features/members/ChatScreen"
 import { MemberLayout } from "@/features/members/MemberLayout"
 import { MemberPicker } from "@/features/members/MemberPicker"
 import { StoryScreen } from "@/features/today/StoryScreen"
+import { V1CaseScreen } from "@/features/v1/CaseScreen"
+import { V1Layout } from "@/features/v1/V1Layout"
+import { PartyScreen as V1PartyScreen } from "@/features/v1/PartyScreen"
+import { PartiesLayout } from "@/features/parties/PartiesLayout"
+import { PartyScreen } from "@/features/parties/PartyScreen"
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The riksmöte travels with every link once picked.
@@ -81,10 +89,79 @@ const storyRoute = createRoute({
   component: StoryScreen,
 })
 
+// v1, tried out beside the current app: Hem · Sök · Du, the ärende landing,
+// and a party in context. Static, so it wins over an MP's `/$iid`.
+const v1Route = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "v1",
+  validateSearch: V1HomeSearch,
+  search: { middlewares: [retainSearchParams(["vecka"])] },
+  component: V1Layout,
+  errorComponent: RouteError,
+})
+
+const v1HomeRoute = createRoute({
+  getParentRoute: () => v1Route,
+  path: "/",
+  loaderDeps: ({ search }) => ({ vecka: search.vecka ?? 0 }),
+  loader: ({ context: { queryClient }, deps }) => {
+    void queryClient.prefetchQuery(queries.v1Home(deps.vecka))
+  },
+})
+
+const v1SearchRoute = createRoute({
+  getParentRoute: () => v1Route,
+  path: "sok",
+})
+
+const v1DuRoute = createRoute({
+  getParentRoute: () => v1Route,
+  path: "du",
+})
+
+const v1CaseRoute = createRoute({
+  getParentRoute: () => v1Route,
+  path: "arende/$dokId",
+  loader: ({ context: { queryClient }, params }) => {
+    void queryClient.prefetchQuery(queries.case(params.dokId))
+  },
+  component: V1CaseScreen,
+})
+
+const v1PartyRoute = createRoute({
+  getParentRoute: () => v1Route,
+  path: "parti/$parti",
+  validateSearch: V1PartySearch,
+  loaderDeps: ({ search }) => ({ utskott: search.utskott }),
+  loader: ({ context: { queryClient }, params, deps }) => {
+    void queryClient.prefetchQuery(queries.v1Party(params.parti, deps.utskott))
+  },
+  component: V1PartyScreen,
+})
+
 const pickerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "ledamoter",
   component: MemberPicker,
+})
+
+// Partierna: who votes with whom. Static, so it wins over an MP's `/$iid`.
+const partiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "partier",
+  validateSearch: PartiesSearch,
+  search: { middlewares: [retainSearchParams(["utskott"])] },
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(queries.partyAgreement())
+  },
+  component: PartiesLayout,
+  errorComponent: RouteError,
+})
+
+const partyRoute = createRoute({
+  getParentRoute: () => partiesRoute,
+  path: "$parti",
+  component: PartyScreen,
 })
 
 const phoneRoute = createRoute({
@@ -116,7 +193,15 @@ const chatRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute.addChildren([feedRoute, caseRoute, dmRoute, storyRoute]),
+  v1Route.addChildren([
+    v1HomeRoute,
+    v1SearchRoute,
+    v1DuRoute,
+    v1CaseRoute,
+    v1PartyRoute,
+  ]),
   pickerRoute,
+  partiesRoute.addChildren([partyRoute]),
   phoneRoute.addChildren([chatRoute]),
 ])
 

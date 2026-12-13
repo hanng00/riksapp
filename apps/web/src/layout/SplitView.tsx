@@ -5,6 +5,8 @@ import { TabBar } from "@/layout/TabBar"
 
 /** Whether the detail pane holds something; on a phone it then has the screen. */
 const DetailOpen = createContext(false)
+/** The tab bar under the list; v1 brings its own. */
+const Tabs = createContext<ReactNode>(null)
 
 /**
  * The two panes of a messaging app: a sidebar list and the open item. On a
@@ -19,13 +21,20 @@ const DetailOpen = createContext(false)
  */
 export function SplitView({
   open,
+  tabs,
   children,
 }: {
   /** An item is open: on a phone, give it the screen. */
   open: boolean
+  /** In place of the app's tab bar. */
+  tabs?: ReactNode
   children: ReactNode
 }) {
-  return <DetailOpen value={open}>{children}</DetailOpen>
+  return (
+    <DetailOpen value={open}>
+      <Tabs value={tabs ?? <TabBar />}>{children}</Tabs>
+    </DetailOpen>
+  )
 }
 
 /** The list side: a header, its scrolling content, and the app's tab bar. */
@@ -40,7 +49,7 @@ function Sidebar({ children }: { children: ReactNode }) {
       )}
     >
       {children}
-      <TabBar />
+      {use(Tabs)}
     </aside>
   )
 }
@@ -61,7 +70,13 @@ function Body({
 }
 
 /** The open item, or `empty` beside the list while nothing is open. */
-function Detail({ empty, children }: { empty: ReactNode; children?: ReactNode }) {
+function Detail({
+  empty,
+  children,
+}: {
+  empty: ReactNode
+  children?: ReactNode
+}) {
   const open = use(DetailOpen)
   return (
     <section
