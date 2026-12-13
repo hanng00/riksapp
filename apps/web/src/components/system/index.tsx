@@ -164,15 +164,27 @@ export function Section({
 export function OpenItem({
   onOpen,
   action,
+  current = false,
   children,
 }: {
   onOpen: () => void
+  /** Open beside the list right now (a wide screen): marked in the margin. */
+  current?: boolean
   /** What you will find on the next layer: "Hur röstade varje parti". */
   action: string
   children: ReactNode
 }) {
   return (
-    <div className="group relative border-b border-hairline py-4 last:border-0">
+    <div
+      aria-current={current || undefined}
+      className="group relative border-b border-hairline py-4 last:border-0"
+    >
+      {current && (
+        <span
+          aria-hidden
+          className="absolute inset-y-4 -left-3 w-[3px] bg-foreground"
+        />
+      )}
       {children}
       <button
         type="button"
@@ -195,16 +207,19 @@ export function OpenList({ children }: { children: ReactNode }) {
 
 export function OpenRow({
   onOpen,
+  current = false,
   children,
 }: {
   onOpen: () => void
+  current?: boolean
   children: ReactNode
 }) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="group flex min-h-11 w-full items-center gap-3 border-b border-hairline py-2.5 text-left last:border-0"
+      aria-current={current || undefined}
+      className="group flex min-h-11 w-full items-center gap-3 border-b border-hairline py-2.5 text-left last:border-0 aria-[current]:font-semibold"
     >
       <span className="min-w-0 flex-1">{children}</span>
       <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition duration-fast group-hover:translate-x-0.5 group-hover:text-foreground" />

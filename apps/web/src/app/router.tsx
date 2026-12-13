@@ -27,7 +27,7 @@ import { ChatScreen } from "@/features/members/ChatScreen"
 import { MemberLayout } from "@/features/members/MemberLayout"
 import { MemberPicker } from "@/features/members/MemberPicker"
 import { StoryScreen } from "@/features/today/StoryScreen"
-import { V2Frame } from "@/features/v2/V2"
+import { V2Shell } from "@/features/v2/V2"
 import { V1CaseScreen } from "@/features/v1/CaseScreen"
 import { V1Layout } from "@/features/v1/V1Layout"
 import { PartyScreen as V1PartyScreen } from "@/features/v1/PartyScreen"
@@ -193,87 +193,24 @@ const chatRoute = createRoute({
 })
 
 // v2: the flows as the app, beside v1 until the switch-over. Every layer is
-// a URL; the frame draws the bar and the layer. Static, so it wins over `/$iid`.
-const str = (v: unknown) => (typeof v === "string" && v ? v : undefined)
-
+// a URL; the shell reads the screen from the address and lays it out for a
+// phone or a wide screen. Static, so it wins over `/$iid`.
 const v2Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "v2",
+  component: V2Shell,
   errorComponent: RouteError,
 })
-
-const v2HomeRoute = createRoute({
-  getParentRoute: () => v2Route,
-  path: "/",
-  validateSearch: (s: Record<string, unknown>): { vecka?: number } => {
-    const v = Number(s.vecka)
-    return Number.isInteger(v) && v > 0 ? { vecka: v } : {}
-  },
-  component: function V2Home() {
-    const { vecka } = v2HomeRoute.useSearch()
-    return <V2Frame s={{ kind: "hem", vecka: vecka ?? 0 }} />
-  },
-})
-
-const v2SearchRoute = createRoute({
-  getParentRoute: () => v2Route,
-  path: "sok",
-  component: () => <V2Frame s={{ kind: "sok" }} />,
-})
-
-const v2CaseRoute = createRoute({
-  getParentRoute: () => v2Route,
-  path: "arende/$dokId",
-  component: function V2Case() {
-    const { dokId } = v2CaseRoute.useParams()
-    return <V2Frame s={{ kind: "arende", id: dokId }} />
-  },
-})
-
-const v2VoteRoute = createRoute({
-  getParentRoute: () => v2Route,
-  path: "arende/$dokId/punkt/$punkt",
-  component: function V2Vote() {
-    const { dokId, punkt } = v2VoteRoute.useParams()
-    return <V2Frame s={{ kind: "omrostning", id: dokId, punkt }} />
-  },
-})
-
-const v2SourcesRoute = createRoute({
-  getParentRoute: () => v2Route,
-  path: "arende/$dokId/kallor",
-  component: function V2Sources() {
-    const { dokId } = v2SourcesRoute.useParams()
-    return <V2Frame s={{ kind: "kallor", id: dokId }} />
-  },
-})
-
-const v2PartyRoute = createRoute({
-  getParentRoute: () => v2Route,
-  path: "parti/$parti",
-  validateSearch: (
-    s: Record<string, unknown>
-  ): { utskott?: string; med?: string; from?: string } => ({
-    utskott: str(s.utskott),
-    med: str(s.med),
-    from: str(s.from),
-  }),
-  component: function V2Party() {
-    const { parti } = v2PartyRoute.useParams()
-    const { utskott, med, from } = v2PartyRoute.useSearch()
-    return (
-      <V2Frame
-        s={{
-          kind: "parti",
-          parti,
-          utskott: utskott ?? null,
-          med,
-          from: from ?? "",
-        }}
-      />
-    )
-  },
-})
+const v2Child = (path: string) =>
+  createRoute({ getParentRoute: () => v2Route, path, component: () => null })
+const v2Children = [
+  "/",
+  "sok",
+  "arende/$dokId",
+  "arende/$dokId/punkt/$punkt",
+  "arende/$dokId/kallor",
+  "parti/$parti",
+].map(v2Child)
 
 const routeTree = rootRoute.addChildren([
   homeRoute.addChildren([feedRoute, caseRoute, dmRoute, storyRoute]),
@@ -284,14 +221,7 @@ const routeTree = rootRoute.addChildren([
     v1CaseRoute,
     v1PartyRoute,
   ]),
-  v2Route.addChildren([
-    v2HomeRoute,
-    v2SearchRoute,
-    v2CaseRoute,
-    v2VoteRoute,
-    v2SourcesRoute,
-    v2PartyRoute,
-  ]),
+  v2Route.addChildren(v2Children),
   pickerRoute,
   partiesRoute.addChildren([partyRoute]),
   phoneRoute.addChildren([chatRoute]),
