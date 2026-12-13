@@ -63,6 +63,116 @@
   }
 }
 
+/*
+ * /v2: the open layer (v2-layer) moves, the rest of the page holds still.
+ * The router names each move (see v2Transition): push and pop like a
+ * phone's screens, weeks turn like a calendar, tabs cross-fade. On a wide
+ * screen the list stays and the layer beside it moves a little; the margin
+ * marker (v2-marker) slides from the item it marked to the one now open.
+ */
+::view-transition-group(v2-layer) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(v2-layer),
+::view-transition-new(v2-layer) {
+  mix-blend-mode: normal;
+}
+::view-transition-group(v2-marker) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (max-width: 1023px) {
+  html:active-view-transition-type(v2-push) {
+    &::view-transition-new(v2-layer) {
+      animation: 340ms cubic-bezier(0.32, 0.72, 0, 1) both slide-from-right;
+    }
+    &::view-transition-old(v2-layer) {
+      animation: 340ms cubic-bezier(0.32, 0.72, 0, 1) both recede-left;
+    }
+  }
+  html:active-view-transition-type(v2-pop) {
+    &::view-transition-old(v2-layer) {
+      z-index: 1;
+      animation: 300ms cubic-bezier(0.32, 0.72, 0, 1) both slide-to-right;
+    }
+    &::view-transition-new(v2-layer) {
+      animation: 300ms cubic-bezier(0.32, 0.72, 0, 1) both return-from-left;
+    }
+  }
+}
+@media (min-width: 1024px) {
+  html:active-view-transition-type(v2-push) {
+    &::view-transition-old(v2-layer) {
+      animation: 140ms ease-out both fade-out;
+    }
+    &::view-transition-new(v2-layer) {
+      animation: 320ms cubic-bezier(0.32, 0.72, 0, 1) 40ms both nudge-from-right;
+    }
+  }
+  html:active-view-transition-type(v2-pop) {
+    &::view-transition-old(v2-layer) {
+      animation: 140ms ease-out both fade-out;
+    }
+    &::view-transition-new(v2-layer) {
+      animation: 320ms cubic-bezier(0.32, 0.72, 0, 1) 40ms both nudge-from-left;
+    }
+  }
+}
+
+/* Weeks: an earlier one comes in from the left, a later one from the right. */
+html:active-view-transition-type(v2-earlier) {
+  &::view-transition-old(v2-layer) {
+    animation: 260ms cubic-bezier(0.32, 0.72, 0, 1) both away-right;
+  }
+  &::view-transition-new(v2-layer) {
+    animation: 300ms cubic-bezier(0.32, 0.72, 0, 1) both nudge-from-left;
+  }
+}
+html:active-view-transition-type(v2-later) {
+  &::view-transition-old(v2-layer) {
+    animation: 260ms cubic-bezier(0.32, 0.72, 0, 1) both away-left;
+  }
+  &::view-transition-new(v2-layer) {
+    animation: 300ms cubic-bezier(0.32, 0.72, 0, 1) both nudge-from-right;
+  }
+}
+html:active-view-transition-type(v2-tab),
+html:active-view-transition-type(v2-swap) {
+  &::view-transition-old(v2-layer) {
+    animation: 120ms ease-out both fade-out;
+  }
+  &::view-transition-new(v2-layer) {
+    animation: 220ms ease-out 60ms both rise-in;
+  }
+}
+
+@keyframes nudge-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes nudge-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+@keyframes away-right {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes away-left {
+  to {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
 @keyframes slide-from-right {
   from { transform: translateX(100%); }
 }

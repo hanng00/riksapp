@@ -4,8 +4,19 @@
  * flows answer, in order: what was decided, who wanted what, why, can I
  * trust it. No polls, no chat: the log is a list of sources at the end.
  */
-import { createContext, use, useEffect, useState, type ReactNode } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  createContext,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -13,7 +24,9 @@ import {
   BellIcon,
   BellRingIcon,
   CheckIcon,
+  CalendarDaysIcon,
   SearchIcon,
+  XIcon,
   ShareIcon,
   ArrowUpRightIcon,
   GavelIcon,
@@ -30,11 +43,17 @@ import {
   utskottOf,
   V1Home,
   V1Party,
+  addWeeks,
+  weekNumber,
+  weekOf,
+  weekRange,
+  type WeekKey,
 } from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
 import {
   BarAction,
+  ShowMore,
   Fold,
   LayerHeader,
   OpenItem,
@@ -89,7 +108,8 @@ const caseQuery = (id: string) => ({
 /* ---------- Layers: the grammar is in @/components/system ---------- */
 
 export type Screen =
-  | { kind: "hem"; vecka: number }
+  /** A week by its address, "2026-50"; null: this week. */
+  | { kind: "hem"; week: WeekKey | null }
   | { kind: "arende"; id: string }
   | { kind: "omrostning"; id: string; punkt: string }
   | {
@@ -133,7 +153,7 @@ export type Nav = {
 
 /** One phone you click through. Starts at `start`; back pops. */
 export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
-  if (s.kind === "hem") return <Hem vecka={s.vecka} nav={nav} />
+  if (s.kind === "hem") return <Hem week={s.week ?? thisWeek()} nav={nav} />
   if (s.kind === "arende")
     return <WithCase id={s.id}>{(c) => <Arende c={c} nav={nav} />}</WithCase>
   if (s.kind === "omrostning")
@@ -446,14 +466,22 @@ const weight = (c: Case, d: Asked) =>
  * One request for the week: the list and every decided case, which then
  * open without a wait (the cases go into the cache they are read from).
  */
-function useWeek(vecka: number) {
+/** Today in Stockholm, the Riksdag's clock. */
+const today = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
+    new Date()
+  )
+/** The week it is now: what /v2 shows. */
+export const thisWeek = () => weekOf(today())
+
+function useWeek(week: WeekKey) {
   const qc = useQueryClient()
   return useQuery({
     // The week shown stays while the next loads: the picker does not jump.
     placeholderData: (prev) => prev,
-    queryKey: ["flow", "week", vecka],
+    queryKey: ["flow", "week", week],
     queryFn: () =>
-      get(`/v1/week?vecka=${vecka}`, (x) => {
+      get(`/v1/week?vecka=${week}`, (x) => {
         const w = x as { home: unknown; cases: Record<string, unknown> }
         const cases = new Map<string, Case>()
         for (const [id, c] of Object.entries(w.cases))
@@ -483,8 +511,8 @@ function weekRows(w: Week) {
 }
 
 /** The case a wide screen opens beside Hem: the week's lead, else its first. */
-export function HemLead({ vecka, nav }: { vecka: number; nav: Nav }) {
-  const week = useWeek(vecka)
+export function HemLead({ week: key, nav }: { week: WeekKey; nav: Nav }) {
+  const week = useWeek(key)
   if (week.isPending) return <Wait />
   if (week.isError) return <Oops error={week.error} />
   const { decided, contested } = weekRows(week.data)
@@ -503,9 +531,14 @@ export const OpenCase = createContext<string | null>(null)
 /** OpenCase's value when the week's lead is open beside Hem (HemLead). */
 export const LEAD = "lead"
 
-function Hem({ vecka, nav }: { vecka: number; nav: Nav }) {
-  const week = useWeek(vecka)
+function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
+  const week = useWeek(key)
   const openCase = use(OpenCase)
+  // Another week starts at its top, wherever the last one was read to.
+  const top0 = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    top0.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 })
+  }, [key])
   const [quietOpen, setQuietOpen] = useState(false)
   const [soonOpen, setSoonOpen] = useState(false)
   if (week.isPending) return <Wait />
@@ -516,22 +549,18 @@ function Hem({ vecka, nav }: { vecka: number; nav: Nav }) {
   const soon = h.items
     .filter((i) => i.scheduled)
     .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
-  const day = (d: string) => shortDay(d).replace(/^\S+ /, "")
   const open = (id: string) => nav.push({ kind: "arende", id })
 
   return (
     <div
+      ref={top0}
       className={cn(
         "pb-12 transition-opacity duration-200",
         week.isPlaceholderData && "opacity-50"
       )}
     >
       <header className="px-5 pt-4">
-        <WeekPicker
-          vecka={vecka}
-          label={`${vecka === 0 ? "Den här veckan" : vecka === 1 ? "Förra veckan" : `Vecka ${isoWeek(h.to)}`} · ${day(h.from)} – ${day(h.to)}`}
-          nav={nav}
-        />
+        <WeekPicker week={key} nav={nav} />
         <h1 className="mt-3 font-heading text-title1 font-semibold text-balance">
           Vad riksdagen beslutade
         </h1>
@@ -658,6 +687,7 @@ function Hem({ vecka, nav }: { vecka: number; nav: Nav }) {
 
       <div className="mx-5 mt-10 border-t-4 border-double border-foreground pt-4 text-center">
         <p className="font-heading text-headline">Det var allt från veckan.</p>
+        <EarlierWeek week={key} nav={nav} />
         <p className="mt-1 text-caption text-muted-foreground">
           {h.updated && (
             <>Senaste omröstningen vi har: {shortDay(h.updated)}. </>
@@ -681,7 +711,7 @@ function Hem({ vecka, nav }: { vecka: number; nav: Nav }) {
 /* ---------- Which week ---------- */
 
 type WeekInfo = {
-  vecka: number
+  week: WeekKey
   from: string
   to: string
   decided: number
@@ -690,55 +720,58 @@ type WeekInfo = {
   votes: number
 }
 
-/** ISO week number of a date: "v 50", as Swedish calendars count. */
-function isoWeek(iso: string): number {
-  const d = new Date(`${iso}T00:00:00Z`)
-  const day = (d.getUTCDay() + 6) % 7
-  d.setUTCDate(d.getUTCDate() - day + 3)
-  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4))
-  return (
-    1 +
-    Math.round(
-      ((d.getTime() - firstThursday.getTime()) / 86_400_000 -
-        3 +
-        ((firstThursday.getUTCDay() + 6) % 7)) /
-        7
-    )
-  )
+/** Every week since the data starts, newest first: the calendar's and strip's. */
+function useWeeks() {
+  return useQuery({
+    queryKey: ["flow", "weeks"],
+    queryFn: () => get("/v1/weeks", (x) => x as WeekInfo[]),
+    staleTime: 5 * 60_000,
+  })
 }
 
-const WEEKS = 12
+const dayMonth = (d: string) => shortDay(d).replace(/^\S+ /, "")
+const yearOf = (k: WeekKey) => k.slice(0, 4)
+
+/** "Den här veckan", "Förra veckan", "Vecka 48", "Vecka 48 2024". */
+function weekName(k: WeekKey) {
+  const now = thisWeek()
+  if (k === now) return "Den här veckan"
+  if (k === addWeeks(now, -1)) return "Förra veckan"
+  return `Vecka ${weekNumber(k)}${yearOf(k) === yearOf(now) ? "" : ` ${yearOf(k)}`}`
+}
+
+/** Go to a week: this week is /v2, any other its own address. */
+const toWeek = (nav: Nav, k: WeekKey) =>
+  (nav.replace ?? nav.push)({ kind: "hem", week: k === thisWeek() ? null : k })
+
+const STRIP = 12
 
 /**
  * The week, and the way to the others, on the label that names it: arrows
- * either side, and a strip of the last weeks where each bar is how much was
- * decided (dark: put to a vote), so a quiet week is visible before you step
- * into it. A quiet week points to the latest one with votes.
+ * either side, the label itself opens the calendar of every week, and a
+ * strip of the weeks around this one, each bar how much was decided (dark:
+ * put to a vote), so a quiet week is visible before you step into it.
  */
-function WeekPicker({
-  vecka,
-  label,
-  nav,
-}: {
-  vecka: number
-  label: string
-  nav: Nav
-}) {
-  const weeks = useQuery({
-    queryKey: ["flow", "weeks"],
-    queryFn: () => get(`/v1/weeks?n=${WEEKS}`, (x) => x as WeekInfo[]),
-    staleTime: 5 * 60_000,
-  })
-  const go = (v: number) => (nav.replace ?? nav.push)({ kind: "hem", vecka: v })
-  const list = weeks.data ?? []
-  const max = Math.max(1, ...list.map((w) => w.decided))
-  const here = list.find((w) => w.vecka === vecka)
+function WeekPicker({ week, nav }: { week: WeekKey; nav: Nav }) {
+  const weeks = useWeeks()
+  const [calendar, setCalendar] = useState(false)
+  const go = (k: WeekKey) => toWeek(nav, k)
+  const all = [...(weeks.data ?? [])].reverse() // oldest first
+  const at = all.findIndex((w) => w.week === week)
+  // The strip follows the week: up to three after it, the rest before.
+  const end = at < 0 ? all.length : Math.min(all.length, at + 4)
+  const strip = all.slice(Math.max(0, end - STRIP), end)
+  const max = Math.max(1, ...strip.map((w) => w.decided))
+  const here = all[at]
+  const first = all[0]?.week
+  const now = thisWeek()
   // A quiet week points to the nearest week back with something contested,
   // else the nearest forward: the step you would otherwise take by hand.
   const lively =
-    list.find((w) => w.vecka > vecka && w.contested > 0) ??
-    [...list].reverse().find((w) => w.vecka < vecka && w.contested > 0)
+    [...all.slice(0, Math.max(0, at))].reverse().find((w) => w.contested > 0) ??
+    all.slice(at + 1).find((w) => w.contested > 0)
   const quiet = here && here.contested === 0 && lively
+  const { from, to } = weekRange(week)
   const arrow =
     "grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-foreground/5 active:scale-95 disabled:opacity-25 disabled:hover:bg-transparent"
   return (
@@ -747,105 +780,321 @@ function WeekPicker({
         <button
           type="button"
           aria-label="Veckan innan"
-          disabled={vecka >= WEEKS - 1}
-          onClick={() => go(vecka + 1)}
+          disabled={!!first && week <= first}
+          onClick={() => go(addWeeks(week, -1))}
           className={arrow}
         >
           <ChevronLeftIcon className="size-4" />
         </button>
-        <p
-          key={label}
-          className="min-w-0 flex-1 truncate text-center text-caption font-semibold tracking-[0.08em] uppercase"
+        <button
+          type="button"
+          onClick={() => setCalendar(true)}
+          aria-haspopup="dialog"
+          aria-label={`${weekName(week)}, ${dayMonth(from)} – ${dayMonth(to)}. Välj en annan vecka`}
+          className="group flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl px-2 transition hover:bg-foreground/5 active:scale-[0.98]"
         >
-          {label}
-        </p>
+          <span className="min-w-0 text-center leading-tight">
+            <span className="flex items-center justify-center gap-1.5 text-caption font-semibold tracking-[0.08em] uppercase">
+              {weekName(week)}
+              <CalendarDaysIcon className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+            </span>
+            <span className="block text-caption2 text-muted-foreground tabular-nums">
+              {dayMonth(from)} – {dayMonth(to)}
+            </span>
+          </span>
+        </button>
         <button
           type="button"
           aria-label="Veckan efter"
-          disabled={vecka === 0}
-          onClick={() => go(vecka - 1)}
+          disabled={week >= now}
+          onClick={() => go(addWeeks(week, 1))}
           className={arrow}
         >
           <ChevronRightIcon className="size-4" />
         </button>
       </div>
-      {list.length > 0 && (
+      {strip.length > 0 && (
         <div
           className="mt-1 flex h-9 items-end gap-1"
           role="group"
-          aria-label="Välj vecka"
+          aria-label="Veckorna runt den här"
         >
-          {[...list].reverse().map((w) => {
-            const on = w.vecka === vecka
-            return (
-              <button
-                key={w.vecka}
-                type="button"
-                onClick={() => go(w.vecka)}
-                aria-pressed={on}
-                aria-label={`Vecka ${isoWeek(w.to)}: ${w.decided} beslut, ${w.contested} gick till omröstning`}
-                title={`v ${isoWeek(w.to)} · ${w.decided} beslut, ${w.contested} till omröstning`}
-                className="group flex h-full flex-1 flex-col justify-end"
-              >
-                <span
-                  className={cn(
-                    "flex w-full flex-col justify-end overflow-hidden rounded-[2px] transition-[height,background-color] duration-300 ease-out",
-                    on
-                      ? "bg-foreground/30"
-                      : "bg-foreground/12 group-hover:bg-foreground/20"
-                  )}
-                  style={{
-                    height: `${w.decided ? 12 + (88 * w.decided) / max : 6}%`,
-                  }}
-                >
-                  {w.contested > 0 && (
-                    <span
-                      className={cn(
-                        "block w-full",
-                        on ? "bg-foreground" : "bg-foreground/60"
-                      )}
-                      style={{
-                        height: `${(100 * w.contested) / Math.max(1, w.decided)}%`,
-                      }}
-                    />
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "mt-0.5 h-0.5 w-full transition-colors",
-                    on ? "bg-foreground" : "bg-transparent"
-                  )}
-                />
-              </button>
-            )
-          })}
+          {strip.map((w) => (
+            <WeekBar
+              key={w.week}
+              w={w}
+              max={max}
+              on={w.week === week}
+              onPick={() => go(w.week)}
+            />
+          ))}
         </div>
       )}
-      {list.length > 0 && (
+      {strip.length > 0 && (
         <div className="mt-0.5 flex justify-between text-caption2 text-muted-foreground tabular-nums">
-          <span>v {isoWeek(list.at(-1)!.to)}</span>
+          <span>v {weekNumber(strip[0]!.week)}</span>
           <span>Mörkt: omröstning</span>
-          <span>v {isoWeek(list[0]!.to)}</span>
+          <span>v {weekNumber(strip.at(-1)!.week)}</span>
         </div>
       )}
       {quiet && (
         <button
           type="button"
-          onClick={() => go(lively.vecka)}
+          onClick={() => go(lively.week)}
           className="mt-2 flex w-full items-center justify-between gap-2 border-y border-hairline py-2 text-left text-footnote"
         >
           <span>
             Inga omröstningar den här veckan.{" "}
             <span className="font-medium">
-              {lively.vecka > vecka ? "Närmast bakåt" : "Närmast framåt"}: vecka{" "}
-              {isoWeek(lively.to)}, {lively.contested} av {lively.decided}{" "}
+              {lively.week < week ? "Närmast bakåt" : "Närmast framåt"}: vecka{" "}
+              {weekNumber(lively.week)}, {lively.contested} av {lively.decided}{" "}
               beslut gick till omröstning.
             </span>
           </span>
           <ArrowRightIcon className="size-4 shrink-0" />
         </button>
       )}
+      {calendar && (
+        <WeekCalendar
+          weeks={all}
+          week={week}
+          onPick={(k) => {
+            setCalendar(false)
+            go(k)
+          }}
+          onClose={() => setCalendar(false)}
+        />
+      )}
     </div>
+  )
+}
+
+/** One week as a bar: its height what was decided, dark what was voted on. */
+function WeekBar({
+  w,
+  max,
+  on,
+  onPick,
+  label = false,
+}: {
+  w: WeekInfo
+  max: number
+  on: boolean
+  onPick: () => void
+  /** Its number under it: the calendar's cells. */
+  label?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={on}
+      aria-label={`Vecka ${weekNumber(w.week)} ${yearOf(w.week)}: ${w.decided} beslut, ${w.contested} gick till omröstning`}
+      title={`v ${weekNumber(w.week)} · ${w.decided} beslut, ${w.contested} till omröstning`}
+      data-week={w.week}
+      className="group flex h-full min-w-0 flex-1 flex-col justify-end"
+    >
+      <span
+        className={cn(
+          "flex w-full flex-col justify-end overflow-hidden rounded-[2px] transition-[height,background-color] duration-300 ease-out",
+          on
+            ? "bg-foreground/30"
+            : "bg-foreground/12 group-hover:bg-foreground/20"
+        )}
+        style={{ height: `${w.decided ? 12 + (88 * w.decided) / max : 6}%` }}
+      >
+        {w.contested > 0 && (
+          <span
+            className={cn(
+              "block w-full",
+              on ? "bg-foreground" : "bg-foreground/60"
+            )}
+            style={{
+              height: `${(100 * w.contested) / Math.max(1, w.decided)}%`,
+            }}
+          />
+        )}
+      </span>
+      <span
+        className={cn(
+          "mt-0.5 h-0.5 w-full transition-colors",
+          on ? "bg-foreground" : "bg-transparent"
+        )}
+      />
+      {label && (
+        <span
+          className={cn(
+            "text-center text-[10px] leading-3 tabular-nums",
+            on ? "font-semibold text-foreground" : "text-muted-foreground"
+          )}
+        >
+          {weekNumber(w.week)}
+        </span>
+      )}
+    </button>
+  )
+}
+
+const MONTHS = [
+  "januari",
+  "februari",
+  "mars",
+  "april",
+  "maj",
+  "juni",
+  "juli",
+  "augusti",
+  "september",
+  "oktober",
+  "november",
+  "december",
+]
+
+/**
+ * Every week since 2022, by riksmöte (September to August) and month, each
+ * a bar as in the strip: the budget's November and the spring's votes stand
+ * out, and any week is two taps away. A week belongs to the month of its
+ * Thursday, as the calendar counts it.
+ */
+function WeekCalendar({
+  weeks,
+  week,
+  onPick,
+  onClose,
+}: {
+  weeks: WeekInfo[]
+  week: WeekKey
+  onPick: (k: WeekKey) => void
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    d.showModal()
+    d.querySelector<HTMLElement>(`[data-week="${week}"]`)?.scrollIntoView({
+      block: "center",
+    })
+    d.querySelector<HTMLElement>(`[data-week="${week}"]`)?.focus()
+  }, [week])
+  const max = Math.max(1, ...weeks.map((w) => w.decided))
+  // riksmöte → month → weeks, newest riksmöte first.
+  const byRm = new Map<string, Map<string, WeekInfo[]>>()
+  for (const w of weeks) {
+    const thursday = new Date(
+      Date.parse(`${w.from}T00:00:00Z`) + 3 * 86_400_000
+    )
+    const y = thursday.getUTCFullYear()
+    const m = thursday.getUTCMonth()
+    const rm =
+      m >= 8
+        ? `${y}/${String(y + 1).slice(2)}`
+        : `${y - 1}/${String(y).slice(2)}`
+    const month = `${y}-${String(m + 1).padStart(2, "0")}`
+    const months = byRm.get(rm) ?? new Map<string, WeekInfo[]>()
+    months.set(month, [...(months.get(month) ?? []), w])
+    byRm.set(rm, months)
+  }
+  const rms = [...byRm].reverse()
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && onClose()}
+      aria-label="Välj vecka"
+      className="m-0 mt-auto max-h-[85svh] w-full max-w-none overflow-hidden rounded-t-2xl bg-background p-0 text-foreground shadow-xl backdrop:bg-black/30 open:flex open:flex-col motion-safe:open:animate-in motion-safe:open:duration-300 motion-safe:open:fade-in-0 motion-safe:open:slide-in-from-bottom-8 sm:m-auto sm:max-h-[80svh] sm:max-w-[520px] sm:rounded-2xl"
+    >
+      <div className="flex items-center justify-between border-b border-foreground px-5 pt-4 pb-2">
+        <div>
+          <p className="text-caption font-semibold tracking-[0.08em] uppercase">
+            Välj vecka
+          </p>
+          <p className="text-caption2 text-muted-foreground">
+            Stapel: beslut. Mörkt: gick till omröstning.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Stäng"
+          className="grid size-9 place-items-center rounded-full hover:bg-foreground/5"
+        >
+          <XIcon className="size-4" />
+        </button>
+      </div>
+      <div className="overflow-y-auto px-5 pb-8">
+        {rms.map(([rm, months]) => (
+          <section key={rm} className="mt-5">
+            <h3 className="font-heading text-headline font-semibold">
+              Riksmötet {rm}
+            </h3>
+            <ul className="mt-1">
+              {[...months].map(([month, ws]) => (
+                <li
+                  key={month}
+                  className="flex items-end gap-3 border-b border-hairline py-1.5 last:border-0"
+                >
+                  <span className="w-20 shrink-0 pb-3 text-footnote text-muted-foreground first-letter:uppercase">
+                    {MONTHS[Number(month.slice(5)) - 1]}
+                  </span>
+                  <span className="flex h-12 flex-1 items-end gap-1.5">
+                    {ws.map((w) => (
+                      <WeekBar
+                        key={w.week}
+                        w={w}
+                        max={max}
+                        on={w.week === week}
+                        onPick={() => onPick(w.week)}
+                        label
+                      />
+                    ))}
+                    {/* Months are four or five weeks: keep bars one width. */}
+                    {Array.from({ length: 5 - ws.length }, (_, i) => (
+                      <span key={i} className="flex-1" />
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </dialog>
+  )
+}
+
+/**
+ * The end of a week leads on: to the nearest week before it that had votes,
+ * saying how many quiet weeks it skips, so reading back is never a hunt.
+ */
+function EarlierWeek({ week, nav }: { week: WeekKey; nav: Nav }) {
+  const weeks = useWeeks()
+  const before = (weeks.data ?? []).filter((w) => w.week < week)
+  const target = before.find((w) => w.contested > 0)
+  if (!target) return null
+  const skipped = before.indexOf(target)
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        nav.push({ kind: "hem", week: target.week })
+      }}
+      className="group mx-auto mt-4 flex max-w-[400px] items-center gap-3 border-y border-hairline py-3 text-left"
+    >
+      <ChevronLeftIcon className="size-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-subhead font-semibold underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
+          {weekName(target.week)} · {dayMonth(target.from)} –{" "}
+          {dayMonth(target.to)}
+        </span>
+        <span className="block text-footnote text-muted-foreground">
+          {target.contested} av {target.decided} beslut gick till omröstning
+          {skipped > 0 &&
+            `. Hoppar över ${skipped} ${skipped === 1 ? "vecka" : "veckor"} utan omröstningar`}
+          .
+        </span>
+      </span>
+    </button>
   )
 }
 
@@ -893,6 +1142,9 @@ const Snippet = ({ text }: { text: string }) => (
   </>
 )
 
+/** Search hits a page at a time. */
+const PAGE = 40
+
 function Sok({ nav }: { nav: Nav }) {
   const [q, setQ] = useState("")
   const [term, setTerm] = useState("")
@@ -900,17 +1152,23 @@ function Sok({ nav }: { nav: Nav }) {
     const t = setTimeout(() => setTerm(q.trim()), 250)
     return () => clearTimeout(t)
   }, [q])
-  const hits = useQuery({
+  // Decisions first: the question is "what happened to …", a decision
+  // answers it. A page at a time; asking one more than it shows says if
+  // there is more.
+  const hits = useInfiniteQuery({
     queryKey: ["flow", "search", term],
-    queryFn: () =>
-      get(`/search?q=${encodeURIComponent(term)}`, (x) => x as Hit[]),
+    queryFn: ({ pageParam }) =>
+      get(
+        `/search?q=${encodeURIComponent(term)}&beslut=forst&offset=${pageParam}&limit=${PAGE + 1}`,
+        (x) => x as Hit[]
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.length > PAGE ? pages.length * PAGE : undefined,
     enabled: term.length >= 3,
     placeholderData: (prev) => prev,
   })
-  // Decisions first: the question is "what happened to …", a decision answers it.
-  const list = [...(hits.data ?? [])].sort(
-    (a, b) => Number(b.kind === "bet") - Number(a.kind === "bet")
-  )
+  const list = (hits.data?.pages ?? []).flatMap((p) => p.slice(0, PAGE))
   return (
     <div className="pb-12">
       <LayerHeader
@@ -948,7 +1206,11 @@ function Sok({ nav }: { nav: Nav }) {
         <Oops error={hits.error} />
       ) : (
         <Section
-          title={hits.isPending ? "Söker …" : `${list.length} träffar`}
+          title={
+            hits.isPending
+              ? "Söker …"
+              : `${list.length}${hits.hasNextPage ? "+" : ""} träffar`
+          }
           note={list.some((h) => h.kind === "bet") ? "Beslut först" : undefined}
         >
           {!hits.isPending && list.length === 0 && (
@@ -999,6 +1261,13 @@ function Sok({ nav }: { nav: Nav }) {
               )
             })}
           </OpenList>
+          {hits.hasNextPage && (
+            <ShowMore
+              shown={list.length}
+              pending={hits.isFetchingNextPage}
+              onMore={() => void hits.fetchNextPage()}
+            />
+          )}
         </Section>
       )}
     </div>
@@ -1588,6 +1857,87 @@ function Side({
  * Layer 4 · Parti: who does this party vote with? Never a tab.
  * ===================================================================== */
 
+type Partner = V1Party["partners"][number]
+type PairVote = Partner["recent"][number]
+
+/**
+ * Two parties' votes, the proof behind their share: first the latest times
+ * they agreed and did not, then, on Visa fler, every vote, newest first.
+ */
+function PairVotes({
+  parti,
+  p,
+  utskott,
+  nav,
+}: {
+  parti: string
+  p: Partner
+  utskott: string | null
+  nav: Nav
+}) {
+  const STEP = 20
+  const [more, setMore] = useState(false)
+  const all = useInfiniteQuery({
+    queryKey: ["flow", "pair", parti, p.party, utskott],
+    queryFn: ({ pageParam }) =>
+      get(
+        `/v1/party/${encodeURIComponent(parti)}/med/${encodeURIComponent(p.party)}?offset=${pageParam}&limit=${STEP}${utskott ? `&utskott=${utskott}` : ""}`,
+        (x) => x as { total: number; items: PairVote[] }
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const n = pages.reduce((k, pg) => k + pg.items.length, 0)
+      return n < last.total ? n : undefined
+    },
+    enabled: more,
+  })
+  const paged = all.data?.pages.flatMap((pg) => pg.items)
+  const list = more && paged ? paged : p.recent
+  return (
+    <>
+      <p className="text-footnote text-muted-foreground">
+        Lika i {p.same} av {p.votes}.{" "}
+        {more && paged ? "Alla, senaste först:" : "De senaste:"}
+      </p>
+      {list.map((v) => (
+        <OpenRow
+          key={v.dokId + v.punkt}
+          onOpen={() => nav.push({ kind: "arende", id: v.dokId })}
+        >
+          <span className="flex items-baseline gap-2">
+            <span
+              className={cn(
+                "w-10 shrink-0 text-caption font-semibold",
+                !v.same && "text-muted-foreground"
+              )}
+            >
+              {v.same ? "Lika" : "Olika"}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-subhead">
+              {v.title ?? v.beteckning}
+            </span>
+            {v.date && (
+              <span className="shrink-0 text-caption text-muted-foreground">
+                {dated(v.date)}
+              </span>
+            )}
+          </span>
+        </OpenRow>
+      ))}
+      {list.length < p.votes && (
+        <ShowMore
+          shown={list.length}
+          total={p.votes}
+          pending={all.isFetching}
+          onMore={() =>
+            more && paged ? void all.fetchNextPage() : setMore(true)
+          }
+        />
+      )}
+    </>
+  )
+}
+
 function Parti({
   s,
   nav,
@@ -1659,34 +2009,12 @@ function Parti({
               </button>
               {isOpen && (
                 <Unfold className="pb-2">
-                  <p className="text-footnote text-muted-foreground">
-                    Lika i {p.same} av {p.votes}. De senaste:
-                  </p>
-                  {p.recent.map((v) => (
-                    <OpenRow
-                      key={v.dokId + v.punkt}
-                      onOpen={() => nav.push({ kind: "arende", id: v.dokId })}
-                    >
-                      <span className="flex items-baseline gap-2">
-                        <span
-                          className={cn(
-                            "w-10 shrink-0 text-caption font-semibold",
-                            !v.same && "text-muted-foreground"
-                          )}
-                        >
-                          {v.same ? "Lika" : "Olika"}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-subhead">
-                          {v.title ?? v.beteckning}
-                        </span>
-                        {v.date && (
-                          <span className="shrink-0 text-caption text-muted-foreground">
-                            {dated(v.date)}
-                          </span>
-                        )}
-                      </span>
-                    </OpenRow>
-                  ))}
+                  <PairVotes
+                    parti={s.parti}
+                    p={p}
+                    utskott={s.utskott}
+                    nav={nav}
+                  />
                 </Unfold>
               )}
             </div>

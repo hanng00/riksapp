@@ -185,3 +185,65 @@ export function summarise(
     ),
   }
 }
+
+/** Where Trender starts: the first autumn in the data. */
+export const TRENDS_FROM = "2022-09"
+
+/** Trender as the app reads it: every term's summary, and each term's documents. */
+export type TrendsOverview = {
+  terms: TrendSummary[]
+  partyTotals: Record<string, number>
+  /** When it was worked out (ISO time). */
+  built: string
+}
+export type TrendDetail = { summary: TrendSummary; items: TrendItem[] }
+
+/** A store row as a trend item: the party from the author's name, "(C)". */
+export function trendItem(r: {
+  id: string
+  kind: TrendItem["kind"]
+  date: string
+  title: string
+  fromName: string | null
+  parties: string[] | null
+}): TrendItem {
+  return {
+    id: r.id,
+    kind: r.kind,
+    date: r.date,
+    title: r.title,
+    parties:
+      r.parties ??
+      (r.kind === "prop" ? ["Regeringen"] : partyOfName(r.fromName)),
+  }
+}
+
+/**
+ * Every trend, worked out once: the overview and one detail per term, up to
+ * `to` (a month, YYYY-MM). The nightly run stores these; the app serves them.
+ */
+export async function buildTrends(
+  rowsOf: (t: TrendTerm) => Promise<Parameters<typeof trendItem>[0][]>,
+  partyTotals: Record<string, number>,
+  to: string,
+  now = new Date()
+): Promise<{ overview: TrendsOverview; details: Map<string, TrendDetail> }> {
+  const details = new Map<string, TrendDetail>()
+  for (const t of TREND_TERMS) {
+    const items = (await rowsOf(t))
+      .map(trendItem)
+      .sort((a, b) => b.date.localeCompare(a.date))
+    details.set(t.id, {
+      summary: summarise(t, items, { from: TRENDS_FROM, to }),
+      items,
+    })
+  }
+  return {
+    overview: {
+      terms: [...details.values()].map((d) => d.summary),
+      partyTotals,
+      built: now.toISOString(),
+    },
+    details,
+  }
+}

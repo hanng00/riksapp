@@ -6,6 +6,11 @@
 import { Hono } from "hono"
 import {
   committeeName,
+  pairHistory,
+  parseWeek,
+  weekOf,
+  weekRange,
+  weeksBetween,
   partyContext,
   reportId,
   reportKey,
@@ -19,6 +24,7 @@ import {
 } from "@workspace/shared"
 import {
   changedReports,
+  decidedDays,
   constituencies,
   constituencyMembers,
   pointLines,
@@ -42,17 +48,28 @@ const addDays = (iso: string, n: number) =>
     .toISOString()
     .slice(0, 10)
 
-/** The home list: `?vecka=0` is the seven days up to today, 1 the seven before. */
+/**
+ * The days a `?vecka=` names: a week, "2026-50", Monday to Sunday; or, from
+ * links made before weeks had addresses, a count back from today ("1": the
+ * seven days before the last seven).
+ */
+function daysOf(q: string | undefined, today: string) {
+  if (q && parseWeek(q))
+    return { ...weekRange(q), current: q === weekOf(today) }
+  const back = Math.max(0, Math.min(52, Number(q ?? 0) || 0))
+  const to = addDays(today, -7 * back)
+  return { from: addDays(to, -6), to, current: back === 0 }
+}
+
+/** The home list for a week: `?vecka=2026-50`. */
 v1.get("/home", async (c) => {
   const db = c.env.DB
   const today = stockholmDay()
-  const back = Math.max(0, Math.min(52, Number(c.req.query("vecka") ?? 0) || 0))
-  const to = addDays(today, -7 * back)
-  const from = addDays(to, -6)
+  const { from, to, current } = daysOf(c.req.query("vecka"), today)
 
   const [reports, next, updated] = await Promise.all([
     changedReports(db, from, to),
-    back === 0 ? nextDecisionDay(db, today) : null,
+    current ? nextDecisionDay(db, today) : null,
     latestVoteDay(db),
   ])
   const decided = reports.filter(
@@ -123,44 +140,39 @@ v1.get("/home", async (c) => {
     updated,
   }
   // Short while v1 changes shape often: a stale body would not parse.
-  c.header("Cache-Control", "public, max-age=60")
+  c.header("Cache-Control", `public, max-age=${current ? 60 : 3600}`)
   return c.json(body)
 })
 
 /**
- * The weeks Hem can show, newest first: how many reports were decided in
- * each, how many of them went to a vote (contested), and how many votes, so the reader can see where there is
- * something to read before stepping back to it. `?n=12` weeks.
+ * Every week Hem can show, newest first, from the first in the data to this
+ * one: how many reports were decided in each, how many of them went to a
+ * vote (contested), and how many votes. The calendar and the week strip
+ * draw from it, so a reader sees where there is something before going.
  */
 v1.get("/weeks", async (c) => {
-  const db = c.env.DB
-  const n = Math.max(1, Math.min(26, Number(c.req.query("n") ?? 12) || 12))
   const today = stockholmDay()
-  const weeks = Array.from({ length: n }, (_, vecka) => {
-    const to = addDays(today, -7 * vecka)
-    return {
-      vecka,
-      from: addDays(to, -6),
-      to,
-      decided: 0,
-      contested: 0,
-      votes: 0,
-    }
-  })
-  const reports = await changedReports(db, weeks.at(-1)!.from, today)
-  const decided = reports.filter((r) => r.done && r.done <= today)
-  const votesBy = await reportVotes(
-    db,
-    decided.map((r) => ({ rm: r.rm, beteckning: r.id.slice(4) }))
-  )
-  for (const r of decided) {
-    const w = weeks.find((x) => r.done! >= x.from && r.done! <= x.to)
-    if (!w) continue
-    const n = votesBy.get(`${r.rm}|${r.id.slice(4)}`)?.length ?? 0
-    w.decided++
-    if (n) w.contested++
-    w.votes += n
+  const days = await decidedDays(c.env.DB, today)
+  const byWeek = new Map<
+    string,
+    { decided: number; contested: number; votes: number }
+  >()
+  for (const d of days) {
+    const k = weekOf(d.day)
+    const w = byWeek.get(k) ?? { decided: 0, contested: 0, votes: 0 }
+    w.decided += d.decided
+    w.contested += d.contested
+    w.votes += d.votes
+    byWeek.set(k, w)
   }
+  const first = days[0] ? weekOf(days[0].day) : weekOf(today)
+  const weeks = weeksBetween(first, weekOf(today))
+    .reverse()
+    .map((k) => ({
+      week: k,
+      ...weekRange(k),
+      ...(byWeek.get(k) ?? { decided: 0, contested: 0, votes: 0 }),
+    }))
   c.header("Cache-Control", "public, max-age=300")
   return c.json(weeks)
 })
@@ -188,6 +200,33 @@ v1.get("/party/:parti", async (c) => {
     for (const r of p.recent) r.title = titles.get(r.dokId) ?? null
   c.header("Cache-Control", "public, max-age=60")
   return c.json(ctx)
+})
+
+/**
+ * Every contested vote two parties both took part in, newest first, a page
+ * at a time: `?offset=8&limit=20`, `&utskott=SoU` as for /party.
+ */
+v1.get("/party/:parti/med/:other", async (c) => {
+  const parti = c.req.param("parti")
+  const other = c.req.param("other")
+  const utskott = c.req.query("utskott")?.match(/^\p{Lu}\p{L}*$/u)?.[0] ?? null
+  const limit = Math.max(1, Math.min(50, Number(c.req.query("limit")) || 20))
+  const offset = Math.max(0, Number(c.req.query("offset")) || 0)
+  const lines = await datedPartyLines(c.env.DB, utskott ?? undefined)
+  const scoped = utskott
+    ? lines.filter(
+        (l) => l.beteckning.match(/^\p{Lu}\p{L}*?(?=\d)/u)?.[0] === utskott
+      )
+    : lines
+  const all = pairHistory(scoped, parti, other)
+  const items = all.slice(offset, offset + limit)
+  const titles = await reportTitles(
+    c.env.DB,
+    items.map((r) => r.dokId)
+  )
+  for (const r of items) r.title = titles.get(r.dokId) ?? null
+  c.header("Cache-Control", "public, max-age=300")
+  return c.json({ total: all.length, items })
 })
 
 /** The constituencies of the members sitting now, for "Dina ledamöter". */
@@ -304,7 +343,9 @@ v1.get("/week", async (c) => {
       return r.ok ? r.json() : null
     })
   )
-  c.header("Cache-Control", "public, max-age=60")
+  // A week that is over does not change, short of a correction overnight.
+  const past = !daysOf(q, stockholmDay()).current
+  c.header("Cache-Control", `public, max-age=${past ? 3600 : 60}`)
   return c.json({
     home,
     cases: Object.fromEntries(ids.map((id, i) => [id, bodies[i]])),

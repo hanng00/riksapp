@@ -16,6 +16,7 @@ import type { ReactNode } from "react"
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  ChevronDownIcon,
   MinusIcon,
   PlusIcon,
 } from "lucide-react"
@@ -86,13 +87,17 @@ export function LayerBar({
  */
 export function LayerBody({
   direction,
+  name,
   children,
 }: {
   direction: "deeper" | "back" | null
+  /** A view-transition name: the page's transition slides it as a layer. */
+  name?: string
   children: ReactNode
 }) {
   return (
     <div
+      style={name ? { viewTransitionName: name } : undefined}
       className={cn(
         "min-h-0 flex-1 overflow-y-auto motion-safe:animate-in motion-safe:duration-slow motion-safe:ease-out",
         direction === "deeper" &&
@@ -159,6 +164,56 @@ export function Section({
   )
 }
 
+/**
+ * The end of a list that has more: what is shown of how many, and the way
+ * to the rest, where the list stops. Not an endless scroll: the reader
+ * decides, and always knows how far in they are.
+ */
+export function ShowMore({
+  shown,
+  total,
+  pending = false,
+  onMore,
+}: {
+  shown: number
+  /** How many there are, when known. */
+  total?: number
+  pending?: boolean
+  onMore: () => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-hairline pt-3 pb-1">
+      <span className="text-footnote text-muted-foreground tabular-nums">
+        {total ? `${shown} av ${total}` : `${shown} visas`}
+      </span>
+      <button
+        type="button"
+        onClick={onMore}
+        disabled={pending}
+        className="flex min-h-11 items-center gap-1.5 rounded-full border border-foreground px-4 text-subhead font-medium transition hover:bg-foreground hover:text-background active:scale-[0.97] disabled:opacity-50"
+      >
+        {pending ? "Hämtar …" : "Visa fler"}
+        <ChevronDownIcon className="size-4" />
+      </button>
+    </div>
+  )
+}
+
+/**
+ * The margin rule beside what is open on a wide screen. There is one at a
+ * time, named for the page's view transition, so it slides from the item
+ * it marked to the next one rather than blinking out and in.
+ */
+function Marker({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("absolute -left-3 w-[3px] bg-foreground", className)}
+      style={{ viewTransitionName: "v2-marker" }}
+    />
+  )
+}
+
 /* ---------- Things you can open ---------- */
 
 /**
@@ -184,12 +239,7 @@ export function OpenItem({
       aria-current={current || undefined}
       className="group relative border-b border-hairline py-4 last:border-0"
     >
-      {current && (
-        <span
-          aria-hidden
-          className="absolute inset-y-4 -left-3 w-[3px] bg-foreground"
-        />
-      )}
+      {current && <Marker className="inset-y-4" />}
       {children}
       <button
         type="button"
@@ -224,8 +274,9 @@ export function OpenRow({
       type="button"
       onClick={onOpen}
       aria-current={current || undefined}
-      className="group flex min-h-11 w-full items-center gap-3 border-b border-hairline py-2.5 text-left last:border-0 aria-[current]:font-semibold"
+      className="group relative flex min-h-11 w-full items-center gap-3 border-b border-hairline py-2.5 text-left last:border-0"
     >
+      {current && <Marker className="inset-y-2.5" />}
       <span className="min-w-0 flex-1">{children}</span>
       <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition duration-fast group-hover:translate-x-0.5 group-hover:text-foreground" />
     </button>

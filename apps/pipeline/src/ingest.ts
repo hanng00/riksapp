@@ -35,10 +35,13 @@ import {
   speechParagraphs,
   summarize,
   toDebates,
+  buildTrends,
+  trendKey,
+  trendsIndexKey,
   type DebateSummary,
   type RawSpeech,
 } from "@workspace/shared"
-import { migrate } from "@workspace/store"
+import { migrate, partyDocTotals, trendRows } from "@workspace/store"
 import { changedFiles, loadChanged } from "./model.ts"
 import { unzipFiles } from "./unzip.ts"
 
@@ -117,7 +120,27 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
     ).map((rm) => Riksmote.parse(rm))
     const debates = []
     for (const rm of rms) debates.push(await this.ingest(rm, force, step))
-    return { model, debates }
+    // Last, on what the night loaded: Trender, so the app reads it whole.
+    const trends = await step.do("gold: trends", () => this.trends())
+    return { model, debates, trends }
+  }
+
+  /** Every trend, worked out once and stored for the app to serve. */
+  private async trends() {
+    const db = this.env.DB
+    const { overview, details } = await buildTrends(
+      (t) => trendRows(db, t),
+      await partyDocTotals(db),
+      new Date().toISOString().slice(0, 7)
+    )
+    const json = { httpMetadata: { contentType: "application/json" } }
+    await Promise.all([
+      this.env.DATA.put(trendsIndexKey, JSON.stringify(overview), json),
+      ...[...details].map(([id, d]) =>
+        this.env.DATA.put(trendKey(id), JSON.stringify(d), json)
+      ),
+    ])
+    return { terms: details.size, built: overview.built }
   }
 
   private async ingest(rm: string, force: boolean, step: WorkflowStep) {
