@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
 import {
@@ -47,6 +47,20 @@ export function V1CaseScreen() {
   const { dokId } = useParams({ from: "/v1/arende/$dokId" })
   const section = useV1Section()
   const c = useQuery(queries.case(dokId))
+  // A shared link to one vote ("…/arende/HE01SoU3#punkt-2") lands on it.
+  const loaded = c.isSuccess
+  useEffect(() => {
+    if (!loaded || !location.hash.startsWith("#punkt-")) return
+    // After the router has restored scroll for the new page, not before.
+    const t = setTimeout(
+      () =>
+        document
+          .getElementById(decodeURIComponent(location.hash.slice(1)))
+          ?.scrollIntoView({ block: "start" }),
+      150
+    )
+    return () => clearTimeout(t)
+  }, [loaded, dokId])
 
   return (
     <>
@@ -139,12 +153,13 @@ function CaseChat({ c }: { c: Case }) {
                 </p>
               )
             ) : !c.decided ? null : voted.indexOf(p) < OPEN_POLLS ? (
-              <PollCard
+              <div
                 key={p.punkt}
-                caseId={c.id}
-                point={p}
-                of={c.points.length}
-              />
+                id={`punkt-${p.punkt}`}
+                className="scroll-mt-4"
+              >
+                <PollCard caseId={c.id} point={p} of={c.points.length} />
+              </div>
             ) : (
               <ClosedPoll key={p.punkt} c={c} punkt={p.punkt} />
             )
@@ -401,11 +416,7 @@ function Debate({ debate }: { debate: NonNullable<Case["debate"]> }) {
             talarordning.{" "}
           </>
         )}{" "}
-        <button
-          type="button"
-          onClick={() => setAll(!all)}
-          className="link"
-        >
+        <button type="button" onClick={() => setAll(!all)} className="link">
           {all
             ? "Visa bara partiernas första"
             : `Visa hela debatten (${debate.messages.length})`}

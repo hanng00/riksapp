@@ -766,7 +766,7 @@ function Share({
     const d =
       c &&
       byMargin(c).find((x) => s.kind === "arende" || x.point.punkt === s.punkt)
-    const url = `${APP}/v1/arende/${s.id}`
+    const url = `${APP}/v1/arende/${s.id}${s.kind === "omrostning" ? `#punkt-${s.punkt}` : ""}`
     const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
     const text = d
       ? `${andList(d.government ? ["Regeringen"] : d.askers)} ${d.got ? "fick igenom" : "fick inte igenom"} sitt förslag om ${d.point.title.charAt(0).toLowerCase()}${d.point.title.slice(1)}, ${d.votesFor}–${d.votesAgainst}.`
