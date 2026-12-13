@@ -210,6 +210,8 @@ const v2Children = [
   "arende/$dokId/punkt/$punkt",
   "arende/$dokId/kallor",
   "parti/$parti",
+  "trender",
+  "trender/$id",
 ].map(v2Child)
 
 const routeTree = rootRoute.addChildren([

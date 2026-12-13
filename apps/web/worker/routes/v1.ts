@@ -128,6 +128,44 @@ v1.get("/home", async (c) => {
 })
 
 /**
+ * The weeks Hem can show, newest first: how many reports were decided in
+ * each, how many of them went to a vote (contested), and how many votes, so the reader can see where there is
+ * something to read before stepping back to it. `?n=12` weeks.
+ */
+v1.get("/weeks", async (c) => {
+  const db = c.env.DB
+  const n = Math.max(1, Math.min(26, Number(c.req.query("n") ?? 12) || 12))
+  const today = stockholmDay()
+  const weeks = Array.from({ length: n }, (_, vecka) => {
+    const to = addDays(today, -7 * vecka)
+    return {
+      vecka,
+      from: addDays(to, -6),
+      to,
+      decided: 0,
+      contested: 0,
+      votes: 0,
+    }
+  })
+  const reports = await changedReports(db, weeks.at(-1)!.from, today)
+  const decided = reports.filter((r) => r.done && r.done <= today)
+  const votesBy = await reportVotes(
+    db,
+    decided.map((r) => ({ rm: r.rm, beteckning: r.id.slice(4) }))
+  )
+  for (const r of decided) {
+    const w = weeks.find((x) => r.done! >= x.from && r.done! <= x.to)
+    if (!w) continue
+    const n = votesBy.get(`${r.rm}|${r.id.slice(4)}`)?.length ?? 0
+    w.decided++
+    if (n) w.contested++
+    w.votes += n
+  }
+  c.header("Cache-Control", "public, max-age=300")
+  return c.json(weeks)
+})
+
+/**
  * One party beside every other: `?utskott=SoU` counts that committee's
  * contested votes, else all of them. Each share comes with its latest votes.
  */
