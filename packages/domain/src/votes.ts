@@ -45,16 +45,52 @@ export function voteringId(raw: string): string | null {
 }
 
 /**
- * How close a vote was: the gap between Ja and Nej, and whether the members
- * who were away could have changed the result had they all voted the other
- * way. Abstentions count for neither side.
+ * The vote with everyone in their seat: each absent member counted with
+ * their party's line. Members of a party with no ja/nej line (or no party)
+ * could go either way: `swing`. Riksdagen's parties pair off absences
+ * ("kvittning"), so a vote's absentees usually cancel out.
  */
-export function voteMargin(totals: VoteTotals): {
+export function fullChamber(
+  totals: VoteTotals,
+  parties: Pick<
+    PartyVoteRow,
+    "parti" | "Ja" | "Nej" | "Avstår" | "Frånvarande"
+  >[]
+): { Ja: number; Nej: number; swing: number } {
+  const out = { Ja: totals.Ja ?? 0, Nej: totals.Nej ?? 0, swing: 0 }
+  for (const p of parties) {
+    const line = p.parti === "-" ? null : partyLine(p)
+    if (line === "Ja" || line === "Nej") out[line] += p.Frånvarande
+    else out.swing += p.Frånvarande
+  }
+  return out
+}
+
+/**
+ * How close a vote was: the gap between Ja and Nej, and whether the members
+ * who were away could have changed the result. Abstentions count for
+ * neither side. With the parties, an absent member is counted with their
+ * party's line (paired absences cancel out); without, every absentee is
+ * assumed to vote for the losing side.
+ */
+export function voteMargin(
+  totals: VoteTotals,
+  parties?: Pick<
+    PartyVoteRow,
+    "parti" | "Ja" | "Nej" | "Avstår" | "Frånvarande"
+  >[]
+): {
   margin: number
   absentCouldChange: boolean
 } {
-  const margin = Math.abs((totals.Ja ?? 0) - (totals.Nej ?? 0))
-  return { margin, absentCouldChange: (totals.Frånvarande ?? 0) >= margin }
+  const ja = totals.Ja ?? 0
+  const nej = totals.Nej ?? 0
+  const margin = Math.abs(ja - nej)
+  if (!parties?.length || margin === 0)
+    return { margin, absentCouldChange: (totals.Frånvarande ?? 0) >= margin }
+  const full = fullChamber(totals, parties)
+  const lead = ja > nej ? full.Ja - full.Nej : full.Nej - full.Ja
+  return { margin, absentCouldChange: lead <= full.swing }
 }
 
 const tally = (rows: { rost: VoteChoice }[]): Required<VoteTotals> => {
@@ -92,7 +128,11 @@ export function voteFacts(rows: RostRow[]): {
         })
   }
   return {
-    fact: { votering_id: voteringId, ...totals, ...voteMargin(totals) },
+    fact: {
+      votering_id: voteringId,
+      ...totals,
+      ...voteMargin(totals, parties),
+    },
     parties,
     deviations,
   }

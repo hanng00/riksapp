@@ -187,7 +187,7 @@ test("closeCall counts the votes as the members meant them", () => {
   })
   assert.deepEqual(c.meant, { Ja: 157, Nej: 155 })
   assert.equal(c.flipped, false)
-  assert.equal(c.awayCouldChange, true)
+  assert.equal(c.awayCouldChange, true, "without the parties, the worst case")
   assert.deepEqual(c.wrong[0], {
     who: "Denice Westerberg (SD)",
     meant: "Nej",
@@ -201,4 +201,25 @@ test("closeCall counts the votes as the members meant them", () => {
     ],
   })
   assert.equal(flip.flipped, true)
+})
+
+test("closeCall: 36 away, but paired off (kvittning), so they could not change it", () => {
+  const c = closeCall({
+    totals: { Ja: 156, Nej: 155, Avstår: 2, Frånvarande: 36 },
+    winner: "utskottet",
+    notes: [],
+    byParty: [
+      { party: "S", Ja: 89, Nej: 0, Avstår: 0, Frånvarande: 10 },
+      { party: "V", Ja: 26, Nej: 1, Avstår: 0, Frånvarande: 3 },
+      { party: "C", Ja: 22, Nej: 0, Avstår: 0, Frånvarande: 3 },
+      { party: "MP", Ja: 18, Nej: 1, Avstår: 1, Frånvarande: 2 },
+      { party: "M", Ja: 0, Nej: 62, Avstår: 1, Frånvarande: 7 },
+      { party: "SD", Ja: 1, Nej: 54, Avstår: 0, Frånvarande: 7 },
+      { party: "KD", Ja: 0, Nej: 20, Avstår: 0, Frånvarande: 2 },
+      { party: "L", Ja: 0, Nej: 17, Avstår: 0, Frånvarande: 2 },
+    ],
+  })
+  assert.equal(c.awayCouldChange, false)
+  assert.equal(c.paired, true)
+  assert.deepEqual(c.full, { Ja: 174, Nej: 173, swing: 0 })
 })

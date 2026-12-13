@@ -6,6 +6,7 @@ import {
   partyLine,
   voteFacts,
   voteMargin,
+  fullChamber,
   voteringId,
   type VoteChoice,
 } from "./votes.ts"
@@ -20,16 +21,23 @@ const member = (id: string, parti: string, rost: VoteChoice): RostRow => ({
 })
 
 test("voteMargin: the gap between Ja and Nej, and whether the absent mattered", () => {
-  assert.deepEqual(voteMargin({ Ja: 154, Nej: 129, Avstår: 19, Frånvarande: 47 }), {
-    margin: 25,
-    absentCouldChange: true,
-  })
+  assert.deepEqual(
+    voteMargin({ Ja: 154, Nej: 129, Avstår: 19, Frånvarande: 47 }),
+    {
+      margin: 25,
+      absentCouldChange: true,
+    }
+  )
   assert.deepEqual(voteMargin({ Ja: 300, Nej: 20, Frånvarande: 29 }), {
     margin: 280,
     absentCouldChange: false,
   })
   assert.equal(voteMargin({ Ja: 10, Nej: 10 }).margin, 0)
-  assert.equal(voteMargin({}).absentCouldChange, true, "a tie can always be broken")
+  assert.equal(
+    voteMargin({}).absentCouldChange,
+    true,
+    "a tie can always be broken"
+  )
 })
 
 test("voteFacts counts, finds each party's line and who broke it", () => {
@@ -91,4 +99,41 @@ test("voteringId: one form for the id that reports and vote files spell differen
     voteringId("E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE ")
   )
   assert.equal(voteringId(""), null)
+})
+
+test("voteMargin: paired absences (kvittning) cannot change a vote", () => {
+  // HE01SoU3 punkt 2: 156–155 with 36 away, 18 from each side.
+  const parties = [
+    { parti: "S", Ja: 89, Nej: 0, Avstår: 0, Frånvarande: 10 },
+    { parti: "V", Ja: 26, Nej: 1, Avstår: 0, Frånvarande: 3 },
+    { parti: "C", Ja: 22, Nej: 0, Avstår: 0, Frånvarande: 3 },
+    { parti: "MP", Ja: 18, Nej: 1, Avstår: 1, Frånvarande: 2 },
+    { parti: "M", Ja: 0, Nej: 62, Avstår: 1, Frånvarande: 7 },
+    { parti: "SD", Ja: 1, Nej: 54, Avstår: 0, Frånvarande: 7 },
+    { parti: "KD", Ja: 0, Nej: 20, Avstår: 0, Frånvarande: 2 },
+    { parti: "L", Ja: 0, Nej: 17, Avstår: 0, Frånvarande: 2 },
+  ]
+  const totals = { Ja: 156, Nej: 155, Avstår: 2, Frånvarande: 36 }
+  assert.deepEqual(fullChamber(totals, parties), {
+    Ja: 174,
+    Nej: 173,
+    swing: 0,
+  })
+  assert.deepEqual(voteMargin(totals, parties), {
+    margin: 1,
+    absentCouldChange: false,
+  })
+  assert.equal(
+    voteMargin(totals).absentCouldChange,
+    true,
+    "without parties: the old worst case"
+  )
+  // Unpaired: the losing side's absentees outnumber the margin.
+  const lopsided = parties.map((p) =>
+    p.parti === "M" ? { ...p, Frånvarande: 9 } : p
+  )
+  assert.equal(
+    voteMargin({ ...totals, Frånvarande: 38 }, lopsided).absentCouldChange,
+    true
+  )
 })

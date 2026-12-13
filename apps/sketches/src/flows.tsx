@@ -830,11 +830,30 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
         </span>
       )
     )
-  if (k.awayCouldChange)
+  if (k.awayCouldChange) {
+    const f = k.full
+    const jaWon = (p.totals.Ja ?? 0) > (p.totals.Nej ?? 0)
+    const flips = f && (jaWon ? f.Nej > f.Ja : f.Ja > f.Nej)
     lines.push(
       <span key="a">
-        {k.away} ledamöter var inte där, fler än de{" "}
-        {k.margin === 1 ? "en röst" : `${k.margin} röster`} det skilde.
+        {k.away} ledamöter var inte där.{" "}
+        {!f
+          ? "De hade kunnat vända det."
+          : flips
+            ? `Med alla på plats, röstande med sitt parti, hade det andra förslaget vunnit, ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}.`
+            : `Med alla på plats, röstande med sitt parti, hade det stått ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}, och ${f.swing} till kunde ha gått åt båda håll: för jämnt för att säga.`}
+      </span>
+    )
+  } else if (k.away > k.margin && k.full)
+    lines.push(
+      <span key="a" className="text-muted-foreground">
+        {k.away} ledamöter var inte där, men{" "}
+        {k.paired
+          ? "lika många från båda sidor"
+          : "inte så att det spelade roll"}{" "}
+        (kvittning): med alla på plats hade det blivit{" "}
+        {Math.max(k.full.Ja, k.full.Nej)}–{Math.min(k.full.Ja, k.full.Nej)},
+        samma utfall.
       </span>
     )
   if (names)

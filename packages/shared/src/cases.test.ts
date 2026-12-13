@@ -176,9 +176,10 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
   assert.deepEqual(p1.against, { nr: "1", parties: ["S", "V", "MP"] })
   assert.equal(p1.winner, "utskottet")
   assert.equal(p1.preliminary[0]!.winner, "res. 1")
-  // 154 Ja to 129 Nej, with 47 away: enough to have turned it.
+  // 154 Ja to 129 Nej, with 47 away: more than the margin, but paired off
+  // (kvittning). Counted with their parties, they could not have turned it.
   assert.equal(p1.voteId, "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE")
-  assert.deepEqual(p1.margin, { margin: 25, absentCouldChange: true })
+  assert.deepEqual(p1.margin, { margin: 25, absentCouldChange: false })
   // M, KD, L and SD won; a margin of 25 is small enough that any of them
   // switching sides would have turned it.
   assert.deepEqual(p1.outcome, {
