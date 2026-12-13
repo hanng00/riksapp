@@ -95,8 +95,9 @@ export function demandOf(lydelse: string): string | null {
         /,? och (?:detta )?tillkännager (?:riksdagen )?(?:detta )?för regeringen$/,
         ""
       )
-    // A bare topic ("gårdsförsäljning") says what, not what they wanted.
-    if (d.split(" ").length < 4) return null
+    // A bare topic ("gårdsförsäljning", "hur X ska utformas") says what,
+    // not what they wanted.
+    if (d.split(" ").length < 4 || /^hur\b/i.test(d)) return null
     return d.charAt(0).toUpperCase() + d.slice(1).replace(/[.\s]*$/, ".")
   }
   if (/^Riksdagen avslår (?:regeringens )?proposition/.test(t))
@@ -112,6 +113,13 @@ export type Issue = {
   by: string[]
   /** The vote that meant yes to it: "Ja" is the committee's side. */
   side: "Ja" | "Nej"
+  /** The party whose motion the text is quoted from. */
+  from: string
+  /**
+   * How many demands the side would grant in all. A reservation often
+   * bundles a dozen; the text is the first, and a reader should know that.
+   */
+  of: number
 }
 
 export type IssueInput = {
@@ -136,6 +144,10 @@ function firstDemand(cites: MotionCite[], motions: IssueInput["motions"]) {
   }
   return null
 }
+
+/** Every demand a grant covers: its yrkanden, or one per motion that names none. */
+const demandCount = (cites: MotionCite[]) =>
+  cites.reduce((n, c) => n + Math.max(1, c.yrkanden.length), 0)
 
 const partiesOf = (cites: MotionCite[], motions: IssueInput["motions"]) => [
   ...new Set(cites.flatMap((c) => motions.get(`${c.rm}:${c.nr}`)?.party || [])),
@@ -162,7 +174,14 @@ export function issueOf(i: IssueInput): Issue | null {
   if (granted.length) {
     const d = firstDemand(granted, i.motions)
     const by = partiesOf(granted, i.motions)
-    if (d && votedFor(by, "Ja")) return { text: d.text, by, side: "Ja" }
+    if (d && votedFor(by, "Ja"))
+      return {
+        text: d.text,
+        by,
+        side: "Ja",
+        from: d.party,
+        of: demandCount(granted),
+      }
   }
   const theirs = i.reservation ? grantedMotions(i.reservation) : []
   if (theirs.length) {
@@ -170,7 +189,14 @@ export function issueOf(i: IssueInput): Issue | null {
     const by = i.reservationParties.length
       ? i.reservationParties
       : partiesOf(theirs, i.motions)
-    if (d && votedFor(by, "Nej")) return { text: d.text, by, side: "Nej" }
+    if (d && votedFor(by, "Nej"))
+      return {
+        text: d.text,
+        by,
+        side: "Nej",
+        from: d.party,
+        of: demandCount(theirs),
+      }
   }
   return null
 }

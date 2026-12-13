@@ -64,6 +64,13 @@ test("demandOf turns a yrkande into the demand", () => {
     demandOf("Riksdagen anvisar anslagen för 2026 enligt tabellen."),
     null
   )
+  // A topic, not a demand: the reservation's own words say it better.
+  assert.equal(
+    demandOf(
+      "Riksdagen ställer sig bakom det som anförs i motionen om hur ett rättvist system för arbetskraftsinvandring ska utformas och tillkännager detta för regeringen."
+    ),
+    null
+  )
 })
 
 const motions = new Map([
@@ -101,7 +108,14 @@ test("issueOf: a motion the committee grants is its authors', side Ja", () => {
       reservationParties: ["M", "SD", "KD", "L"],
       motions,
     }),
-    { text: "Lagen ska använda ordet kvinna.", by: ["V"], side: "Ja" }
+    {
+      text: "Lagen ska använda ordet kvinna.",
+      by: ["V"],
+      side: "Ja",
+      from: "V",
+      // V's, MP's yrkande 1 and C's yrkande 2: three demands, one quoted.
+      of: 3,
+    }
   )
 })
 
@@ -119,6 +133,8 @@ test("issueOf: a motion only the reservation grants is the reservation's, side N
       text: "Säkerställa snabbt stöd till arbetssökande.",
       by: ["S"],
       side: "Nej",
+      from: "S",
+      of: 1,
     }
   )
 })
@@ -139,7 +155,13 @@ test("issueOf: askers who voted against their own demand mean the other side", (
         ["M", "Ja"],
       ]),
     }),
-    { text: "Lagen ska använda ordet kvinna.", by: ["V", "S"], side: "Nej" }
+    {
+      text: "Lagen ska använda ordet kvinna.",
+      by: ["V", "S"],
+      side: "Nej",
+      from: "V",
+      of: 1,
+    }
   )
 })
 

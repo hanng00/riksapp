@@ -19,48 +19,8 @@ import { SERIF, trimQuote } from "./text-parts"
 
 /* ---------- The model: demands, not procedure ---------- */
 
-export interface Demand {
-  point: CasePoint
-  /** Who asked: "Regeringen" or the reservation's parties. */
-  government: boolean
-  askers: string[]
-  /** Everyone who voted for it in the end. */
-  backers: string[]
-  text: string
-  got: boolean
-  votesFor: number
-  votesAgainst: number
-}
-
-export function demands(c: Case): Demand[] {
-  return votedPoints(c).map((p) => {
-    const gov = parseProposal(p.proposal).government
-    const ja = p.totals.Ja ?? 0
-    const nej = p.totals.Nej ?? 0
-    if (gov)
-      return {
-        point: p,
-        government: true,
-        askers: [],
-        backers: partiesVoting(p, "Ja"),
-        text: lead(c.summary[0] ?? p.title)[0]!.replace(/^Riksdagen sa ja till regeringens förslag som innebär /, "…"),
-        got: p.winner === "utskottet",
-        votesFor: ja,
-        votesAgainst: nej,
-      }
-    const res = c.report.reservations.find((r) => r.nr === p.against?.nr && r.punkt === p.punkt)
-    return {
-      point: p,
-      government: false,
-      askers: seated(res?.parties ?? p.against?.parties ?? []),
-      backers: partiesVoting(p, "Nej"),
-      text: res?.quote ? trimQuote(res.quote) : p.title,
-      got: p.winner !== "utskottet",
-      votesFor: nej,
-      votesAgainst: ja,
-    }
-  })
-}
+import { demands, type Demand } from "@/features/v2/model"
+export { demands, type Demand }
 
 const andList = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} och ${xs.at(-1)}`

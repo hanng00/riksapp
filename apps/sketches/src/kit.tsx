@@ -81,15 +81,7 @@ export function Board({ children }: { children: ReactNode }) {
   )
 }
 
-/** Parties in seating order, independents out. */
-export const seated = (ps: string[]) =>
-  [...new Set(ps)]
-    .filter((p) => p !== "-")
-    .sort((a, b) => PARTY_ORDER.indexOf(a) - PARTY_ORDER.indexOf(b))
-
-/** The parties whose line on a point was this choice. */
-export const partiesVoting = (p: CasePoint, choice: "Ja" | "Nej" | "Avstår") =>
-  seated(p.byParty.filter((b) => partyLine(b) === choice).map((b) => b.party))
+export { seated, partiesVoting } from "@/features/v2/model"
 
 /** A party as a small pill in its own colour: the app's own, from the system. */
 export { PartyChip }

@@ -1,0 +1,1553 @@
+/**
+ * Flows, not screens: one phone you can click through, on live data from the
+ * app's dev server (/api is proxied to localhost:5173). The questions the
+ * flows answer, in order: what was decided, who wanted what, why, can I
+ * trust it. No polls, no chat: the log is a list of sources at the end.
+ */
+import { useEffect, useState, type ReactNode } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  ArrowLeftIcon,
+  BellIcon,
+  BellRingIcon,
+  CheckIcon,
+  SearchIcon,
+  ShareIcon,
+  ArrowUpRightIcon,
+  GavelIcon,
+  MinusIcon,
+  PlusIcon,
+} from "lucide-react"
+import {
+  Case,
+  closeCall,
+  type CasePoint,
+  committeeName,
+  partyLine,
+  shortDay,
+  utskottOf,
+  V1Home,
+  V1Party,
+} from "@workspace/shared"
+import { cn } from "@workspace/ui/lib/utils"
+
+import {
+  BarAction,
+  Fold,
+  LayerHeader,
+  OpenItem,
+  OpenList,
+  OpenRow,
+  Outcome,
+  PartyChip,
+  Quote,
+  Section,
+  Sides,
+  Unfold,
+} from "@/components/system"
+import { VoteMembers } from "@/features/case/VoteMembers"
+import {
+  formatDate,
+  formatShortDate,
+  party,
+  PARTY_ORDER,
+  reportUrl,
+} from "@/lib/riksdag"
+
+import { Hemicycle } from "./Hemicycle"
+import {
+  demands,
+  lead,
+  parseProposal,
+  partiesVoting,
+  seated,
+  type Demand,
+} from "./model"
+
+/* ---------- Data: the same endpoints the app uses ---------- */
+
+/** "28 feb.", with the year when it is not this year's: search spans years. */
+const dated = (d: string) =>
+  d.slice(0, 4) === String(new Date().getFullYear())
+    ? formatShortDate(d)
+    : `${formatShortDate(d)} ${d.slice(0, 4)}`
+
+async function get<T>(path: string, parse: (x: unknown) => T): Promise<T> {
+  const res = await fetch(`/api${path}`)
+  if (!res.ok) throw new Error(`Kunde inte hämta ${path} (${res.status}).`)
+  return parse(await res.json())
+}
+const caseQuery = (id: string) => ({
+  queryKey: ["flow", "case", id],
+  queryFn: () => get(`/cases/${id}`, (x) => Case.parse(x)),
+  staleTime: Infinity,
+})
+
+/* ---------- Layers: the grammar is in @/components/system ---------- */
+
+export type Screen =
+  | { kind: "hem"; vecka: number }
+  | { kind: "arende"; id: string }
+  | { kind: "omrostning"; id: string; punkt: string }
+  | {
+      kind: "parti"
+      parti: string
+      utskott: string | null
+      med?: string
+      from: string
+    }
+  | { kind: "kallor"; id: string }
+  | { kind: "sok" }
+
+export const LAYER: Record<Screen["kind"], string> = {
+  hem: "Hem",
+  arende: "Ärende",
+  omrostning: "Omröstning",
+  parti: "Parti",
+  kallor: "Källor",
+  sok: "Sök",
+}
+export const BACK: Record<Screen["kind"], string> = {
+  hem: "Hem",
+  arende: "Ärendet",
+  omrostning: "Omröstningen",
+  parti: "Partiet",
+  kallor: "Källor",
+  sok: "Sökningen",
+}
+
+export type Nav = { push: (s: Screen) => void }
+
+/** One phone you click through. Starts at `start`; back pops. */
+export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
+  if (s.kind === "hem") return <Hem vecka={s.vecka} nav={nav} />
+  if (s.kind === "arende")
+    return <WithCase id={s.id}>{(c) => <Arende c={c} nav={nav} />}</WithCase>
+  if (s.kind === "omrostning")
+    return (
+      <WithCase id={s.id}>
+        {(c) => <Omrostning c={c} punkt={s.punkt} nav={nav} />}
+      </WithCase>
+    )
+  if (s.kind === "kallor")
+    return <WithCase id={s.id}>{(c) => <Kallor c={c} />}</WithCase>
+  if (s.kind === "sok") return <Sok nav={nav} />
+  return <Parti s={s} nav={nav} />
+}
+
+function WithCase({
+  id,
+  children,
+}: {
+  id: string
+  children: (c: Case) => ReactNode
+}) {
+  const q = useQuery(caseQuery(id))
+  if (q.isPending) return <Wait />
+  if (q.isError) return <Oops error={q.error} />
+  return children(q.data)
+}
+const Wait = () => (
+  <p className="p-5 text-subhead text-muted-foreground">Hämtar …</p>
+)
+const Oops = ({ error }: { error: Error }) => (
+  <p className="p-5 text-subhead text-vote-nej">{error.message}</p>
+)
+
+const andList = (xs: string[]) =>
+  xs.length < 2
+    ? (xs[0] ?? "")
+    : `${xs.slice(0, -1).join(", ")} och ${xs.at(-1)}`
+
+/** Who asked: the government, or the reservation's parties. */
+function Askers({ d }: { d: Demand }) {
+  return d.government ? (
+    <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-foreground px-1.5 text-caption font-semibold text-background">
+      <GavelIcon className="size-3" /> Regeringen
+    </span>
+  ) : (
+    <span className="inline-flex flex-wrap gap-1">
+      {d.askers.map((p) => (
+        <PartyChip key={p} code={p} />
+      ))}
+    </span>
+  )
+}
+
+/** The outcome with its subject: "L, KD, M och SD fick inte igenom det 155–156". */
+function Who({ d }: { d: Asked }) {
+  return (
+    <p className="text-subhead">
+      {d.government ? "Regeringen" : andList(d.askers)}{" "}
+      <span
+        className={cn(
+          "font-semibold",
+          d.got ? "text-vote-ja" : "text-vote-nej"
+        )}
+      >
+        {d.got ? "fick igenom" : "fick inte igenom"}
+      </span>{" "}
+      sitt förslag,{" "}
+      <span className="font-semibold tabular-nums">
+        {d.votesFor}–{d.votesAgainst}
+      </span>
+      {Math.abs(d.votesFor - d.votesAgainst) <= 5 && (
+        <span className="text-muted-foreground"> (knappt)</span>
+      )}
+      .
+    </p>
+  )
+}
+
+const Verdict = ({ d }: { d: Asked }) => (
+  <Outcome got={d.got} votesFor={d.votesFor} votesAgainst={d.votesAgainst} />
+)
+
+/**
+ * Where the quote comes from, said plainly: whose motion, and that it is one
+ * demand of several when the side asked for more than one.
+ */
+function quotedFrom(d: Asked): string {
+  const whose =
+    d.from && (d.askers.length > 1 || d.from !== d.askers[0])
+      ? `Ur ${d.from}:s motion`
+      : "Ur deras motion"
+  return d.of > 1
+    ? `${whose}, ordagrant: ett av ${d.of} krav i samma omröstning`
+    : `${whose}, ordagrant`
+}
+
+/** A first-round vote between reservations, with each reservation's parties. */
+type Round = {
+  options: { label: string; votes: number; parties: string[] }[]
+  winner: string | null
+  abstained: number
+}
+function roundsOf(c: Case, p: CasePoint): Round[] {
+  const partiesOf = (label: string) => {
+    const nr = label.match(/res\. (\d+)/)?.[1]
+    const r = nr
+      ? c.report.reservations.find((x) => x.nr === nr && x.punkt === p.punkt)
+      : undefined
+    return r?.parties ?? []
+  }
+  return p.preliminary.map((r) => ({
+    options: r.options.map((o) => ({ ...o, parties: partiesOf(o.label) })),
+    winner: r.winner,
+    abstained: r.abstained,
+  }))
+}
+
+/** Parties whose own reservation fell in a first round: why they sat out the last. */
+function fellFirst(c: Case, p: CasePoint): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const r of roundsOf(c, p))
+    for (const o of r.options)
+      if (o.label !== r.winner) for (const x of o.parties) out.set(x, o.label)
+  return out
+}
+
+/**
+ * Said vs did: a party behind a reservation that did not vote for it when
+ * it was put to the chamber. Ja is the committee, so its own side is Nej.
+ */
+function saidVsDid(d: Asked): string[] {
+  if (d.government) return []
+  return d.askers.flatMap((p) => {
+    const line = partyLine(
+      d.point.byParty.find((b) => b.party === p) ?? { Ja: 0, Nej: 0, Avstår: 0 }
+    )
+    if (line === d.side || line === null) return []
+    return [
+      line === "Avstår"
+        ? `${p} stod bakom förslaget men lade ned sina röster när det gällde.`
+        : `${p} stod bakom förslaget men röstade emot det när det gällde.`,
+    ]
+  })
+}
+
+/**
+ * Who wanted what. A motion's own demand when we found it (point.issue,
+ * from the yrkande the vote granted or refused); else the government's
+ * bill, or the reservation's argument as before.
+ */
+type Asked = Demand & {
+  side: "Ja" | "Nej"
+  fromMotion: boolean
+  /** The party whose motion the text quotes, and how many demands it was one of. */
+  from: string
+  of: number
+}
+function asked(c: Case): Asked[] {
+  return demands(c).map((d) => {
+    const i = d.point.issue
+    const ja = d.point.totals.Ja ?? 0
+    const nej = d.point.totals.Nej ?? 0
+    if (!i)
+      return {
+        ...d,
+        side: d.government ? "Ja" : "Nej",
+        fromMotion: false,
+        from: "",
+        of: 1,
+      }
+    const committeeWon = d.point.winner === "utskottet"
+    return {
+      ...d,
+      government: false,
+      askers: i.by,
+      text: i.text,
+      side: i.side,
+      fromMotion: true,
+      from: i.from,
+      of: i.of,
+      got: i.side === "Ja" ? committeeWon : !committeeWon,
+      votesFor: i.side === "Ja" ? ja : nej,
+      votesAgainst: i.side === "Ja" ? nej : ja,
+    }
+  })
+}
+
+const byMargin = (c: Case) =>
+  asked(c).sort(
+    (a, b) =>
+      Math.abs(a.votesFor - a.votesAgainst) -
+      Math.abs(b.votesFor - b.votesAgainst)
+  )
+
+/** A party tag's tap: the party, in the committee this case came from. */
+const partyFrom = (nav: Nav, c: Case) => (parti: string) =>
+  nav.push({ kind: "parti", parti, utskott: utskottOf(c.bet), from: c.id })
+
+/** Which parties stood behind the demand, and which against it. */
+function sides(d: Asked) {
+  const ja = partiesVoting(d.point, "Ja")
+  const nej = partiesVoting(d.point, "Nej")
+  // Ja is the committee's side; the demand may be on either.
+  return d.side === "Ja"
+    ? { forParties: ja, against: nej }
+    : { forParties: nej, against: ja }
+}
+
+/**
+ * "Vad ändras": the decision's effect, in Riksdagen's own plain words, with
+ * the procedure taken out. "Riksdagen sa ja till regeringens förslag som
+ * innebär att X" → "X"; a list the summary announces becomes points.
+ */
+export function whatChanges(c: Case): {
+  lead: string
+  points: string[]
+  from: string | null
+} | null {
+  const paras = c.summary.flatMap((p) => p.split(/(?<=\.)\s+(?=[A-ZÅÄÖ])/))
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+  const rewrite = (t: string): string | null => {
+    if (
+      /^Riksdagen sa (?:också )?ja till (?:regeringens|utskottets) förslag\.$/.test(
+        t
+      )
+    )
+      return null
+    let m = t.match(
+      /^Riksdagen sa ja till regeringens förslag som innebär att (.+)$/
+    )
+    if (m) return cap(m[1]!)
+    m = t.match(
+      /^Riksdagen riktar (?:ett|flera) tillkännagivanden?, (?:en|flera) uppmaning(?:ar)?, till regeringen om att (.+)$/
+    )
+    if (m) return `Regeringen uppmanas att ${m[1]}`
+
+    if (/^Riksdagen sa nej till/.test(t))
+      return "Inget ändras: riksdagen sa nej till förslagen."
+    return t
+  }
+  let lead: string | null = null
+  let i = 0
+  for (; i < paras.length && !lead; i++) lead = rewrite(paras[i]!)
+  if (!lead) return null
+  // "Riksdagen sa ja till regeringens förslag till ändringar i abortlagen."
+  // names the law, not the change: the next sentence says what it does.
+  if (lead.length < 90 && paras[i] && !/(?:\batt|:)$/.test(paras[i]!))
+    lead = `${lead} ${paras[i++]}`
+  // "Lagändringarna innebär bland annat att" / "…följande krav:" announce a list.
+  const points: string[] = []
+  const at = paras.findIndex((p, k) => k >= i && /(?:\batt|:)$/.test(p))
+  if (at >= 0)
+    for (const p of paras.slice(at + 1, at + 4))
+      if (p.length < 220 && !/(?:\batt|:)$/.test(p))
+        points.push(cap(p.replace(/[.;,]*$/, "")))
+  const from =
+    c.summary
+      .join(" ")
+      .match(
+        /(?:träder i kraft|börja[r]? gälla) (?:den )?(\d{1,2} \w+ \d{4})/
+      )?.[1] ?? null
+  return { lead, points, from }
+}
+
+function Changes({ c }: { c: Case }) {
+  const w = whatChanges(c)
+  if (!w) return null
+  return (
+    <div className="mt-3">
+      <p className="text-reading">{w.lead}</p>
+      {w.points.length > 0 && (
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-callout marker:text-muted-foreground">
+          {w.points.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {w.from && (
+        <p className="mt-2 text-footnote font-semibold">
+          Gäller från {w.from}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * What matters most first: a government bill before a reservation on a
+ * motion, then the closest vote. A 20–267 vote on film policy is not the
+ * week's story; a 155–156 vote on the abortion law is.
+ */
+const weight = (c: Case, d: Asked) =>
+  (c.propositions.length ? 0 : 1000) + Math.abs(d.votesFor - d.votesAgainst)
+
+/* =====================================================================
+ * Layer 1 · Hem: what was decided this week? The lead, the rest, the end.
+ * ===================================================================== */
+
+function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
+  const [vecka, setVecka] = useState(start)
+  const qc = useQueryClient()
+  // One request for the week: the list and every decided case, which then
+  // open without a wait (the cases go into the cache they are read from).
+  const week = useQuery({
+    queryKey: ["flow", "week", vecka],
+    queryFn: () =>
+      get(`/v1/week?vecka=${vecka}`, (x) => {
+        const w = x as { home: unknown; cases: Record<string, unknown> }
+        const cases = new Map<string, Case>()
+        for (const [id, c] of Object.entries(w.cases))
+          if (c) {
+            const parsed = Case.parse(c)
+            cases.set(id, parsed)
+            qc.setQueryData(["flow", "case", id], parsed)
+          }
+        return { home: V1Home.parse(w.home), cases }
+      }),
+  })
+  const [quietOpen, setQuietOpen] = useState(false)
+  const [soonOpen, setSoonOpen] = useState(false)
+  if (week.isPending) return <Wait />
+  if (week.isError) return <Oops error={week.error} />
+  const h = week.data.home
+  const decided = h.items.filter((i) => i.decided)
+  const cases = decided.map((i) => ({ data: week.data.cases.get(i.id) }))
+  const rows = decided.map((i, n) => {
+    const c = cases[n]?.data
+    return { i, c, d: c ? byMargin(c)[0] : undefined }
+  })
+  const contested = rows
+    .filter((r) => r.c && r.d)
+    .sort((a, b) => weight(a.c!, a.d!) - weight(b.c!, b.d!))
+  const [top, ...rest] = contested
+  const quiet = rows.filter((r) => !r.d)
+  const soon = h.items
+    .filter((i) => i.scheduled)
+    .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
+  const day = (d: string) => shortDay(d).replace(/^\S+ /, "")
+  const open = (id: string) => nav.push({ kind: "arende", id })
+
+  return (
+    <div className="pb-12">
+      <LayerHeader
+        question={`${vecka === 0 ? "Den här veckan" : "Veckan"} · ${day(h.from)} – ${day(h.to)}`}
+        title="Vad riksdagen beslutade"
+      >
+        <FollowedNews decided={decided} onOpen={open} />
+        <p className="mt-2 text-callout text-muted-foreground">
+          {h.signal.decided} beslut. {contested.length} gick till omröstning,
+          resten var alla överens om.
+        </p>
+      </LayerHeader>
+
+      {top && (
+        <Section
+          title="Veckans viktigaste"
+          note="Vårt urval: regeringens förslag först, sedan jämnast omröstning"
+        >
+          <OpenItem
+            onOpen={() => open(top.i.id)}
+            action="Vem ville vad, och varför"
+          >
+            <h2 className="font-heading text-title2 font-semibold">
+              {top.c!.headline ?? top.i.title}
+            </h2>
+            {top.d!.fromMotion ? (
+              <>
+                <p className="mt-2 text-footnote text-muted-foreground">
+                  {top.d!.point.title}. {andList(top.d!.askers)} ville:
+                </p>
+                <Quote className="mt-1 line-clamp-3">{top.d!.text}</Quote>
+              </>
+            ) : (
+              <p className="mt-2 line-clamp-4 text-callout">
+                {whatChanges(top.c!)?.lead ?? top.d!.point.title}
+              </p>
+            )}
+            <div className="mt-2">
+              <Who d={top.d!} />
+            </div>
+            <CloseCall p={top.d!.point} />
+            <div className="mt-3">
+              <Sides {...sides(top.d!)} onParty={partyFrom(nav, top.c!)} />
+            </div>
+          </OpenItem>
+        </Section>
+      )}
+
+      {rest.length > 0 && (
+        <Section title="Också omröstning">
+          {rest.map(({ i, c, d }) => (
+            <OpenItem
+              key={i.id}
+              onOpen={() => open(i.id)}
+              action="Vem ville vad"
+            >
+              <h3 className="font-heading text-title3 font-semibold">
+                {c!.headline ?? i.title}
+              </h3>
+              <div className="mt-1.5">
+                <Who d={d!} />
+              </div>
+            </OpenItem>
+          ))}
+        </Section>
+      )}
+
+      {quiet.length > 0 && (
+        <Section title="Alla var överens">
+          <Fold
+            label={`${quiet.length} beslut utan omröstning`}
+            open={quietOpen}
+            onToggle={() => setQuietOpen(!quietOpen)}
+          />
+          {quietOpen && (
+            <Unfold>
+              <OpenList>
+                {quiet.map(({ i, c }) => (
+                  <OpenRow key={i.id} onOpen={() => open(i.id)}>
+                    <span className="block text-subhead">
+                      {c?.headline ?? i.title}
+                    </span>
+                  </OpenRow>
+                ))}
+              </OpenList>
+            </Unfold>
+          )}
+        </Section>
+      )}
+
+      {soon.length > 0 && (
+        <Section title="Röstas snart" note={shortDay(soon[0]!.scheduled!)}>
+          <Fold
+            label={`${soon.length} ärenden`}
+            open={soonOpen}
+            onToggle={() => setSoonOpen(!soonOpen)}
+          />
+          {soonOpen && (
+            <Unfold>
+              <ul>
+                {soon.map((i) => (
+                  <li
+                    key={i.id}
+                    className="flex items-center justify-between gap-3 border-b border-hairline py-2 text-subhead last:border-0"
+                  >
+                    <span className="min-w-0">
+                      <span className="line-clamp-2">{i.title}</span>
+                      <span className="text-caption text-muted-foreground">
+                        {shortDay(i.scheduled!)}
+                      </span>
+                    </span>
+                    <Follow id={i.id} />
+                  </li>
+                ))}
+              </ul>
+            </Unfold>
+          )}
+        </Section>
+      )}
+
+      <div className="mx-5 mt-10 border-t-4 border-double border-foreground pt-4 text-center">
+        <p className="font-heading text-headline">Det var allt från veckan.</p>
+        <p className="mt-1 text-caption text-muted-foreground">
+          {h.updated && (
+            <>Senaste omröstningen vi har: {shortDay(h.updated)}. </>
+          )}
+          Källa:{" "}
+          <a
+            href="https://data.riksdagen.se"
+            target="_blank"
+            rel="noreferrer"
+            className="link"
+          >
+            Riksdagens öppna data
+          </a>
+          .
+        </p>
+        <button
+          type="button"
+          onClick={() => setVecka(vecka + 1)}
+          className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-subhead font-medium underline decoration-foreground/30 underline-offset-[3px]"
+        >
+          <ArrowLeftIcon className="size-4" /> Veckan innan
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* =====================================================================
+ * Sök: Hem suggests the week; a reader may want something else.
+ * ===================================================================== */
+
+type Hit = {
+  id: string
+  kind: string
+  title: string
+  date: string | null
+  done: string | null
+  from: string | null
+  snippet?: string
+}
+const KIND: Record<string, string> = {
+  bet: "Beslut",
+  prop: "Regeringens förslag",
+  mot: "Motion",
+  ip: "Interpellation",
+  fr: "Skriftlig fråga",
+}
+/** Kinds that lead to a decision in the app; questions live at Riksdagen. */
+const DECIDES = new Set(["bet", "prop", "mot"])
+const when = (h: Hit) =>
+  h.done
+    ? ` · ${h.kind === "bet" ? "beslutat" : DECIDES.has(h.kind) ? "behandlad" : "besvarad"} ${dated(h.done)}`
+    : h.date
+      ? ` · ${dated(h.date)}`
+      : ""
+
+/** "En förändrad «abort»lag" → the match in bold. */
+const Snippet = ({ text }: { text: string }) => (
+  <>
+    {text.split(/(«[^»]*»)/).map((part, i) =>
+      part.startsWith("«") ? (
+        <b key={i} className="font-semibold text-foreground">
+          {part.slice(1, -1)}
+        </b>
+      ) : (
+        part
+      )
+    )}
+  </>
+)
+
+function Sok({ nav }: { nav: Nav }) {
+  const [q, setQ] = useState("")
+  const [term, setTerm] = useState("")
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 250)
+    return () => clearTimeout(t)
+  }, [q])
+  const hits = useQuery({
+    queryKey: ["flow", "search", term],
+    queryFn: () =>
+      get(`/search?q=${encodeURIComponent(term)}`, (x) => x as Hit[]),
+    enabled: term.length >= 3,
+    placeholderData: (prev) => prev,
+  })
+  // Decisions first: the question is "what happened to …", a decision answers it.
+  const list = [...(hits.data ?? [])].sort(
+    (a, b) => Number(b.kind === "bet") - Number(a.kind === "bet")
+  )
+  return (
+    <div className="pb-12">
+      <LayerHeader
+        question="Sök bland beslut, förslag och motioner"
+        title="Vad letar du efter?"
+      >
+        <label className="mt-4 flex items-center gap-2 border-b-2 border-foreground pb-1">
+          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+          <input
+            autoFocus
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="abort, a-kassa, vargjakt …"
+            className="min-h-11 w-full bg-transparent text-reading outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+      </LayerHeader>
+      {term.length < 3 ? (
+        <div className="mx-5 mt-6 flex flex-wrap gap-2 text-subhead">
+          {["abort", "a-kassa", "bostadsrätt", "snatteri", "filmpolitik"].map(
+            (t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setQ(t)}
+                className="min-h-9 rounded-sm border border-border px-2.5 hover:border-foreground"
+              >
+                {t}
+              </button>
+            )
+          )}
+        </div>
+      ) : hits.isError ? (
+        <Oops error={hits.error} />
+      ) : (
+        <Section
+          title={hits.isPending ? "Söker …" : `${list.length} träffar`}
+          note={list.some((h) => h.kind === "bet") ? "Beslut först" : undefined}
+        >
+          {!hits.isPending && list.length === 0 && (
+            <p className="py-4 text-subhead text-muted-foreground">
+              Inget hittades. Prova ett annat ord.
+            </p>
+          )}
+          <OpenList>
+            {list.map((h) => {
+              const body = (
+                <span className="block">
+                  <span className="text-caption tracking-wide text-muted-foreground uppercase">
+                    {KIND[h.kind] ?? h.kind}
+                    {when(h)}
+                  </span>
+                  <span className="mt-0.5 block font-heading text-headline">
+                    {h.title}
+                  </span>
+                  {h.snippet && h.snippet.replace(/[«»]/g, "") !== h.title && (
+                    <span className="mt-0.5 line-clamp-2 block text-footnote text-muted-foreground">
+                      <Snippet text={h.snippet} />
+                    </span>
+                  )}
+                </span>
+              )
+              return DECIDES.has(h.kind) ? (
+                <OpenRow
+                  key={h.id}
+                  onOpen={() => nav.push({ kind: "arende", id: h.id })}
+                >
+                  {body}
+                </OpenRow>
+              ) : (
+                <div
+                  key={h.id}
+                  className="border-b border-hairline last:border-0"
+                >
+                  <a
+                    href={`https://www.riksdagen.se/sv/dokument-och-lagar/dokument/_${h.id}/`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-11 items-center justify-between gap-3 py-3"
+                  >
+                    {body}
+                    <ArrowUpRightIcon className="size-4 shrink-0" />
+                  </a>
+                </div>
+              )
+            })}
+          </OpenList>
+        </Section>
+      )}
+    </div>
+  )
+}
+
+/* =====================================================================
+ * Dela: a link that opens the same decision, with one line saying why.
+ * ===================================================================== */
+
+/** The app, not the sketch: Storybook runs beside it on another port. */
+const APP =
+  typeof location !== "undefined" && location.port === "6007"
+    ? "http://localhost:5173"
+    : typeof location !== "undefined"
+      ? location.origin
+      : ""
+
+export function Share({
+  s,
+}: {
+  s: Extract<Screen, { kind: "arende" | "omrostning" }>
+}) {
+  const qc = useQueryClient()
+  const [copied, setCopied] = useState(false)
+  const share = async () => {
+    const c = qc.getQueryData<Case>(["flow", "case", s.id])
+    const d =
+      c &&
+      byMargin(c).find((x) => s.kind === "arende" || x.point.punkt === s.punkt)
+    const url = `${APP}/v2/arende/${encodeURIComponent(s.id)}${s.kind === "omrostning" ? `/punkt/${encodeURIComponent(s.punkt)}` : ""}`
+    const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
+    const text = d
+      ? `${andList(d.government ? ["Regeringen"] : d.askers)} ${d.got ? "fick igenom" : "fick inte igenom"} sitt förslag om ${d.point.title.charAt(0).toLowerCase()}${d.point.title.slice(1)}, ${d.votesFor}–${d.votesAgainst}.`
+      : title
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text, url })
+        return
+      } catch {
+        // cancelled, or not allowed here: fall through to copying
+      }
+    }
+    await navigator.clipboard?.writeText(`${title}\n${text}\n${url}`)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1800)
+  }
+  return (
+    <BarAction
+      icon={copied ? <CheckIcon /> : <ShareIcon />}
+      label={copied ? "Kopierad" : "Dela"}
+      onClick={share}
+    />
+  )
+}
+
+/* =====================================================================
+ * Hur knappt: wrong buttons and empty seats, when they could have mattered.
+ * ===================================================================== */
+
+const VERB = {
+  Ja: "rösta ja",
+  Nej: "rösta nej",
+  Avstår: "avstå",
+  Frånvarande: "inte delta",
+}
+const COUNTED = {
+  Ja: "ja",
+  Nej: "nej",
+  Avstår: "avstående",
+  Frånvarande: "frånvarande",
+}
+
+function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
+  const k = closeCall(p)
+  if (k.margin > 12 && !k.flipped) return null
+  const lines: ReactNode[] = []
+  if (k.wrong.length)
+    lines.push(
+      k.flipped ? (
+        <b key="w" className="font-semibold">
+          {k.wrong.length} ledamöter tryckte fel. Hade alla röstat som de tänkt
+          hade det blivit {k.meant.Ja}–{k.meant.Nej}, och det andra förslaget
+          hade vunnit.
+        </b>
+      ) : (
+        <span key="w">
+          {k.wrong.length === 1 ? "En ledamot" : `${k.wrong.length} ledamöter`}{" "}
+          tryckte fel. Hade alla röstat som de tänkt hade det blivit{" "}
+          {Math.max(k.meant.Ja, k.meant.Nej)}–
+          {Math.min(k.meant.Ja, k.meant.Nej)}: samma utfall.
+        </span>
+      )
+    )
+  if (k.awayCouldChange) {
+    const f = k.full
+    const jaWon = (p.totals.Ja ?? 0) > (p.totals.Nej ?? 0)
+    const flips = f && (jaWon ? f.Nej > f.Ja : f.Ja > f.Nej)
+    lines.push(
+      <span key="a">
+        {k.away} ledamöter var inte där.{" "}
+        {!f
+          ? "De hade kunnat vända det."
+          : flips
+            ? `Med alla på plats, röstande med sitt parti, hade det andra förslaget vunnit, ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}.`
+            : `Med alla på plats, röstande med sitt parti, hade det stått ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}, och ${f.swing} till kunde ha gått åt båda håll: för jämnt för att säga.`}
+      </span>
+    )
+  } else if (k.away > k.margin && k.full)
+    lines.push(
+      <span key="a" className="text-muted-foreground">
+        {k.away} ledamöter var inte där, men{" "}
+        {k.paired
+          ? "lika många från båda sidor"
+          : "inte så att det spelade roll"}{" "}
+        (kvittning): med alla på plats hade det blivit{" "}
+        {Math.max(k.full.Ja, k.full.Nej)}–{Math.min(k.full.Ja, k.full.Nej)},
+        samma utfall.
+      </span>
+    )
+  if (names)
+    for (const w of k.wrong)
+      lines.push(
+        <span key={w.who} className="text-muted-foreground">
+          {w.who} ville {VERB[w.meant]} men räknades som {COUNTED[w.counted]}.
+        </span>
+      )
+  if (!lines.length) return null
+  return <p className="mt-2 flex flex-col gap-1 text-footnote">{lines}</p>
+}
+
+/* ---------- Experiment: Bevaka, a vote you want to hear about ---------- */
+
+const FOLLOW_KEY = "riksapp.bevakar"
+const followed = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLLOW_KEY) ?? "[]") as string[]
+  } catch {
+    return []
+  }
+}
+
+/** A toggle, saved on this device only: no account, nothing sent anywhere. */
+function Follow({ id }: { id: string }) {
+  const [on, setOn] = useState(() => followed().includes(id))
+  const toggle = () => {
+    const next = on ? followed().filter((x) => x !== id) : [...followed(), id]
+    localStorage.setItem(FOLLOW_KEY, JSON.stringify(next))
+    setOn(!on)
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={toggle}
+      className={cn(
+        "inline-flex min-h-11 shrink-0 items-center gap-1 text-footnote font-medium",
+        on ? "text-foreground" : "text-muted-foreground"
+      )}
+    >
+      {on ? (
+        <BellRingIcon className="size-4" />
+      ) : (
+        <BellIcon className="size-4" />
+      )}
+      {on ? "Bevakar" : "Bevaka"}
+    </button>
+  )
+}
+
+/** What you followed that has now been decided: the first thing on Hem. */
+function FollowedNews({
+  decided,
+  onOpen,
+}: {
+  decided: { id: string; title: string }[]
+  onOpen: (id: string) => void
+}) {
+  const mine = followed()
+  const hits = decided.filter((i) => mine.includes(i.id))
+  if (!hits.length) return null
+  return (
+    <div className="mt-3 border-l-2 border-foreground pl-3">
+      <p className="text-caption font-semibold tracking-wide uppercase">
+        Du bevakade
+      </p>
+      {hits.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          onClick={() => onOpen(i.id)}
+          className="mt-1 block text-left text-callout"
+        >
+          <span className="link">{i.title}</span> är beslutat. Se hur det gick →
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* =====================================================================
+ * Layer 2 · Ärende: who wanted what, did they get it, who decided?
+ * ===================================================================== */
+
+function Arende({ c, nav }: { c: Case; nav: Nav }) {
+  const [more, setMore] = useState(false)
+  const [quietOpen, setQuietOpen] = useState(false)
+  const ds = byMargin(c)
+  const voted = new Set(ds.map((d) => d.point.punkt))
+  const quiet = c.points.filter((p) => !voted.has(p.punkt))
+  return (
+    <div className="pb-12">
+      <LayerHeader
+        question={`${c.decided ? `Beslutat ${formatDate(c.decided)}` : "Inte beslutat än"} · ${c.committee}`}
+        title={c.headline ?? c.title}
+      >
+        <Changes c={c} />
+        {c.summary.length > 0 && (
+          <Fold
+            label={more ? "Visa mindre" : "Hela beslutet i korthet"}
+            open={more}
+            onToggle={() => setMore(!more)}
+          />
+        )}
+        {more && (
+          <Unfold className="flex flex-col gap-2 text-callout text-muted-foreground">
+            {c.summary.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+          </Unfold>
+        )}
+      </LayerHeader>
+
+      {ds.length > 0 && (
+        <Section
+          title={
+            ds.length === 1
+              ? "Det här röstade de om"
+              : `De röstade om ${ds.length} saker`
+          }
+          note={ds.length > 1 ? "Jämnast först" : undefined}
+        >
+          {ds.map((d) => (
+            <DemandItem
+              key={d.point.punkt}
+              c={c}
+              d={d}
+              onParty={partyFrom(nav, c)}
+              onOpen={() =>
+                nav.push({ kind: "omrostning", id: c.id, punkt: d.point.punkt })
+              }
+            />
+          ))}
+        </Section>
+      )}
+
+      {quiet.length > 0 && (
+        <Section title="Alla var överens">
+          <Fold
+            label={`${quiet.length} ${quiet.length === 1 ? "punkt" : "punkter"} till, utan omröstning`}
+            open={quietOpen}
+            onToggle={() => setQuietOpen(!quietOpen)}
+          />
+          {quietOpen && (
+            <Unfold>
+              <ul className="text-subhead">
+                {quiet.map((p) => (
+                  <li
+                    key={p.punkt}
+                    className="border-b border-hairline py-2 last:border-0"
+                  >
+                    {p.title}
+                  </li>
+                ))}
+              </ul>
+            </Unfold>
+          )}
+        </Section>
+      )}
+
+      <Section title="Källor">
+        <OpenItem
+          onOpen={() => nav.push({ kind: "kallor", id: c.id })}
+          action="Läs dokumenten hos Riksdagen"
+        >
+          <p className="text-subhead text-muted-foreground">
+            Allt ovan bygger på {c.propositions.length ? "propositionen, " : ""}
+            {c.motionCount} motioner, betänkandet och debatten.
+          </p>
+        </OpenItem>
+      </Section>
+    </div>
+  )
+}
+
+function DemandItem({
+  c,
+  d,
+  onOpen,
+  onParty,
+}: {
+  c: Case
+  d: Asked
+  onOpen: () => void
+  onParty: (parti: string) => void
+}) {
+  const why = c.why.filter((w) => w.punkt === d.point.punkt)[0]
+  const broke = saidVsDid(d)[0]
+  return (
+    <OpenItem onOpen={onOpen} action="Hur röstade varje parti och ledamot">
+      <h3 className="font-heading text-title3 font-semibold">
+        {d.point.title}
+      </h3>
+      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-footnote text-muted-foreground">
+        <Askers d={d} /> ville:
+      </p>
+      <Quote className="mt-1.5 line-clamp-4">{d.text}</Quote>
+      <p className="mt-1 text-caption text-muted-foreground">
+        {d.government
+          ? "Ur regeringens förslag"
+          : d.fromMotion
+            ? quotedFrom(d)
+            : "Ur reservationens motivering"}
+      </p>
+      <div className="mt-3">
+        <Verdict d={d} />
+      </div>
+      <CloseCall p={d.point} />
+      <div className="mt-2">
+        <Sides {...sides(d)} onParty={onParty} />
+      </div>
+      {(why || broke) && (
+        <p className="mt-3 text-subhead">{why?.text ?? broke}</p>
+      )}
+    </OpenItem>
+  )
+}
+
+/* =====================================================================
+ * Layer 3 · Omröstning: the proof. How did everyone vote?
+ * ===================================================================== */
+
+function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
+  const [membersOpen, setMembersOpen] = useState(false)
+  const d = asked(c).find((x) => x.point.punkt === punkt)
+  if (!d) return <Oops error={new Error("Ingen omröstning på den punkten.")} />
+  const p = d.point
+  const res = c.report.reservations.find(
+    (r) => r.nr === p.against?.nr && r.punkt === p.punkt
+  )
+  const committee = committeeLine(p.proposal)
+  const utskott = utskottOf(c.bet)
+  const why = c.why.filter((w) => w.punkt === punkt)
+  const broke = saidVsDid(d)
+  const where = committeeName(utskott ?? "").toLowerCase()
+  const rounds = roundsOf(c, p)
+  const fell = fellFirst(c, p)
+  return (
+    <div className="pb-12">
+      <LayerHeader question="Hur röstade alla?" title={p.title}>
+        <div className="mt-2">
+          <Verdict d={d} />
+        </div>
+        <CloseCall p={p} names />
+      </LayerHeader>
+
+      {rounds.length > 0 && (
+        <Section
+          title="Först röstade kammaren mellan motförslagen"
+          note={rounds.length > 1 ? `${rounds.length} omgångar` : undefined}
+        >
+          <div className="flex flex-col gap-3 pt-1">
+            {rounds.map((r, i) => (
+              <ul key={i} className="text-subhead">
+                {r.options.map((o) => (
+                  <li
+                    key={o.label}
+                    className="flex min-h-9 items-center gap-2 border-b border-hairline"
+                  >
+                    <span className="inline-flex gap-1">
+                      {o.parties.map((x) => (
+                        <PartyChip key={x} code={x} />
+                      ))}
+                    </span>
+                    <span className="flex-1 text-muted-foreground">
+                      {o.label.replace(/^res\./, "Reservation")}
+                    </span>
+                    <span
+                      className={cn(
+                        "tabular-nums",
+                        o.label === r.winner && "font-semibold"
+                      )}
+                    >
+                      {o.votes}
+                    </span>
+                  </li>
+                ))}
+                <li className="pt-1 text-caption text-muted-foreground">
+                  {r.abstained} lade ned. Bara{" "}
+                  {r.winner?.replace(/^res\./, "reservation") ?? "vinnaren"}{" "}
+                  gick vidare till sista omröstningen.
+                </li>
+              </ul>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section
+        title={
+          rounds.length
+            ? "Sedan stod två förslag mot varandra"
+            : "Två förslag stod mot varandra"
+        }
+      >
+        <div className="flex flex-col gap-4 pt-2">
+          <Side
+            title="Förslaget"
+            parties={partiesVoting(p, "Ja")}
+            text={committee}
+            won={p.winner === "utskottet"}
+          />
+          <Side
+            title="Motförslaget"
+            parties={partiesVoting(p, "Nej")}
+            text={res?.quote ? `”${res.quote}”` : "Avslå förslaget."}
+            won={p.winner !== "utskottet"}
+          />
+        </div>
+      </Section>
+
+      <Section title="Kammaren" note="349 platser">
+        <div className="flex justify-center pt-2">
+          <Hemicycle point={p} size={320} />
+        </div>
+      </Section>
+
+      {(why.length > 0 || broke.length > 0) && (
+        <Section title="Därför blev det så">
+          <div className="flex flex-col gap-2 pt-1 text-callout">
+            {why.map((w) => (
+              <p key={w.text}>{w.text}</p>
+            ))}
+            {broke.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+          </div>
+          {why
+            .filter((w) => w.pair)
+            .map((w) => (
+              <OpenRow
+                key={w.text}
+                onOpen={() =>
+                  nav.push({
+                    kind: "parti",
+                    parti: w.pair![0],
+                    utskott,
+                    med: w.pair![1],
+                    from: c.id,
+                  })
+                }
+              >
+                <span className="text-subhead font-medium">
+                  Hur ofta röstar {w.pair![0]} som {w.pair![1]}?
+                </span>
+              </OpenRow>
+            ))}
+        </Section>
+      )}
+
+      <Section title="Partierna" note="Tryck på ett parti">
+        <ul>
+          {[...p.byParty]
+            .filter((b) => b.party !== "-")
+            .sort(
+              (a, b) =>
+                PARTY_ORDER.indexOf(a.party) - PARTY_ORDER.indexOf(b.party)
+            )
+            .map((b) => {
+              const line = partyLine(b)
+              return (
+                <li
+                  key={b.party}
+                  className="flex min-h-11 items-center gap-2 border-b border-hairline text-subhead last:border-0"
+                >
+                  <button
+                    type="button"
+                    title={`Vilka röstar ${b.party} med i ${where}?`}
+                    onClick={() =>
+                      nav.push({
+                        kind: "parti",
+                        parti: b.party,
+                        utskott,
+                        from: c.id,
+                      })
+                    }
+                    className="rounded-sm transition duration-fast hover:ring-1 hover:ring-foreground/40"
+                  >
+                    <PartyChip code={b.party} />
+                  </button>
+                  <span className="flex-1">
+                    {line === "Ja"
+                      ? "för förslaget"
+                      : line === "Nej"
+                        ? "för motförslaget"
+                        : line === "Avstår"
+                          ? fell.has(b.party)
+                            ? `lade ned: ${fell.get(b.party)!.replace(/^res\./, "egen reservation")} föll i första omgången`
+                            : "lade ned"
+                          : "—"}
+                  </span>
+                  <span className="text-caption text-muted-foreground tabular-nums">
+                    {b.Frånvarande > 0 ? `${b.Frånvarande} borta` : "alla där"}
+                  </span>
+                </li>
+              )
+            })}
+        </ul>
+      </Section>
+
+      {p.voteId && (
+        <Section title="Ledamöterna">
+          <Fold
+            label="Hur var och en av de 349 röstade"
+            open={membersOpen}
+            onToggle={() => setMembersOpen(!membersOpen)}
+          />
+          {membersOpen && (
+            <Unfold>
+              <VoteMembers voteId={p.voteId} />
+            </Unfold>
+          )}
+        </Section>
+      )}
+    </div>
+  )
+}
+
+/**
+ * What the committee's side stood for, in one line: its own words when it
+ * says something, else what it did with the bill and the motions.
+ */
+function committeeLine(proposal: string): string {
+  const { prose, yes, no, government } = parseProposal(proposal)
+  if (prose[0]) return lead(prose[0])[0] ?? prose[0]
+  if (government) return "Ja till regeringens förslag."
+  const who = (refs: typeof no) =>
+    andList(seated(refs.flatMap((r) => r.parties)))
+  if (yes.length) return `Ja, delvis, till motioner från ${who(yes)}.`
+  if (no.length) return `Nej till motionerna från ${who(no)}.`
+  return lead(proposal)[0] ?? proposal
+}
+
+/** One side of the vote. The winner gets the heavier rule. */
+function Side({
+  title,
+  parties,
+  text,
+  won,
+}: {
+  title: string
+  parties: string[]
+  text: string
+  won: boolean
+}) {
+  return (
+    <div>
+      <p className="flex flex-wrap items-center gap-1.5 text-footnote font-semibold">
+        {title}
+        {parties.map((x) => (
+          <PartyChip key={x} code={x} size="sm" />
+        ))}
+        {won && (
+          <span className="ml-auto text-caption font-semibold tracking-[0.08em] text-vote-ja uppercase">
+            Vann
+          </span>
+        )}
+      </p>
+      <Quote className={cn("mt-1.5", !won && "text-muted-foreground")}>
+        {text}
+      </Quote>
+    </div>
+  )
+}
+
+/* =====================================================================
+ * Layer 4 · Parti: who does this party vote with? Never a tab.
+ * ===================================================================== */
+
+function Parti({
+  s,
+  nav,
+}: {
+  s: Extract<Screen, { kind: "parti" }>
+  nav: Nav
+}) {
+  const q = useQuery({
+    queryKey: ["flow", "party", s.parti, s.utskott],
+    queryFn: () =>
+      get(
+        `/v1/party/${encodeURIComponent(s.parti)}${s.utskott ? `?utskott=${s.utskott}` : ""}`,
+        (x) => V1Party.parse(x)
+      ),
+  })
+  const [open, setOpen] = useState<string | null>(s.med ?? null)
+  const where = s.utskott
+    ? committeeName(s.utskott).toLowerCase()
+    : "alla utskott"
+  if (q.isPending) return <Wait />
+  if (q.isError) return <Oops error={q.error} />
+  const order = (p: string) => (p === s.med ? -1 : PARTY_ORDER.indexOf(p))
+  const partners = [...q.data.partners].sort(
+    (a, b) => order(a.party) - order(b.party)
+  )
+  return (
+    <div className="pb-12">
+      <LayerHeader
+        question={`Vilka röstar ${s.parti} med?`}
+        title={party(s.parti).name}
+      >
+        <p className="mt-2 text-callout text-muted-foreground">
+          I {where}, när partierna inte var överens: hur ofta {s.parti} röstade
+          som vart och ett av de andra.
+        </p>
+      </LayerHeader>
+      <Section title="Röstade lika" note="Andel av omstridda omröstningar">
+        {partners.map((p) => {
+          const pct = Math.round((100 * p.same) / p.votes)
+          const isOpen = open === p.party
+          return (
+            <div
+              key={p.party}
+              className="border-b border-hairline last:border-0"
+            >
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : p.party)}
+                aria-expanded={isOpen}
+                className="flex min-h-12 w-full items-center gap-3 py-2 text-left"
+              >
+                <span className="w-12 shrink-0">
+                  <PartyChip code={p.party} />
+                </span>
+                <span className="block h-1 flex-1 bg-muted">
+                  <span
+                    className="block h-full bg-foreground"
+                    style={{ width: `${pct}%` }}
+                  />
+                </span>
+                <span className="w-10 text-right text-subhead font-semibold tabular-nums">
+                  {pct} %
+                </span>
+                {isOpen ? (
+                  <MinusIcon className="size-4" />
+                ) : (
+                  <PlusIcon className="size-4" />
+                )}
+              </button>
+              {isOpen && (
+                <Unfold className="pb-2">
+                  <p className="text-footnote text-muted-foreground">
+                    Lika i {p.same} av {p.votes}. De senaste:
+                  </p>
+                  {p.recent.map((v) => (
+                    <OpenRow
+                      key={v.dokId + v.punkt}
+                      onOpen={() => nav.push({ kind: "arende", id: v.dokId })}
+                    >
+                      <span className="flex items-baseline gap-2">
+                        <span
+                          className={cn(
+                            "w-10 shrink-0 text-caption font-semibold",
+                            !v.same && "text-muted-foreground"
+                          )}
+                        >
+                          {v.same ? "Lika" : "Olika"}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-subhead">
+                          {v.title ?? v.beteckning}
+                        </span>
+                        {v.date && (
+                          <span className="shrink-0 text-caption text-muted-foreground">
+                            {dated(v.date)}
+                          </span>
+                        )}
+                      </span>
+                    </OpenRow>
+                  ))}
+                </Unfold>
+              )}
+            </div>
+          )
+        })}
+      </Section>
+    </div>
+  )
+}
+
+/* =====================================================================
+ * Källor: the log, as a plain list of what happened, each to Riksdagen.
+ * ===================================================================== */
+
+function Kallor({ c }: { c: Case }) {
+  const rows: { title: string; detail: string; href?: string }[] = [
+    ...c.propositions.map((p) => ({
+      title: `Propositionen ${p.nr}`,
+      detail: `${p.title} · ${dated(p.date)}`,
+      href: `https://www.riksdagen.se/sv/dokument-och-lagar/dokument/proposition/_${p.id}/`,
+    })),
+    ...(c.motionCount
+      ? [
+          {
+            title: `${c.motionCount} motioner`,
+            detail: `Från ${andList(c.motionParties)}`,
+          },
+        ]
+      : []),
+    {
+      title: `Betänkande ${c.bet}`,
+      detail: `${c.committee} · ${dated(c.report.date)}`,
+      href: reportUrl(c.id),
+    },
+    ...(c.debate
+      ? [
+          {
+            title: "Debatten i kammaren",
+            detail: `${c.debate.messages.length} anföranden · ${dated(c.debate.date)}`,
+          },
+        ]
+      : []),
+    ...(c.decided
+      ? [
+          {
+            title: "Beslutet",
+            detail: `${c.decision ?? "Kammaren beslutade."} · ${dated(c.decided)}`,
+          },
+        ]
+      : []),
+  ]
+  return (
+    <div className="pb-12">
+      <LayerHeader question="Var kommer det ifrån?" title="Källor">
+        <p className="mt-2 text-callout text-muted-foreground">
+          Allt som ledde fram till beslutet, i ordning. ↗ öppnar dokumentet hos
+          Riksdagen.
+        </p>
+      </LayerHeader>
+      <Section title="I ordning">
+        <ol>
+          {rows.map((r, n) => (
+            <li
+              key={r.title}
+              className="flex gap-3 border-b border-hairline py-3 last:border-0"
+            >
+              <span className="w-5 shrink-0 font-heading text-headline text-muted-foreground tabular-nums">
+                {n + 1}
+              </span>
+              {r.href ? (
+                <a
+                  href={r.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex flex-1 items-start gap-2"
+                >
+                  <span className="flex-1">
+                    <span className="block text-subhead font-semibold underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
+                      {r.title}
+                    </span>
+                    <span className="block text-footnote text-muted-foreground">
+                      {r.detail}
+                    </span>
+                  </span>
+                  <ArrowUpRightIcon className="mt-0.5 size-4" />
+                </a>
+              ) : (
+                <span className="flex-1">
+                  <span className="block text-subhead font-semibold">
+                    {r.title}
+                  </span>
+                  <span className="block text-footnote text-muted-foreground">
+                    {r.detail}
+                  </span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Section>
+    </div>
+  )
+}
