@@ -248,9 +248,4 @@ export function PartyQuote({
 }
 
 /** Drop the boilerplate opening ("Vi anser att", "Jag menar att") so the claim leads. */
-export const trimQuote = (q: string) => {
-  const t = q
-    .replace(/^(Vi|Jag) (anser|menar|vill|efterlyser|konstaterar)( därför| därmed)? att /, "")
-    .replace(/[.”"]*$/, ".")
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
+export { trimQuote } from "@/features/v2/model"

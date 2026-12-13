@@ -29,8 +29,8 @@ import { MotionVerdicts, PartyQuote, trimQuote } from "./text-parts"
 
 /* ---------- Shared ---------- */
 
-export const votedPoints = (c: Case) =>
-  c.points.filter((p) => p.voted && (p.totals.Ja ?? 0) + (p.totals.Nej ?? 0) > 0)
+import { votedPoints } from "@/features/v2/model"
+export { votedPoints }
 
 /** The point worth opening first: the closest vote that had a reservation. */
 export function focusPoint(c: Case): CasePoint | undefined {
