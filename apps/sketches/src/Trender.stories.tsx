@@ -2,6 +2,8 @@ import { useState } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { TREND_TERMS } from "@workspace/shared"
 
+import { LayerBody } from "@/components/system"
+
 import { Board, Phone } from "./kit"
 import { Berattelse, Pulsen, Tidslinje, VemDriver } from "./trender"
 
@@ -56,24 +58,31 @@ export const AllaRiktningar: StoryObj<Args> = {
 /** A and B joined: tap a trend in the list to open it. */
 function Clickable() {
   const [open, setOpen] = useState<string | null>(null)
+  const [dir, setDir] = useState<"deeper" | "back" | null>(null)
+  const go = (id: string | null) => {
+    setDir(id ? "deeper" : "back")
+    setOpen(id)
+  }
   return (
     <Phone label="Pulsen → Tidslinje">
-      <Scroll>
-        {open ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setOpen(null)}
-              className="mx-5 mt-3 min-h-9 text-subhead font-medium"
-            >
-              ← Trender
-            </button>
-            <Tidslinje id={open} />
-          </>
-        ) : (
-          <Pulsen onOpen={setOpen} />
-        )}
-      </Scroll>
+      <div className="flex h-[800px] flex-col">
+        <LayerBody key={open ?? "list"} direction={dir}>
+          {open ? (
+            <>
+              <button
+                type="button"
+                onClick={() => go(null)}
+                className="mx-5 mt-3 min-h-9 text-subhead font-medium"
+              >
+                ← Trender
+              </button>
+              <Tidslinje id={open} />
+            </>
+          ) : (
+            <Pulsen onOpen={go} />
+          )}
+        </LayerBody>
+      </div>
     </Phone>
   )
 }

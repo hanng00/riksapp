@@ -5,7 +5,13 @@
  * is attention, not opinion; where a party stands shows in its votes, so
  * every trend leads to its decisions.
  */
-import { useState, type ReactNode } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { useQuery } from "@tanstack/react-query"
 import { GavelIcon } from "lucide-react"
 import { Case, type TrendItem, type TrendSummary } from "@workspace/shared"
@@ -113,6 +119,53 @@ function Waiting<T>({
   return <>{children(q.data as T)}</>
 }
 
+/* ---------- Motion ---------- */
+
+/**
+ * Small motion, all of it saying something: bars grow from the baseline
+ * (the count is building up), rows rise in one after another (a list, read
+ * top down), dots swell (a share), the timeline draws downwards (time goes
+ * on). Ease-out, under 700 ms, staggered by a few ms; none of it when the
+ * reader asks for reduced motion.
+ */
+const MOTION_CSS = `
+@keyframes tr-grow-y { from { transform: scaleY(0) } }
+@keyframes tr-grow-x { from { transform: scaleX(0) } }
+@keyframes tr-rise { from { opacity: 0; transform: translateY(8px) } }
+@keyframes tr-pop { 0% { opacity: 0; transform: scale(.2) } 70% { transform: scale(1.12) } }
+@keyframes tr-draw { from { transform: scaleY(0) } }
+.tr-grow-y { transform-origin: bottom; transform-box: fill-box; animation: tr-grow-y 650ms cubic-bezier(.22,1,.36,1) both }
+.tr-grow-x { transform-origin: left; animation: tr-grow-x 600ms cubic-bezier(.22,1,.36,1) both }
+.tr-rise { animation: tr-rise 420ms cubic-bezier(.22,1,.36,1) both }
+.tr-pop { animation: tr-pop 420ms cubic-bezier(.22,1,.36,1) both }
+.tr-draw { transform-origin: top; animation: tr-draw 900ms cubic-bezier(.22,1,.36,1) both }
+.tr-width { transition: width 500ms cubic-bezier(.22,1,.36,1) }
+@media (prefers-reduced-motion: reduce) {
+  .tr-grow-y, .tr-grow-x, .tr-rise, .tr-pop, .tr-draw { animation: none }
+  .tr-width { transition: none }
+}`
+const Motion = () => <style>{MOTION_CSS}</style>
+const delay = (ms: number) => ({ animationDelay: `${Math.round(ms)}ms` })
+
+/** A number that counts up to itself once, as the chart grows. */
+function useCountUp(to: number, ms = 700) {
+  const [n, setN] = useState(to)
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms)
+      setN(Math.round(to * (1 - (1 - k) ** 3)))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [to, ms])
+  return n
+}
+const CountUp = ({ to }: { to: number }) => <>{useCountUp(to)}</>
+
 /* ---------- Pieces ---------- */
 
 /** Bars per month, thin: the shape is the point, not the numbers. */
@@ -134,6 +187,8 @@ function Spark({
         return (
           <rect
             key={m.month}
+            className="tr-grow-y"
+            style={delay(120 + i * 7)}
             x={i * w}
             y={height - h}
             width={Math.max(1, w - 0.6)}
@@ -159,23 +214,40 @@ function Toggle<T extends string>({
   value: T
   onChange: (v: T) => void
 }) {
+  // One underline that slides to the chosen option, so the eye follows it.
+  const refs = useRef(new Map<T, HTMLButtonElement>())
+  const [bar, setBar] = useState<{ left: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = refs.current.get(value)
+    if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth })
+  }, [value])
   return (
-    <div className="flex gap-3 text-footnote">
+    <div className="relative flex gap-3 text-footnote">
       {options.map(([v, label]) => (
         <button
           key={v}
+          ref={(el) => {
+            if (el) refs.current.set(v, el)
+          }}
           type="button"
           onClick={() => onChange(v)}
           className={cn(
-            "min-h-9 border-b-2",
+            "min-h-9 transition-colors duration-200",
             v === value
-              ? "border-foreground font-semibold"
-              : "border-transparent text-muted-foreground"
+              ? "font-semibold text-foreground"
+              : "text-muted-foreground hover:text-foreground"
           )}
         >
           {label}
         </button>
       ))}
+      {bar && (
+        <span
+          aria-hidden
+          className="absolute bottom-0 h-0.5 bg-foreground transition-[left,width] duration-300 ease-out motion-reduce:transition-none"
+          style={bar}
+        />
+      )}
     </div>
   )
 }
@@ -203,6 +275,7 @@ export function Pulsen({ onOpen }: { onOpen?: (id: string) => void }) {
         )
         return (
           <div className="pb-10">
+            <Motion />
             <LayerHeader question="Vad pratar riksdagen om?" title="Trender">
               <div className="mt-3">
                 <Toggle
@@ -217,43 +290,53 @@ export function Pulsen({ onOpen }: { onOpen?: (id: string) => void }) {
               </div>
             </LayerHeader>
             <Section title="Ämnen" note="Staplar per månad, 2022 → nu">
-              {sorted.map((s) => {
+              {sorted.map((s, i) => {
                 const c = change(s)
                 return (
-                  <OpenRow key={s.id} onOpen={() => onOpen?.(s.id)}>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-heading text-headline">
-                        {s.label}
+                  <div
+                    key={`${sort}-${s.id}`}
+                    className="tr-rise"
+                    style={delay(i * 35)}
+                  >
+                    <OpenRow onOpen={() => onOpen?.(s.id)}>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="font-heading text-headline">
+                          {s.label}
+                        </span>
+                        <span className="text-caption text-muted-foreground tabular-nums">
+                          {year(s)} senaste året
+                          {before(s) > 0 && (
+                            <>
+                              {" · "}
+                              <span
+                                className={cn(
+                                  Math.abs(c) >= 0.25 && "font-semibold",
+                                  Math.abs(c) >= 0.25 &&
+                                    (c > 0 ? "text-foreground" : "")
+                                )}
+                              >
+                                {c > 0 ? "↑" : "↓"}{" "}
+                                {Math.abs(Math.round(c * 100))} %
+                              </span>
+                            </>
+                          )}
+                        </span>
+                        <span className="mt-1 flex gap-1">
+                          {s.byParty
+                            .filter((p) => p.party !== "Regeringen")
+                            .slice(0, 3)
+                            .map((p) => (
+                              <PartyChip
+                                key={p.party}
+                                code={p.party}
+                                size="sm"
+                              />
+                            ))}
+                        </span>
                       </span>
-                      <span className="text-caption text-muted-foreground tabular-nums">
-                        {year(s)} senaste året
-                        {before(s) > 0 && (
-                          <>
-                            {" · "}
-                            <span
-                              className={cn(
-                                Math.abs(c) >= 0.25 && "font-semibold",
-                                Math.abs(c) >= 0.25 &&
-                                  (c > 0 ? "text-foreground" : "")
-                              )}
-                            >
-                              {c > 0 ? "↑" : "↓"}{" "}
-                              {Math.abs(Math.round(c * 100))} %
-                            </span>
-                          </>
-                        )}
-                      </span>
-                      <span className="mt-1 flex gap-1">
-                        {s.byParty
-                          .filter((p) => p.party !== "Regeringen")
-                          .slice(0, 3)
-                          .map((p) => (
-                            <PartyChip key={p.party} code={p.party} size="sm" />
-                          ))}
-                      </span>
-                    </span>
-                    <Spark s={s} />
-                  </OpenRow>
+                      <Spark s={s} />
+                    </OpenRow>
+                  </div>
                 )
               })}
             </Section>
@@ -273,6 +356,7 @@ export function Tidslinje({ id }: { id: string }) {
   const q = useDetail(id)
   const o = useOverview()
   const [by, setBy] = useState<"andel" | "antal">("andel")
+  const [hover, setHover] = useState<string | null>(null)
   return (
     <Waiting q={q}>
       {({ summary: s, items }) => {
@@ -289,10 +373,11 @@ export function Tidslinje({ id }: { id: string }) {
         const top = Math.max(1e-9, ...parties.map(val))
         return (
           <div className="pb-10">
+            <Motion />
             <LayerHeader question="Hur mycket pratas det om?" title={s.label}>
               <p className="mt-2 text-callout text-muted-foreground">
-                {s.total} dokument sedan hösten 2022, varav {decisions.length}{" "}
-                beslut.
+                <CountUp to={s.total} /> dokument sedan hösten 2022, varav{" "}
+                {decisions.length} beslut.
               </p>
             </LayerHeader>
 
@@ -300,25 +385,34 @@ export function Tidslinje({ id }: { id: string }) {
               <div
                 className="mt-3 flex items-end gap-[3px]"
                 style={{ height: 144 }}
+                onMouseLeave={() => setHover(null)}
               >
-                {qs.map((x) => (
+                {qs.map((x, i) => (
                   <div
                     key={x.q}
-                    title={`${x.q}: ${x.n}`}
-                    className="flex flex-1 flex-col-reverse"
-                    style={{ height: `${(100 * x.n) / max}%` }}
+                    onMouseEnter={() => setHover(x.q)}
+                    className="tr-grow-y flex h-full flex-1 cursor-default flex-col justify-end transition-opacity duration-200"
+                    style={{
+                      ...delay(i * 30),
+                      opacity: hover && hover !== x.q ? 0.3 : 1,
+                    }}
                   >
-                    {(["mot", "fr", "ip", "prop", "bet"] as const).map((k) =>
-                      x.byKind[k] ? (
-                        <div
-                          key={k}
-                          style={{
-                            flexGrow: x.byKind[k],
-                            background: KIND_TONE[k],
-                          }}
-                        />
-                      ) : null
-                    )}
+                    <div
+                      className="flex flex-col-reverse"
+                      style={{ height: `${(100 * x.n) / max}%` }}
+                    >
+                      {(["mot", "fr", "ip", "prop", "bet"] as const).map((k) =>
+                        x.byKind[k] ? (
+                          <div
+                            key={k}
+                            style={{
+                              flexGrow: x.byKind[k],
+                              background: KIND_TONE[k],
+                            }}
+                          />
+                        ) : null
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -333,7 +427,8 @@ export function Tidslinje({ id }: { id: string }) {
                     <div key={x.q} className="flex flex-1 justify-center">
                       {d.length > 0 && (
                         <GavelIcon
-                          className="size-3 text-vote-nej"
+                          className="tr-pop size-3 text-vote-nej"
+                          style={delay(200 + qs.length * 30)}
                           aria-label={`${d.length} beslut`}
                         />
                       )}
@@ -342,8 +437,26 @@ export function Tidslinje({ id }: { id: string }) {
                 })}
               </div>
               <div className="mt-1 flex justify-between text-caption text-muted-foreground tabular-nums">
-                <span>{qs[0]?.q}</span>
-                <span>{qs.at(-1)?.q}</span>
+                {hover ? (
+                  <span key={hover} className="tr-rise text-foreground">
+                    {(() => {
+                      const x = qs.find((y) => y.q === hover)!
+                      const kinds = (
+                        ["mot", "fr", "ip", "prop", "bet"] as const
+                      )
+                        .filter((k) => x.byKind[k])
+                        .map(
+                          (k) => `${x.byKind[k]} ${KIND_NAME[k].toLowerCase()}`
+                        )
+                      return `${x.q}: ${x.n} dokument${kinds.length ? ` (${kinds.join(", ")})` : ""}`
+                    })()}
+                  </span>
+                ) : (
+                  <>
+                    <span>{qs[0]?.q}</span>
+                    <span>{qs.at(-1)?.q}</span>
+                  </>
+                )}
               </div>
               <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
                 {(["mot", "fr", "ip", "prop", "bet"] as const).map((k) => (
@@ -377,18 +490,20 @@ export function Tidslinje({ id }: { id: string }) {
               <ul className="mt-2">
                 {[...parties]
                   .sort((a, b) => val(b) - val(a))
-                  .map((x) => (
+                  .map((x, i) => (
                     <li
                       key={x.p}
-                      className="flex min-h-9 items-center gap-2 text-subhead"
+                      className="tr-rise flex min-h-9 items-center gap-2 text-subhead"
+                      style={delay(i * 40)}
                     >
                       <span className="w-10">
                         <PartyChip code={x.p} size="sm" />
                       </span>
                       <span className="h-2.5 flex-1">
                         <span
-                          className="block h-full"
+                          className="tr-grow-x tr-width block h-full"
                           style={{
+                            ...delay(150 + i * 40),
                             width: `${(100 * val(x)) / top}%`,
                             background: party(x.p).color,
                           }}
@@ -404,8 +519,10 @@ export function Tidslinje({ id }: { id: string }) {
 
             {decisions.length > 0 && (
               <Section title="Besluten" note="Där partierna visade var de står">
-                {decisions.slice(0, 5).map((d) => (
-                  <Decision key={d.id} item={d} />
+                {decisions.slice(0, 5).map((d, i) => (
+                  <div key={d.id} className="tr-rise" style={delay(i * 60)}>
+                    <Decision item={d} />
+                  </div>
                 ))}
               </Section>
             )}
@@ -414,8 +531,10 @@ export function Tidslinje({ id }: { id: string }) {
               {items
                 .filter((i) => i.kind !== "bet")
                 .slice(0, 6)
-                .map((i) => (
-                  <Doc key={i.id} i={i} />
+                .map((i, n) => (
+                  <div key={i.id} className="tr-rise" style={delay(n * 40)}>
+                    <Doc i={i} />
+                  </div>
                 ))}
             </Section>
             <Truth />
@@ -494,12 +613,15 @@ function Decision({ item }: { item: TrendItem }) {
 
 export function VemDriver() {
   const q = useOverview()
+  // The row under the pointer stays; the others step back.
+  const [row, setRow] = useState<string | null>(null)
   return (
     <Waiting q={q}>
       {({ terms, partyTotals }) => {
         const rows = [...terms].sort((a, b) => b.total - a.total)
         return (
           <div className="pb-10">
+            <Motion />
             <LayerHeader question="Vem driver vad?" title="Partiernas ämnen">
               <p className="mt-2 text-callout text-muted-foreground">
                 Ju större prick, desto större del av partiets egna motioner och
@@ -521,7 +643,8 @@ export function VemDriver() {
                     {p}
                   </span>
                 ))}
-                {rows.map((s) => {
+                {rows.map((s, ri) => {
+                  const dim = row && row !== s.id ? "opacity-30" : ""
                   const share = PARTIES.map((p) =>
                     perMille(
                       s.byParty.find((x) => x.party === p)?.n ?? 0,
@@ -532,7 +655,12 @@ export function VemDriver() {
                   return [
                     <span
                       key={s.id}
-                      className="truncate border-t border-hairline py-2 pr-2 text-footnote"
+                      onMouseEnter={() => setRow(s.id)}
+                      onMouseLeave={() => setRow(null)}
+                      className={cn(
+                        "truncate border-t border-hairline py-2 pr-2 text-footnote transition-opacity duration-200",
+                        dim
+                      )}
                     >
                       {s.label}
                     </span>,
@@ -542,12 +670,18 @@ export function VemDriver() {
                         <span
                           key={`${s.id}-${p}`}
                           title={`${p}: ${share[i]!.toFixed(1)} ‰`}
-                          className="flex h-full items-center justify-center border-t border-hairline"
+                          onMouseEnter={() => setRow(s.id)}
+                          onMouseLeave={() => setRow(null)}
+                          className={cn(
+                            "flex h-full items-center justify-center border-t border-hairline transition-opacity duration-200",
+                            dim
+                          )}
                         >
                           {r > 0 && (
                             <span
-                              className="rounded-full"
+                              className="tr-pop rounded-full"
                               style={{
+                                ...delay(ri * 35 + i * 20),
                                 width: `${4 + 16 * Math.sqrt(r)}px`,
                                 height: `${4 + 16 * Math.sqrt(r)}px`,
                                 background: party(p).color,
@@ -644,19 +778,31 @@ export function Berattelse({ id }: { id: string }) {
         beats.sort((a, b) => a.date.localeCompare(b.date))
         return (
           <div className="pb-10">
+            <Motion />
             <LayerHeader question="Hur har det gått?" title={s.label}>
               <p className="mt-2 text-callout text-muted-foreground">
                 Från första motionen till besluten, i ordning.
               </p>
             </LayerHeader>
-            <ol className="mx-5 mt-6 border-l border-foreground">
+            <ol className="relative mx-5 mt-6">
+              {/* Time goes on: the line draws down as the beats arrive. */}
+              <span
+                aria-hidden
+                className="tr-draw absolute inset-y-0 left-0 w-px bg-foreground"
+                style={{ animationDuration: `${300 + beats.length * 160}ms` }}
+              />
               {beats.map((b, i) => (
-                <li key={i} className="relative pb-5 pl-4">
+                <li
+                  key={i}
+                  className="tr-rise relative pb-5 pl-4"
+                  style={delay(120 + i * 160)}
+                >
                   <span
                     className={cn(
-                      "absolute top-1.5 -left-[5px] size-2.5 rounded-full",
+                      "tr-pop absolute top-1.5 -left-[4.5px] size-2.5 rounded-full",
                       b.strong ? "bg-vote-nej" : "bg-foreground"
                     )}
+                    style={delay(120 + i * 160)}
                   />
                   <p className="text-caption font-semibold tracking-[0.06em] text-muted-foreground uppercase tabular-nums">
                     {b.date.slice(0, 7)}
