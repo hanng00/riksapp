@@ -11,7 +11,7 @@
  * So: find which side wanted to say yes to something, find the motions that
  * side would grant, and quote the first of their demands.
  */
-import type { DocumentRows } from "@workspace/domain"
+import { fullChamber, voteMargin, type DocumentRows } from "@workspace/domain"
 
 import { reportParagraphs } from "./insights.ts"
 
@@ -235,6 +235,13 @@ export function closeCall(p: {
   totals: Partial<Record<Choice, number>>
   notes: string[]
   winner: string | null
+  byParty?: {
+    party: string
+    Ja: number
+    Nej: number
+    Avstår: number
+    Frånvarande: number
+  }[]
 }) {
   const ja = p.totals.Ja ?? 0
   const nej = p.totals.Nej ?? 0
@@ -246,10 +253,18 @@ export function closeCall(p: {
   }
   const side = (a: number, b: number) => (a > b ? "Ja" : b > a ? "Nej" : "lika")
   const away = p.totals.Frånvarande ?? 0
+  const parties = (p.byParty ?? []).map((b) => ({ parti: b.party, ...b }))
+  // With everyone in their seat, absentees voting with their party: the
+  // parties pair off absences (kvittning), so these usually cancel out.
+  const full = parties.length ? fullChamber(p.totals, parties) : null
   return {
     margin: Math.abs(ja - nej),
     away,
-    awayCouldChange: away > Math.abs(ja - nej),
+    awayCouldChange: voteMargin(p.totals, parties).absentCouldChange,
+    full,
+    /** The absentees were paired: as many from each side, near enough. */
+    paired:
+      !!full && away > 0 && Math.abs(full.Ja - full.Nej - (ja - nej)) <= 1,
     wrong,
     meant,
     /** Had everyone pressed what they meant, would the other side have won? */

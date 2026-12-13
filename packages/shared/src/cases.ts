@@ -8,6 +8,7 @@ import {
   decodeEntities,
   htmlParagraphs,
   partyLine,
+  voteMargin,
   splitRole,
   type DocumentRows,
   type DokIntressentRow,
@@ -258,7 +259,11 @@ export function casePoints(
       margin: vote
         ? {
             margin: vote.fact.margin,
-            absentCouldChange: vote.fact.absentCouldChange,
+            // Read from the parties, not the stored flag: paired absences
+            // (kvittning) cancel out, which facts loaded before knew nothing of.
+            absentCouldChange: vote.parties.length
+              ? voteMargin(counts(vote.fact), vote.parties).absentCouldChange
+              : vote.fact.absentCouldChange,
           }
         : null,
       byParty: (vote?.parties ?? []).map((v) => ({

@@ -4,6 +4,7 @@
  */
 import {
   agreementRows,
+  voteMargin,
   ALL_SCOPE,
   contestedVotes,
   type DeviationRow,
@@ -178,7 +179,9 @@ export function toVoteDetail(v: {
     id: votering_id,
     totals,
     margin,
-    absentCouldChange,
+    absentCouldChange: v.parties.length
+      ? voteMargin(totals, v.parties).absentCouldChange
+      : absentCouldChange,
     parties: [...v.parties]
       .sort((a, b) => Number(broke.has(b.parti)) - Number(broke.has(a.parti)))
       .map((p) => ({
