@@ -103,7 +103,19 @@ export function FlowPhone({ start, label }: { start: Screen; label?: string }) {
   const [stack, setStack] = useState<Screen[]>([start])
   const top = stack.at(-1)!
   const parent = stack.at(-2)
-  const nav: Nav = { push: (s) => setStack([...stack, s]) }
+  // Deeper slides in from the right, back from the left: the motion says
+  // which way through the layers you went. Short, and off for reduced motion.
+  const [dir, setDir] = useState<"in" | "out" | null>(null)
+  const nav: Nav = {
+    push: (s) => {
+      setDir("in")
+      setStack([...stack, s])
+    },
+  }
+  const pop = () => {
+    setDir("out")
+    setStack(stack.slice(0, -1))
+  }
   return (
     <Phone label={label}>
       <div className="flex h-[800px] flex-col bg-[#f2f1ee]">
@@ -112,7 +124,7 @@ export function FlowPhone({ start, label }: { start: Screen; label?: string }) {
             {parent ? (
               <button
                 type="button"
-                onClick={() => setStack(stack.slice(0, -1))}
+                onClick={pop}
                 className="flex items-center text-primary"
               >
                 <ChevronLeftIcon className="size-6" />
@@ -131,7 +143,8 @@ export function FlowPhone({ start, label }: { start: Screen; label?: string }) {
                 {i > 0 && <ChevronRightIcon className="size-3" />}
                 <span
                   className={cn(
-                    i === stack.length - 1 && "font-semibold text-foreground"
+                    i === stack.length - 1 &&
+                      "font-semibold text-foreground motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0"
                   )}
                 >
                   {LAYER[x.kind]}
@@ -140,7 +153,16 @@ export function FlowPhone({ start, label }: { start: Screen; label?: string }) {
             ))}
           </ol>
         </div>
-        <div key={stack.length} className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          key={stack.length}
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto motion-safe:animate-in motion-safe:duration-300 motion-safe:ease-out",
+            dir === "in" &&
+              "motion-safe:fade-in-0 motion-safe:slide-in-from-right-8",
+            dir === "out" &&
+              "motion-safe:fade-in-0 motion-safe:slide-in-from-left-8"
+          )}
+        >
           <ScreenView s={top} nav={nav} />
         </div>
       </div>
@@ -240,7 +262,7 @@ function OpenCard({
     <button
       type="button"
       onClick={onOpen}
-      className="group w-full rounded-2xl bg-white text-left shadow-[0_1px_2px_rgb(0_0_0/0.08)] transition active:scale-[0.99]"
+      className="group w-full rounded-2xl bg-white text-left shadow-[0_1px_2px_rgb(0_0_0/0.08)] transition duration-150 hover:shadow-[0_2px_8px_rgb(0_0_0/0.10)] active:scale-[0.985]"
     >
       <div className="px-4 pt-3.5 pb-3">{children}</div>
       <div className="flex items-center justify-between border-t border-black/5 px-4 py-2.5 text-[14px] font-medium text-primary">
@@ -263,7 +285,7 @@ function OpenRow({
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-2 border-b border-black/5 px-4 py-2.5 text-left last:border-0"
+      className="flex w-full items-center gap-2 border-b border-black/5 px-4 py-2.5 text-left transition-colors duration-150 last:border-0 hover:bg-black/[0.02] active:bg-black/[0.05]"
     >
       <span className="min-w-0 flex-1">{children}</span>
       <ChevronRightIcon className="size-4 shrink-0 text-primary" />
@@ -441,7 +463,7 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
             onToggle={() => setQuietOpen(!quietOpen)}
           />
           {quietOpen && (
-            <div className="mx-3 overflow-hidden rounded-2xl bg-white">
+            <div className="mx-3 overflow-hidden rounded-2xl bg-white motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
               {quiet.map(({ i, c }) => (
                 <OpenRow
                   key={i.id}
@@ -465,7 +487,7 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
             onToggle={() => setSoonOpen(!soonOpen)}
           />
           {soonOpen && (
-            <ul className="px-5">
+            <ul className="px-5 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
               {soon.map((i) => (
                 <li
                   key={i.id}
@@ -573,7 +595,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
             onToggle={() => setQuietOpen(!quietOpen)}
           />
           {quietOpen && (
-            <ul className="px-5 text-[14px]">
+            <ul className="px-5 text-[14px] motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
               {quiet.map((p) => (
                 <li
                   key={p.punkt}
@@ -786,7 +808,7 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
             onToggle={() => setMembersOpen(!membersOpen)}
           />
           {membersOpen && (
-            <div className="px-5">
+            <div className="px-5 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
               <VoteMembers voteId={p.voteId} />
             </div>
           )}
@@ -904,7 +926,7 @@ function Parti({
               />
             </button>
             {open === p.party && (
-              <div className="border-t border-black/5 bg-[#faf9f7]">
+              <div className="border-t border-black/5 bg-[#faf9f7] motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
                 {p.recent.map((v) => (
                   <OpenRow
                     key={v.dokId + v.punkt}
