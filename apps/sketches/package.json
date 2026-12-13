@@ -1,0 +1,31 @@
+{
+  "name": "sketches",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "description": "Design sketches of RiksApp screens as Storybook stories, built from the app's real components and real case data.",
+  "scripts": {
+    "storybook": "storybook dev -p 6007",
+    "build-storybook": "storybook build"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "@workspace/shared": "workspace:*",
+    "@workspace/ui": "workspace:*",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@tanstack/react-router": "^1.171.0"
+  },
+  "devDependencies": {
+    "@storybook/react-vite": "^11",
+    "@tailwindcss/vite": "^4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
+    "storybook": "^11",
+    "tailwindcss": "^4",
+    "typescript": "~6.0.2",
+    "vite": "^8"
+  }
+}
