@@ -18,7 +18,7 @@ import type { CasePoint } from "./schemas.ts"
 const SOFT_HYPHEN = /­/g
 
 /** A betänkande's HTML → its paragraphs as plain text, in order. */
-function paragraphs(html: string): string[] {
+export function reportParagraphs(html: string): string[] {
   return [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) =>
     decodeEntities(m[1]!.replace(/<[^>]+>/g, ""))
       .replace(SOFT_HYPHEN, "")
@@ -62,7 +62,7 @@ const STANCE =
  */
 export function reservationStances(html: string): Map<string, string> {
   const texts = new Map<string, string[]>()
-  const ps = paragraphs(html)
+  const ps = reportParagraphs(html)
   // The last one: earlier ones are the table of contents and the proposal.
   const start = ps.lastIndexOf("Reservationer")
   if (start < 0) return new Map()

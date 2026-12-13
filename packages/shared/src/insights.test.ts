@@ -55,6 +55,7 @@ const point = (p: Partial<CasePoint>): CasePoint => ({
   margin: null,
   byParty: [],
   outcome: null,
+  issue: null,
   preliminary: [],
   notes: [],
   ...p,

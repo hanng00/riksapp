@@ -7,6 +7,7 @@ import type { RawDocStatus } from "./riksdagen.ts"
 import {
   decodeEntities,
   htmlParagraphs,
+  partyLine,
   splitRole,
   type DocumentRows,
   type DokIntressentRow,
@@ -17,6 +18,7 @@ import {
   voteOutcome,
 } from "@workspace/domain"
 import { reservationStances, whyLines } from "./insights.ts"
+import { issueOf, reservationProposals } from "./issues.ts"
 import { replyDelayDays } from "./rules.ts"
 import type {
   Case,
@@ -194,13 +196,19 @@ const counts = ({ Ja, Nej, Avstår, Frånvarande }: Counts) => ({
 const outcomeOf = (parties: PartyVoteRow[]): CasePoint["outcome"] => {
   const o = voteOutcome(parties)
   return o.winner
-    ? { coalition: o.coalition, deciding: o.deciding, abstentionDeciding: o.abstentionDeciding }
+    ? {
+        coalition: o.coalition,
+        deciding: o.deciding,
+        abstentionDeciding: o.abstentionDeciding,
+      }
     : null
 }
 
 /** "M, KD, L och SD" */
 const andList = (xs: string[], and = "och") =>
-  xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${and} ${xs.at(-1)}`
+  xs.length < 2
+    ? (xs[0] ?? "")
+    : `${xs.slice(0, -1).join(", ")} ${and} ${xs.at(-1)}`
 
 /**
  * One neutral line on who won a vote and what decided it, for the poll's
@@ -215,7 +223,11 @@ export function outcomeSentence(outcome: CasePoint["outcome"]): string | null {
   if (abstentionDeciding.length)
     return `${won} ${andList(abstentionDeciding.map((p) => `${p}:s`))} nedlagda röster avgjorde${abstentionDeciding.length > 1 ? " var för sig" : ""}.`
   if (deciding.length === 1) return `${won} ${deciding[0]}:s röster avgjorde.`
-  if (deciding.length > 1 && deciding.length === coalition.length && deciding.every((p) => coalition.includes(p)))
+  if (
+    deciding.length > 1 &&
+    deciding.length === coalition.length &&
+    deciding.every((p) => coalition.includes(p))
+  )
     return `${won} Vilket av partierna som helst hade kunnat vända utfallet.`
   if (deciding.length > 1)
     return `${won} ${andList(deciding, "eller")} hade ensamt kunnat vända utfallet.`
@@ -244,10 +256,17 @@ export function casePoints(
       totals: vote ? counts(vote.fact) : {},
       voteId: voted ? p.votering_id : null,
       margin: vote
-        ? { margin: vote.fact.margin, absentCouldChange: vote.fact.absentCouldChange }
+        ? {
+            margin: vote.fact.margin,
+            absentCouldChange: vote.fact.absentCouldChange,
+          }
         : null,
-      byParty: (vote?.parties ?? []).map((v) => ({ party: v.parti, ...counts(v) })),
+      byParty: (vote?.parties ?? []).map((v) => ({
+        party: v.parti,
+        ...counts(v),
+      })),
       outcome: vote ? outcomeOf(vote.parties) : null,
+      issue: null,
       preliminary: fromProtocol?.preliminary ?? [],
       notes: fromProtocol?.notes ?? [],
     }
@@ -274,7 +293,13 @@ export function partyFirstSpeeches(messages: Message[]): number[] {
 /** "av Karin Rågsjö m.fl. (V)" → V; a joint motion counts for its first party. */
 export function motionParty(subtitle: string): string {
   const m = subtitle.match(/\(([^)]+)\)\s*$/)
-  return m ? m[1]!.split(",")[0]!.trim().toUpperCase() : ""
+  return m
+    ? m[1]!
+        .split(",")[0]!
+        .trim()
+        .replace(/^(?:båda|samtliga|alla)\s+/i, "")
+        .toUpperCase()
+    : ""
 }
 
 export type MotionRef = { id: string; nr: string; subtitle: string }
@@ -359,6 +384,8 @@ export type CaseInput = {
   reportHtml?: string | null
   /** How often parties agree in this committee's contested votes (agreementRows). */
   baseline?: AgreementRow[]
+  /** The motions contested points grant (issueMotionIds), for each point's issue. */
+  issueMotions?: DocumentRows[]
 }
 
 export function toCase({
@@ -371,13 +398,41 @@ export function toCase({
   votes,
   reportHtml = null,
   baseline = [],
+  issueMotions = [],
 }: CaseInput): Case {
   const d = report.dokument
   const sources = caseSources(report)
+  const resProposals = reportHtml
+    ? reservationProposals(reportHtml)
+    : new Map<string, string>()
+  const motionIndex = new Map(
+    issueMotions.map((m) => [
+      `${m.dokument.rm}:${m.dokument.beteckning}`,
+      {
+        party: motionParty(m.dokument.subtitel ?? ""),
+        yrkanden: new Map(m.forslag.map((f) => [f.nummer, f.lydelse])),
+      },
+    ])
+  )
   const points = casePoints(
     report,
     protocolText ? protocolVotes(protocolText, d.beteckning) : new Map(),
     votes
+  ).map((p) =>
+    p.voted && p.against
+      ? {
+          ...p,
+          issue: issueOf({
+            proposal: p.proposal,
+            reservation: resProposals.get(p.against.nr) ?? null,
+            reservationParties: p.against.parties,
+            motions: motionIndex,
+            lines: p.byParty.length
+              ? new Map(p.byParty.map((b) => [b.party, partyLine(b)]))
+              : undefined,
+          }),
+        }
+      : p
   )
   const decided = uppgift(report, "beslutdatumtid")
   const notis = uppgift(report, "notis") ?? uppgift(report, "utsknotis")
@@ -481,9 +536,7 @@ export function caseTimeline(c: {
       label: prop ? "Följdmotioner" : "Motioner",
       detail: `${c.motionCount} st, från ${c.motionParties.join(", ")}`,
     })
-  const work = c.report.aktivitet.filter((a) =>
-    ["UBE", "JUS"].includes(a.kod)
-  )
+  const work = c.report.aktivitet.filter((a) => ["UBE", "JUS"].includes(a.kod))
   if (work.length)
     steps.push({
       date: day(work[0]!.datum),

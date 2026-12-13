@@ -23,12 +23,14 @@ import {
   constituencyMembers,
   pointLines,
   datedPartyLines,
+  latestVoteDay,
   nextDecisionDay,
   reportTitles,
   reportVotes,
   voteFacts,
 } from "@workspace/store"
 import type { AppEnv } from "../env.ts"
+import { cases } from "./cases.ts"
 
 export const v1 = new Hono<AppEnv>()
 
@@ -48,9 +50,10 @@ v1.get("/home", async (c) => {
   const to = addDays(today, -7 * back)
   const from = addDays(to, -6)
 
-  const [reports, next] = await Promise.all([
+  const [reports, next, updated] = await Promise.all([
     changedReports(db, from, to),
     back === 0 ? nextDecisionDay(db, today) : null,
+    latestVoteDay(db),
   ])
   const decided = reports.filter(
     (r) => r.done && r.done >= from && r.done <= to
@@ -117,6 +120,7 @@ v1.get("/home", async (c) => {
       next,
     },
     items,
+    updated,
   }
   // Short while v1 changes shape often: a stale body would not parse.
   c.header("Cache-Control", "public, max-age=60")
@@ -238,4 +242,33 @@ v1.get("/lines", async (c) => {
     .filter((p) => Object.keys(p.lines).length > 0)
   c.header("Cache-Control", "public, max-age=60")
   return c.json(body)
+})
+
+/**
+ * Experiment: the week in one request. The home list plus every decided
+ * report's case, so a front page is one round trip, not one per report.
+ * The cases are worked out here exactly as /cases/:dokId does.
+ */
+v1.get("/week", async (c) => {
+  const q = c.req.query("vecka") ?? "0"
+  const home = await (
+    await v1.request(
+      `/home?vecka=${encodeURIComponent(q)}`,
+      {},
+      c.env,
+      c.executionCtx
+    )
+  ).json<V1Home>()
+  const ids = home.items.filter((i) => i.decided).map((i) => i.id)
+  const bodies = await Promise.all(
+    ids.map(async (id) => {
+      const r = await cases.request(`/${id}`, {}, c.env, c.executionCtx)
+      return r.ok ? r.json() : null
+    })
+  )
+  c.header("Cache-Control", "public, max-age=60")
+  return c.json({
+    home,
+    cases: Object.fromEntries(ids.map((id, i) => [id, bodies[i]])),
+  })
 })

@@ -112,6 +112,8 @@ export const V1Home = z.object({
     next: z.object({ date: z.string(), reports: z.number() }).nullable(),
   }),
   items: z.array(V1HomeItem),
+  /** The latest vote the data has: "Uppdaterad tis 9 dec". */
+  updated: z.string().nullable().default(null),
 })
 export type V1Home = z.infer<typeof V1Home>
 

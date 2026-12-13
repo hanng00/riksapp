@@ -5,9 +5,11 @@
  * trust it. No polls, no chat: the log is a list of sources at the end.
  */
 import { useState, type ReactNode } from "react"
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeftIcon,
+  BellIcon,
+  BellRingIcon,
   ArrowUpRightIcon,
   GavelIcon,
   MinusIcon,
@@ -188,7 +190,7 @@ function Askers({ d }: { d: Demand }) {
 }
 
 /** The outcome with its subject: "L, KD, M och SD fick inte igenom det 155–156". */
-function Who({ d }: { d: Demand }) {
+function Who({ d }: { d: Asked }) {
   return (
     <p className="text-subhead">
       {d.government ? "Regeringen" : andList(d.askers)}{" "}
@@ -212,7 +214,7 @@ function Who({ d }: { d: Demand }) {
   )
 }
 
-const Verdict = ({ d }: { d: Demand }) => (
+const Verdict = ({ d }: { d: Asked }) => (
   <Outcome got={d.got} votesFor={d.votesFor} votesAgainst={d.votesAgainst} />
 )
 
@@ -220,13 +222,13 @@ const Verdict = ({ d }: { d: Demand }) => (
  * Said vs did: a party behind a reservation that did not vote for it when
  * it was put to the chamber. Ja is the committee, so its own side is Nej.
  */
-function saidVsDid(d: Demand): string[] {
+function saidVsDid(d: Asked): string[] {
   if (d.government) return []
   return d.askers.flatMap((p) => {
     const line = partyLine(
       d.point.byParty.find((b) => b.party === p) ?? { Ja: 0, Nej: 0, Avstår: 0 }
     )
-    if (line === "Nej" || line === null) return []
+    if (line === d.side || line === null) return []
     return [
       line === "Avstår"
         ? `${p} stod bakom förslaget men lade ned sina röster när det gällde.`
@@ -235,21 +237,131 @@ function saidVsDid(d: Demand): string[] {
   })
 }
 
+/**
+ * Who wanted what. A motion's own demand when we found it (point.issue,
+ * from the yrkande the vote granted or refused); else the government's
+ * bill, or the reservation's argument as before.
+ */
+type Asked = Demand & { side: "Ja" | "Nej"; fromMotion: boolean }
+function asked(c: Case): Asked[] {
+  return demands(c).map((d) => {
+    const i = d.point.issue
+    const ja = d.point.totals.Ja ?? 0
+    const nej = d.point.totals.Nej ?? 0
+    if (!i)
+      return { ...d, side: d.government ? "Ja" : "Nej", fromMotion: false }
+    const committeeWon = d.point.winner === "utskottet"
+    return {
+      ...d,
+      government: false,
+      askers: i.by,
+      text: i.text,
+      side: i.side,
+      fromMotion: true,
+      got: i.side === "Ja" ? committeeWon : !committeeWon,
+      votesFor: i.side === "Ja" ? ja : nej,
+      votesAgainst: i.side === "Ja" ? nej : ja,
+    }
+  })
+}
+
 const byMargin = (c: Case) =>
-  demands(c).sort(
+  asked(c).sort(
     (a, b) =>
       Math.abs(a.votesFor - a.votesAgainst) -
       Math.abs(b.votesFor - b.votesAgainst)
   )
 
+/** A party tag's tap: the party, in the committee this case came from. */
+const partyFrom = (nav: Nav, c: Case) => (parti: string) =>
+  nav.push({ kind: "parti", parti, utskott: utskottOf(c.bet), from: c.id })
+
 /** Which parties stood behind the demand, and which against it. */
-function sides(d: Demand) {
+function sides(d: Asked) {
   const ja = partiesVoting(d.point, "Ja")
   const nej = partiesVoting(d.point, "Nej")
-  // Ja is the committee's side: the government's demand, a reservation's opponents.
-  return d.government
+  // Ja is the committee's side; the demand may be on either.
+  return d.side === "Ja"
     ? { forParties: ja, against: nej }
     : { forParties: nej, against: ja }
+}
+
+/**
+ * "Vad ändras": the decision's effect, in Riksdagen's own plain words, with
+ * the procedure taken out. "Riksdagen sa ja till regeringens förslag som
+ * innebär att X" → "X"; a list the summary announces becomes points.
+ */
+export function whatChanges(c: Case): {
+  lead: string
+  points: string[]
+  from: string | null
+} | null {
+  const paras = c.summary.flatMap((p) => p.split(/(?<=\.)\s+(?=[A-ZÅÄÖ])/))
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+  const rewrite = (t: string): string | null => {
+    if (
+      /^Riksdagen sa (?:också )?ja till (?:regeringens|utskottets) förslag\.$/.test(
+        t
+      )
+    )
+      return null
+    let m = t.match(
+      /^Riksdagen sa ja till regeringens förslag som innebär att (.+)$/
+    )
+    if (m) return cap(m[1]!)
+    m = t.match(
+      /^Riksdagen riktar (?:ett|flera) tillkännagivanden?, (?:en|flera) uppmaning(?:ar)?, till regeringen om att (.+)$/
+    )
+    if (m) return `Regeringen uppmanas att ${m[1]}`
+
+    if (/^Riksdagen sa nej till/.test(t))
+      return "Inget ändras: riksdagen sa nej till förslagen."
+    return t
+  }
+  let lead: string | null = null
+  let i = 0
+  for (; i < paras.length && !lead; i++) lead = rewrite(paras[i]!)
+  if (!lead) return null
+  // "Riksdagen sa ja till regeringens förslag till ändringar i abortlagen."
+  // names the law, not the change: the next sentence says what it does.
+  if (lead.length < 90 && paras[i] && !/(?:\batt|:)$/.test(paras[i]!))
+    lead = `${lead} ${paras[i++]}`
+  // "Lagändringarna innebär bland annat att" / "…följande krav:" announce a list.
+  const points: string[] = []
+  const at = paras.findIndex((p, k) => k >= i && /(?:\batt|:)$/.test(p))
+  if (at >= 0)
+    for (const p of paras.slice(at + 1, at + 4))
+      if (p.length < 220 && !/(?:\batt|:)$/.test(p))
+        points.push(cap(p.replace(/[.;,]*$/, "")))
+  const from =
+    c.summary
+      .join(" ")
+      .match(
+        /(?:träder i kraft|börja[r]? gälla) (?:den )?(\d{1,2} \w+ \d{4})/
+      )?.[1] ?? null
+  return { lead, points, from }
+}
+
+function Changes({ c }: { c: Case }) {
+  const w = whatChanges(c)
+  if (!w) return null
+  return (
+    <div className="mt-3">
+      <p className="text-reading">{w.lead}</p>
+      {w.points.length > 0 && (
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-callout marker:text-muted-foreground">
+          {w.points.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {w.from && (
+        <p className="mt-2 text-footnote font-semibold">
+          Gäller från {w.from}.
+        </p>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -257,7 +369,7 @@ function sides(d: Demand) {
  * motion, then the closest vote. A 20–267 vote on film policy is not the
  * week's story; a 155–156 vote on the abortion law is.
  */
-const weight = (c: Case, d: Demand) =>
+const weight = (c: Case, d: Asked) =>
   (c.propositions.length ? 0 : 1000) + Math.abs(d.votesFor - d.votesAgainst)
 
 /* =====================================================================
@@ -266,14 +378,29 @@ const weight = (c: Case, d: Demand) =>
 
 function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
   const [vecka, setVecka] = useState(start)
-  const home = useQuery({
-    queryKey: ["flow", "home", vecka],
-    queryFn: () => get(`/v1/home?vecka=${vecka}&s=2`, (x) => V1Home.parse(x)),
+  const qc = useQueryClient()
+  // One request for the week: the list and every decided case, which then
+  // open without a wait (the cases go into the cache they are read from).
+  const week = useQuery({
+    queryKey: ["flow", "week", vecka],
+    queryFn: () =>
+      get(`/v1/week?vecka=${vecka}`, (x) => {
+        const w = x as { home: unknown; cases: Record<string, unknown> }
+        const cases = new Map<string, Case>()
+        for (const [id, c] of Object.entries(w.cases))
+          if (c) {
+            const parsed = Case.parse(c)
+            cases.set(id, parsed)
+            qc.setQueryData(["flow", "case", id], parsed)
+          }
+        return { home: V1Home.parse(w.home), cases }
+      }),
   })
+  const home = { ...week, data: week.data?.home }
   const [quietOpen, setQuietOpen] = useState(false)
   const [soonOpen, setSoonOpen] = useState(false)
   const decided = home.data?.items.filter((i) => i.decided) ?? []
-  const cases = useQueries({ queries: decided.map((i) => caseQuery(i.id)) })
+  const cases = decided.map((i) => ({ data: week.data?.cases.get(i.id) }))
   if (home.isPending) return <Wait />
   if (home.isError) return <Oops error={home.error} />
   const h = home.data
@@ -298,6 +425,7 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
         question={`${vecka === 0 ? "Den här veckan" : "Veckan"} · ${day(h.from)} – ${day(h.to)}`}
         title="Vad riksdagen beslutade"
       >
+        <FollowedNews decided={decided} onOpen={open} />
         <p className="mt-2 text-callout text-muted-foreground">
           {h.signal.decided} beslut. {contested.length} gick till omröstning,
           resten var alla överens om.
@@ -313,14 +441,23 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
             <h2 className="font-heading text-title2 font-semibold">
               {top.c!.headline ?? top.i.title}
             </h2>
-            <p className="mt-2 text-callout">
-              Striden gällde {top.d!.point.title.toLowerCase()}.
-            </p>
+            {top.d!.fromMotion ? (
+              <>
+                <p className="mt-2 text-footnote text-muted-foreground">
+                  {top.d!.point.title}. {andList(top.d!.askers)} ville:
+                </p>
+                <Quote className="mt-1 line-clamp-3">{top.d!.text}</Quote>
+              </>
+            ) : (
+              <p className="mt-2 line-clamp-4 text-callout">
+                {whatChanges(top.c!)?.lead ?? top.d!.point.title}
+              </p>
+            )}
             <div className="mt-2">
               <Who d={top.d!} />
             </div>
             <div className="mt-3">
-              <Sides {...sides(top.d!)} />
+              <Sides {...sides(top.d!)} onParty={partyFrom(nav, top.c!)} />
             </div>
           </OpenItem>
         </Section>
@@ -381,12 +518,15 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
                 {soon.map((i) => (
                   <li
                     key={i.id}
-                    className="flex justify-between gap-3 border-b border-hairline py-2 text-subhead last:border-0"
+                    className="flex items-center justify-between gap-3 border-b border-hairline py-2 text-subhead last:border-0"
                   >
-                    <span className="min-w-0 truncate">{i.title}</span>
-                    <span className="shrink-0 text-muted-foreground">
-                      {shortDay(i.scheduled!)}
+                    <span className="min-w-0">
+                      <span className="line-clamp-2">{i.title}</span>
+                      <span className="text-caption text-muted-foreground">
+                        {shortDay(i.scheduled!)}
+                      </span>
                     </span>
+                    <Follow id={i.id} />
                   </li>
                 ))}
               </ul>
@@ -397,6 +537,21 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
 
       <div className="mx-5 mt-10 border-t-4 border-double border-foreground pt-4 text-center">
         <p className="font-heading text-headline">Det var allt från veckan.</p>
+        <p className="mt-1 text-caption text-muted-foreground">
+          {h.updated && (
+            <>Senaste omröstningen vi har: {shortDay(h.updated)}. </>
+          )}
+          Källa:{" "}
+          <a
+            href="https://data.riksdagen.se"
+            target="_blank"
+            rel="noreferrer"
+            className="link"
+          >
+            Riksdagens öppna data
+          </a>
+          .
+        </p>
         <button
           type="button"
           onClick={() => setVecka(vecka + 1)}
@@ -405,6 +560,75 @@ function Hem({ vecka: start, nav }: { vecka: number; nav: Nav }) {
           <ArrowLeftIcon className="size-4" /> Veckan innan
         </button>
       </div>
+    </div>
+  )
+}
+
+/* ---------- Experiment: Bevaka, a vote you want to hear about ---------- */
+
+const FOLLOW_KEY = "riksapp.bevakar"
+const followed = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLLOW_KEY) ?? "[]") as string[]
+  } catch {
+    return []
+  }
+}
+
+/** A toggle, saved on this device only: no account, nothing sent anywhere. */
+function Follow({ id }: { id: string }) {
+  const [on, setOn] = useState(() => followed().includes(id))
+  const toggle = () => {
+    const next = on ? followed().filter((x) => x !== id) : [...followed(), id]
+    localStorage.setItem(FOLLOW_KEY, JSON.stringify(next))
+    setOn(!on)
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={toggle}
+      className={cn(
+        "inline-flex min-h-11 shrink-0 items-center gap-1 text-footnote font-medium",
+        on ? "text-foreground" : "text-muted-foreground"
+      )}
+    >
+      {on ? (
+        <BellRingIcon className="size-4" />
+      ) : (
+        <BellIcon className="size-4" />
+      )}
+      {on ? "Bevakar" : "Bevaka"}
+    </button>
+  )
+}
+
+/** What you followed that has now been decided: the first thing on Hem. */
+function FollowedNews({
+  decided,
+  onOpen,
+}: {
+  decided: { id: string; title: string }[]
+  onOpen: (id: string) => void
+}) {
+  const mine = followed()
+  const hits = decided.filter((i) => mine.includes(i.id))
+  if (!hits.length) return null
+  return (
+    <div className="mt-3 border-l-2 border-foreground pl-3">
+      <p className="text-caption font-semibold tracking-wide uppercase">
+        Du bevakade
+      </p>
+      {hits.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          onClick={() => onOpen(i.id)}
+          className="mt-1 block text-left text-callout"
+        >
+          <span className="link">{i.title}</span> är beslutat. Se hur det gick →
+        </button>
+      ))}
     </div>
   )
 }
@@ -419,24 +643,26 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
   const ds = byMargin(c)
   const voted = new Set(ds.map((d) => d.point.punkt))
   const quiet = c.points.filter((p) => !voted.has(p.punkt))
-  const summary = c.summary[0] ?? ""
   return (
     <div className="pb-12">
       <LayerHeader
         question={`${c.decided ? `Beslutat ${formatDate(c.decided)}` : "Inte beslutat än"} · ${c.committee}`}
         title={c.headline ?? c.title}
       >
-        {summary && (
-          <p className={cn("mt-3 text-reading", !more && "line-clamp-3")}>
-            {summary}
-          </p>
-        )}
-        {summary && (
+        <Changes c={c} />
+        {c.summary.length > 0 && (
           <Fold
             label={more ? "Visa mindre" : "Hela beslutet i korthet"}
             open={more}
             onToggle={() => setMore(!more)}
           />
+        )}
+        {more && (
+          <Unfold className="flex flex-col gap-2 text-callout text-muted-foreground">
+            {c.summary.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+          </Unfold>
         )}
       </LayerHeader>
 
@@ -454,6 +680,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
               key={d.point.punkt}
               c={c}
               d={d}
+              onParty={partyFrom(nav, c)}
               onOpen={() =>
                 nav.push({ kind: "omrostning", id: c.id, punkt: d.point.punkt })
               }
@@ -505,10 +732,12 @@ function DemandItem({
   c,
   d,
   onOpen,
+  onParty,
 }: {
   c: Case
-  d: Demand
+  d: Asked
   onOpen: () => void
+  onParty: (parti: string) => void
 }) {
   const why = c.why.filter((w) => w.punkt === d.point.punkt)[0]
   const broke = saidVsDid(d)[0]
@@ -521,11 +750,18 @@ function DemandItem({
         <Askers d={d} /> ville:
       </p>
       <Quote className="mt-1.5 line-clamp-4">{d.text}</Quote>
+      <p className="mt-1 text-caption text-muted-foreground">
+        {d.government
+          ? "Ur regeringens förslag"
+          : d.fromMotion
+            ? "Ur deras motion, ordagrant"
+            : "Ur reservationens motivering"}
+      </p>
       <div className="mt-3">
         <Verdict d={d} />
       </div>
       <div className="mt-2">
-        <Sides {...sides(d)} />
+        <Sides {...sides(d)} onParty={onParty} />
       </div>
       {(why || broke) && (
         <p className="mt-3 text-subhead">{why?.text ?? broke}</p>
@@ -540,7 +776,7 @@ function DemandItem({
 
 function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
   const [membersOpen, setMembersOpen] = useState(false)
-  const d = demands(c).find((x) => x.point.punkt === punkt)
+  const d = asked(c).find((x) => x.point.punkt === punkt)
   if (!d) return <Oops error={new Error("Ingen omröstning på den punkten.")} />
   const p = d.point
   const res = c.report.reservations.find(
@@ -616,8 +852,8 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
         </Section>
       )}
 
-      <Section title="Partierna" note={`Hur de brukar rösta i ${where}`}>
-        <OpenList>
+      <Section title="Partierna" note="Tryck på ett parti">
+        <ul>
           {[...p.byParty]
             .filter((b) => b.party !== "-")
             .sort(
@@ -627,38 +863,41 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
             .map((b) => {
               const line = partyLine(b)
               return (
-                <OpenRow
+                <li
                   key={b.party}
-                  onOpen={() =>
-                    nav.push({
-                      kind: "parti",
-                      parti: b.party,
-                      utskott,
-                      from: c.id,
-                    })
-                  }
+                  className="flex min-h-11 items-center gap-2 border-b border-hairline text-subhead last:border-0"
                 >
-                  <span className="flex items-center gap-2 text-subhead">
+                  <button
+                    type="button"
+                    title={`Vilka röstar ${b.party} med i ${where}?`}
+                    onClick={() =>
+                      nav.push({
+                        kind: "parti",
+                        parti: b.party,
+                        utskott,
+                        from: c.id,
+                      })
+                    }
+                    className="rounded-sm transition duration-fast hover:ring-1 hover:ring-foreground/40"
+                  >
                     <PartyChip code={b.party} />
-                    <span className="flex-1">
-                      {line === "Ja"
-                        ? "för förslaget"
-                        : line === "Nej"
-                          ? "för motförslaget"
-                          : line === "Avstår"
-                            ? "lade ned"
-                            : "—"}
-                    </span>
-                    <span className="text-caption text-muted-foreground tabular-nums">
-                      {b.Frånvarande > 0
-                        ? `${b.Frånvarande} borta`
-                        : "alla där"}
-                    </span>
+                  </button>
+                  <span className="flex-1">
+                    {line === "Ja"
+                      ? "för förslaget"
+                      : line === "Nej"
+                        ? "för motförslaget"
+                        : line === "Avstår"
+                          ? "lade ned"
+                          : "—"}
                   </span>
-                </OpenRow>
+                  <span className="text-caption text-muted-foreground tabular-nums">
+                    {b.Frånvarande > 0 ? `${b.Frånvarande} borta` : "alla där"}
+                  </span>
+                </li>
               )
             })}
-        </OpenList>
+        </ul>
       </Section>
 
       {p.voteId && (

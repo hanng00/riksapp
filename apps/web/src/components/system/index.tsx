@@ -152,7 +152,11 @@ export function Section({
 
 /* ---------- Things you can open ---------- */
 
-/** An item that opens the next layer. Its last line says what is there, →. */
+/**
+ * An item that opens the next layer. Its last line says what is there, →.
+ * The whole item is the target (a stretched link), and tags inside it can
+ * still be tapped on their own: give them `relative z-10`.
+ */
 export function OpenItem({
   onOpen,
   action,
@@ -164,19 +168,19 @@ export function OpenItem({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group block w-full border-b border-hairline py-4 text-left last:border-0"
-    >
+    <div className="group relative border-b border-hairline py-4 last:border-0">
       {children}
-      <span className="mt-3 flex items-center gap-1.5 text-subhead font-medium">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-3 flex items-center gap-1.5 text-left text-subhead font-medium after:absolute after:inset-0 after:content-['']"
+      >
         <span className="underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
           {action}
         </span>
         <ArrowRightIcon className="size-4 transition duration-fast group-hover:translate-x-0.5 group-active:translate-x-1" />
-      </span>
-    </button>
+      </button>
+    </div>
   )
 }
 
@@ -336,28 +340,36 @@ export function Outcome({
   )
 }
 
-/** Who voted which way: the line a reader came for. */
+/** Who voted which way: the line a reader came for. Tags open the party. */
 export function Sides({
   forParties,
   against,
+  onParty,
 }: {
   forParties: string[]
   against: string[]
+  onParty?: (party: string) => void
 }) {
+  const tag = (p: string) =>
+    onParty ? (
+      <button
+        key={p}
+        type="button"
+        onClick={() => onParty(p)}
+        title={`Vilka röstar ${p} med?`}
+        className="relative z-10 rounded-sm transition duration-fast hover:ring-1 hover:ring-foreground/40"
+      >
+        <PartyChip code={p} size="sm" />
+      </button>
+    ) : (
+      <PartyChip key={p} code={p} size="sm" />
+    )
   return (
     <dl className="grid grid-cols-[3.5rem_1fr] items-center gap-x-2 gap-y-1.5 text-footnote">
       <dt className="text-muted-foreground">För</dt>
-      <dd className="flex flex-wrap gap-1">
-        {forParties.map((p) => (
-          <PartyChip key={p} code={p} size="sm" />
-        ))}
-      </dd>
+      <dd className="flex flex-wrap gap-1">{forParties.map(tag)}</dd>
       <dt className="text-muted-foreground">Emot</dt>
-      <dd className="flex flex-wrap gap-1">
-        {against.map((p) => (
-          <PartyChip key={p} code={p} size="sm" />
-        ))}
-      </dd>
+      <dd className="flex flex-wrap gap-1">{against.map(tag)}</dd>
     </dl>
   )
 }

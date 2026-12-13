@@ -259,6 +259,14 @@ export async function changedReports(
 }
 
 /** The next day after `today` the chamber decides reports, and how many. */
+/** The day of the latest vote in the store: how fresh the data is. */
+export async function latestVoteDay(db: Database): Promise<string | null> {
+  const { results } = await db
+    .prepare(`SELECT max(datum) AS day FROM votering`)
+    .all<{ day: string | null }>()
+  return results[0]?.day ?? null
+}
+
 export async function nextDecisionDay(
   db: Database,
   today: string

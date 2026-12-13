@@ -12,7 +12,6 @@ export const Riksmote = z
   .string()
   .regex(/^\d{4}\/\d{2}$/, "expected a riksmöte like 2024/25")
 
-
 /** An account in the app: one MP. `id` is Riksdagen's `intressent_id`. */
 export const Account = z.object({
   id: z.string(),
@@ -215,6 +214,18 @@ export const CasePoint = z.object({
     })
     .nullable()
     .default(null),
+  /**
+   * What the vote was about, in the asker's words (see issueOf); null when
+   * no motion's demand could be found, or for a government bill.
+   */
+  issue: z
+    .object({
+      text: z.string(),
+      by: z.array(z.string()),
+      side: z.enum(["Ja", "Nej"]),
+    })
+    .nullable()
+    .default(null),
   preliminary: z.array(PreliminaryVote),
   /** "X (M) anmälde att han avsett att avstå …" from the protocol. */
   notes: z.array(z.string()),
@@ -414,14 +425,15 @@ export type Story = z.infer<typeof Story>
 export const Today = z.object({ date: z.string(), stories: z.array(Story) })
 export type Today = z.infer<typeof Today>
 
-
 /**
  * Partierna: how often each pair of parties took the same line in contested
  * votes, overall ("alla") and per committee.
  */
 export const PartyAgreement = z.object({
   /** "alla" first, then each committee by its number of contested votes. */
-  scopes: z.array(z.object({ id: z.string(), name: z.string(), votes: z.number() })),
+  scopes: z.array(
+    z.object({ id: z.string(), name: z.string(), votes: z.number() })
+  ),
   pairs: z.array(
     z.object({
       scope: z.string(),

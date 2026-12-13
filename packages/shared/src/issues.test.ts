@@ -1,0 +1,174 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+
+import {
+  citedMotions,
+  demandOf,
+  grantedMotions,
+  grantsProposition,
+  issueOf,
+  reservationProposals,
+} from "./issues.ts"
+
+// From HE01SoU3 (En förändrad abortlag), punkt 2, as Riksdagen wrote it.
+const SOU3_P2 =
+  "Riksdagen ställer sig bakom det som utskottet anför om förtydligande av lagen och tillkännager detta för regeringen. Därmed bifaller riksdagen delvis motionerna 2025/26:4196 av Karin Rågsjö m.fl. (V), 2025/26:4198 av Nils Seye Larsen m.fl. (MP) yrkande 1 och 2026/27:14 av Christofer Bergenblock och Helena Vilhelmsson (båda C) yrkande 2."
+
+test("citedMotions reads every motion and its yrkanden", () => {
+  assert.deepEqual(citedMotions(SOU3_P2), [
+    { rm: "2025/26", nr: "4196", yrkanden: [] },
+    { rm: "2025/26", nr: "4198", yrkanden: ["1"] },
+    { rm: "2026/27", nr: "14", yrkanden: ["2"] },
+  ])
+  assert.deepEqual(
+    citedMotions(
+      "2025/26:3887 av Leila Ali Elmi m.fl. (MP) yrkandena 1 och 3–5 samt"
+    ),
+    [{ rm: "2025/26", nr: "3887", yrkanden: ["1", "3", "4", "5"] }]
+  )
+})
+
+test("grantedMotions stops where the rejections begin", () => {
+  const res =
+    "Riksdagen ställer sig bakom det som anförs i reservationen och tillkännager detta för regeringen. Därmed bifaller riksdagen motion 2025/26:3590 av Ardalan Shekarabi m.fl. (S) yrkande 12, avslår motionerna 2025/26:949 av Daniel Persson (SD), 2025/26:1951 av Mattias Vepsä och Alexandra Völker (båda S) yrkande 2"
+  assert.deepEqual(grantedMotions(res), [
+    { rm: "2025/26", nr: "3590", yrkanden: ["12"] },
+  ])
+  assert.deepEqual(
+    grantedMotions(
+      "Riksdagen avslår motionerna 2025/26:949 av Daniel Persson (SD)."
+    ),
+    []
+  )
+})
+
+test("demandOf turns a yrkande into the demand", () => {
+  assert.equal(
+    demandOf(
+      "Riksdagen ställer sig bakom det som anförs i motionen om att säkerställa att personer med funktionsnedsättning får snabbt, effektivt och individanpassat stöd för att komma i arbete eller utbildning och tillkännager detta för regeringen."
+    ),
+    "Säkerställa att personer med funktionsnedsättning får snabbt, effektivt och individanpassat stöd för att komma i arbete eller utbildning."
+  )
+  assert.equal(
+    demandOf(
+      "Riksdagen ställer sig bakom det som anförs i motionen om inrättandet av en filmfond och tillkännager detta för regeringen."
+    ),
+    "Inrättandet av en filmfond."
+  )
+  assert.equal(
+    demandOf("Riksdagen avslår proposition 2024/25:86 Bättre förutsättningar."),
+    "Avslå regeringens förslag."
+  )
+  assert.equal(
+    demandOf("Riksdagen anvisar anslagen för 2026 enligt tabellen."),
+    null
+  )
+})
+
+const motions = new Map([
+  [
+    "2025/26:4196",
+    {
+      party: "V",
+      yrkanden: new Map([
+        [
+          "1",
+          "Riksdagen ställer sig bakom det som anförs i motionen om att lagen ska använda ordet kvinna och tillkännager detta för regeringen.",
+        ],
+      ]),
+    },
+  ],
+  [
+    "2025/26:3590",
+    {
+      party: "S",
+      yrkanden: new Map([
+        [
+          "12",
+          "Riksdagen ställer sig bakom det som anförs i motionen om att säkerställa snabbt stöd till arbetssökande och tillkännager detta för regeringen.",
+        ],
+      ]),
+    },
+  ],
+])
+
+test("issueOf: a motion the committee grants is its authors', side Ja", () => {
+  assert.deepEqual(
+    issueOf({
+      proposal: SOU3_P2,
+      reservation: null,
+      reservationParties: ["M", "SD", "KD", "L"],
+      motions,
+    }),
+    { text: "Lagen ska använda ordet kvinna.", by: ["V"], side: "Ja" }
+  )
+})
+
+test("issueOf: a motion only the reservation grants is the reservation's, side Nej", () => {
+  assert.deepEqual(
+    issueOf({
+      proposal:
+        "Riksdagen avslår motionerna 2025/26:3590 av Ardalan Shekarabi m.fl. (S) yrkande 12.",
+      reservation:
+        "Riksdagen ställer sig bakom det som anförs i reservationen och tillkännager detta för regeringen. Därmed bifaller riksdagen motion 2025/26:3590 av Ardalan Shekarabi m.fl. (S) yrkande 12, avslår motionerna",
+      reservationParties: ["S"],
+      motions,
+    }),
+    {
+      text: "Säkerställa snabbt stöd till arbetssökande.",
+      by: ["S"],
+      side: "Nej",
+    }
+  )
+})
+
+test("issueOf: askers who voted against their own demand mean the other side", () => {
+  // The committee grants V's motion only "delvis"; V voted for the reservation.
+  const reservation =
+    "Riksdagen ställer sig bakom det som anförs i reservationen. Därmed bifaller riksdagen motion 2025/26:4196 av Karin Rågsjö m.fl. (V) yrkande 1."
+  assert.deepEqual(
+    issueOf({
+      proposal: SOU3_P2,
+      reservation,
+      reservationParties: ["V", "S"],
+      motions,
+      lines: new Map([
+        ["V", "Nej"],
+        ["S", "Nej"],
+        ["M", "Ja"],
+      ]),
+    }),
+    { text: "Lagen ska använda ordet kvinna.", by: ["V", "S"], side: "Nej" }
+  )
+})
+
+test("issueOf leaves a government bill to its summary", () => {
+  assert.ok(
+    grantsProposition(
+      "Riksdagen antar regeringens förslag till lag om ändring i abortlagen."
+    )
+  )
+  assert.equal(
+    issueOf({
+      proposal: "Riksdagen antar regeringens förslag till lag.",
+      reservation: null,
+      reservationParties: [],
+      motions,
+    }),
+    null
+  )
+})
+
+test("reservationProposals reads what each reservation would have decided", () => {
+  const html = [
+    "<p>Reservationer</p>",
+    "<p>1.</p><p>Rubrik (S)</p><p>av X (S).</p><p>Förslag till riksdagsbeslut</p>",
+    "<p>Vi anser att förslaget till riksdagsbeslut under punkt 1 borde ha följande lydelse:</p>",
+    "<p>Riksdagen ställer sig bakom det som anförs i reservationen.</p>",
+    "<p>Därmed bifaller riksdagen motion</p><p>2025/26:3590 av Ardalan Shekarabi m.fl. (S) yrkande 12.</p>",
+    "<p>Ställningstagande</p><p>Vi anser att …</p>",
+  ].join("")
+  assert.deepEqual(Object.fromEntries(reservationProposals(html)), {
+    "1": "Riksdagen ställer sig bakom det som anförs i reservationen. Därmed bifaller riksdagen motion 2025/26:3590 av Ardalan Shekarabi m.fl. (S) yrkande 12.",
+  })
+})

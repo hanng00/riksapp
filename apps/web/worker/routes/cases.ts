@@ -10,6 +10,7 @@ import {
   caseSources,
   committeeName,
   handledIn,
+  issueMotionIds,
   toCase,
   utskottOf,
 } from "@workspace/shared"
@@ -54,6 +55,9 @@ cases.get("/:dokId", async (c) => {
       utskott ? partyLines(db, utskott) : [],
     ])
   const present = (ids: string[]) => ids.flatMap((id) => docs.get(id) ?? [])
+  // The motions behind each contested point, for what the vote was about.
+  const issueIds = issueMotionIds(report, reportHtml)
+  const issueDocs = issueIds.length ? await readDocuments(db, issueIds) : new Map()
 
   // Short: a browser must not keep a case across a deploy or a night's load.
   c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
@@ -67,6 +71,7 @@ cases.get("/:dokId", async (c) => {
       protocolText,
       committee: committeeName(report.dokument.organ),
       reportHtml,
+      issueMotions: issueIds.flatMap((id) => issueDocs.get(id) ?? []),
       baseline: agreementRows(
         lines.filter((l) => utskottOf(l.beteckning) === utskott)
       ),
