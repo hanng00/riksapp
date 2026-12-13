@@ -552,13 +552,14 @@ export function Tidslinje({
             </Section>
 
             <Section
+              className="mt-14 pt-3"
               title="Från första motionen till beslut"
               note={decisions.length ? `${decisions.length} beslut` : undefined}
             >
               <Milestones s={s} items={items} onOpen={onOpen} />
             </Section>
 
-            <Section title="Senast">
+            <Section className="mt-14 pt-3" title="Senast">
               {items
                 .filter((i) => i.kind !== "bet")
                 .slice(0, 6)
@@ -576,13 +577,24 @@ export function Tidslinje({
   )
 }
 
+/**
+ * An item's own tag: what it is and when. Sentence case and untracked, so it
+ * never reads as a section header (those are caps, tracked, under a rule).
+ */
+function Tag({ kind, date }: { kind: string; date: string }) {
+  return (
+    <p className="text-footnote leading-tight text-muted-foreground tabular-nums">
+      <span className="font-semibold text-foreground">{kind}</span> ·{" "}
+      {formatShortDate(date)} {date.slice(0, 4)}
+    </p>
+  )
+}
+
 function Doc({ i }: { i: TrendItem }) {
   return (
-    <div className="border-b border-hairline py-2.5 last:border-0">
-      <p className="text-caption font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-        {KIND_NAME[i.kind]} · {formatShortDate(i.date)} {i.date.slice(0, 4)}
-      </p>
-      <p className="mt-0.5 flex items-start gap-2 text-subhead">
+    <div className="border-b border-hairline py-4 first:pt-2 last:border-0">
+      <Tag kind={KIND_NAME[i.kind]} date={i.date} />
+      <p className="mt-1 flex items-start gap-2 text-subhead leading-snug">
         <span className="flex-1">{i.title}</span>
         <span className="flex gap-1">
           {i.parties
@@ -622,10 +634,8 @@ function Decision({
       .join(", ") || "—"
   const body = (
     <>
-      <p className="text-caption font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-        Beslut · {formatShortDate(item.date)} {item.date.slice(0, 4)}
-      </p>
-      <p className="mt-0.5 font-heading text-headline">
+      <Tag kind="Beslut" date={item.date} />
+      <p className="mt-1 font-heading text-headline leading-snug">
         {c?.headline ?? item.title}
       </p>
       {closest ? (
@@ -654,7 +664,7 @@ function Decision({
       {body}
     </OpenItem>
   ) : (
-    <div className="border-b border-hairline py-3 last:border-0">{body}</div>
+    <div className="border-b border-hairline py-4 last:border-0">{body}</div>
   )
 }
 
@@ -759,6 +769,11 @@ export function VemDriver() {
  * D · Från fråga till beslut: a trend told as its milestones.
  * ===================================================================== */
 
+const month = (d: string) =>
+  new Intl.DateTimeFormat("sv-SE", { month: "long", year: "numeric" }).format(
+    new Date(`${d.slice(0, 7)}-15`)
+  )
+
 /** A trend as its beats: first motion, busiest months, bills, decisions. */
 function Milestones({
   s,
@@ -840,7 +855,10 @@ function Milestones({
       {beats.map((b, i) => (
         <li
           key={i}
-          className="tr-rise relative pb-5 pl-4"
+          className={cn(
+            "tr-rise relative pl-4 last:pb-2",
+            b.strong ? "pb-6" : "pb-10"
+          )}
           style={delay(120 + i * 160)}
         >
           <span
@@ -850,10 +868,16 @@ function Milestones({
             )}
             style={delay(120 + i * 160)}
           />
-          <p className="text-caption font-semibold tracking-[0.06em] text-muted-foreground uppercase tabular-nums">
-            {b.date.slice(0, 7)}
-          </p>
-          <div className={b.strong ? "-mt-3" : "mt-0.5"}>{b.node}</div>
+          {b.strong ? (
+            <div className="-mt-4">{b.node}</div>
+          ) : (
+            <>
+              <p className="text-footnote leading-tight text-muted-foreground tabular-nums">
+                {month(b.date)}
+              </p>
+              <div className="mt-1 leading-snug">{b.node}</div>
+            </>
+          )}
         </li>
       ))}
     </ol>
