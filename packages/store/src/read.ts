@@ -258,6 +258,34 @@ export async function changedReports(
   return results
 }
 
+/**
+ * Each day up to `today` the chamber decided reports: how many, how many of
+ * them went to a vote on the substance, and how many such votes. Oldest
+ * first. One pass over every report, for the calendar of weeks.
+ */
+export async function decidedDays(
+  db: Database,
+  today: string
+): Promise<
+  { day: string; decided: number; contested: number; votes: number }[]
+> {
+  const { results } = await db
+    .prepare(
+      `WITH v AS (
+         SELECT rm, beteckning, count(*) AS n FROM votering
+         WHERE avser = 'sakfrågan' GROUP BY rm, beteckning
+       )
+       SELECT d.done AS day, count(*) AS decided,
+              count(v.n) AS contested, coalesce(sum(v.n), 0) AS votes
+       FROM docs d LEFT JOIN v ON v.rm = d.rm AND v.beteckning = substr(d.id, 5)
+       WHERE d.kind = 'bet' AND d.done IS NOT NULL AND d.done <= ?1
+       GROUP BY d.done ORDER BY d.done`
+    )
+    .bind(today)
+    .all<{ day: string; decided: number; contested: number; votes: number }>()
+  return results
+}
+
 /** The next day after `today` the chamber decides reports, and how many. */
 /** The day of the latest vote in the store: how fresh the data is. */
 export async function latestVoteDay(db: Database): Promise<string | null> {

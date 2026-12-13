@@ -31,6 +31,7 @@ import {
   OpenRow,
   PartyChip,
   Section,
+  ShowMore,
 } from "@/components/system"
 import { votedPoints } from "./model"
 import { formatShortDate, party, PARTY_ORDER } from "@/lib/riksdag"
@@ -560,14 +561,7 @@ export function Tidslinje({
             </Section>
 
             <Section className="mt-14 pt-3" title="Senast">
-              {items
-                .filter((i) => i.kind !== "bet")
-                .slice(0, 6)
-                .map((i, n) => (
-                  <div key={i.id} className="tr-rise" style={delay(n * 40)}>
-                    <Doc i={i} />
-                  </div>
-                ))}
+              <Latest items={items.filter((i) => i.kind !== "bet")} />
             </Section>
             <Truth />
           </div>
@@ -587,6 +581,31 @@ function Tag({ kind, date }: { kind: string; date: string }) {
       <span className="font-semibold text-foreground">{kind}</span> ·{" "}
       {formatShortDate(date)} {date.slice(0, 4)}
     </p>
+  )
+}
+
+/** The latest documents, six at first and more on request, newest first. */
+function Latest({ items }: { items: TrendItem[] }) {
+  const [shown, setShown] = useState(6)
+  return (
+    <>
+      {items.slice(0, shown).map((i, n) => (
+        <div
+          key={i.id}
+          className="tr-rise"
+          style={delay(Math.max(0, n - (shown - 6)) * 40)}
+        >
+          <Doc i={i} />
+        </div>
+      ))}
+      {shown < items.length && (
+        <ShowMore
+          shown={shown}
+          total={items.length}
+          onMore={() => setShown((n) => n + 20)}
+        />
+      )}
+    </>
   )
 }
 

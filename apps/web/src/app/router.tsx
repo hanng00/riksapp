@@ -27,7 +27,7 @@ import { ChatScreen } from "@/features/members/ChatScreen"
 import { MemberLayout } from "@/features/members/MemberLayout"
 import { MemberPicker } from "@/features/members/MemberPicker"
 import { StoryScreen } from "@/features/today/StoryScreen"
-import { V2Shell } from "@/features/v2/V2"
+import { V2Shell, v2Transition } from "@/features/v2/V2"
 import { V1CaseScreen } from "@/features/v1/CaseScreen"
 import { V1Layout } from "@/features/v1/V1Layout"
 import { PartyScreen as V1PartyScreen } from "@/features/v1/PartyScreen"
@@ -212,6 +212,7 @@ const v2Children = [
   "parti/$parti",
   "trender",
   "trender/$id",
+  "vecka/$week",
 ].map(v2Child)
 
 const routeTree = rootRoute.addChildren([
@@ -228,6 +229,8 @@ const routeTree = rootRoute.addChildren([
   partiesRoute.addChildren([partyRoute]),
   phoneRoute.addChildren([chatRoute]),
 ])
+
+const isV2 = (p: string) => p === "/v2" || p.startsWith("/v2/")
 
 /** Deeper paths are further in: "/" → "/arende/x" pushes, back pops. */
 function direction(from: string, to: string) {
@@ -247,9 +250,11 @@ export function createAppRouter(queryClient: QueryClient) {
     // Screens push and pop like a phone's; motion.css says how.
     defaultViewTransition: {
       types: ({ fromLocation, toLocation, pathChanged }) =>
-        fromLocation && pathChanged
-          ? [direction(fromLocation.pathname, toLocation.pathname)]
-          : false,
+        !fromLocation || !pathChanged
+          ? false
+          : isV2(fromLocation.pathname) && isV2(toLocation.pathname)
+            ? [v2Transition(fromLocation.pathname, toLocation.pathname)]
+            : [direction(fromLocation.pathname, toLocation.pathname)],
     },
   })
 }

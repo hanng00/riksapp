@@ -152,6 +152,24 @@ export const V1Party = z.object({
 })
 export type V1Party = z.infer<typeof V1Party>
 
+/** Every contested vote `party` and `other` both took part in, newest first. */
+export function pairHistory(lines: DatedLine[], party: string, other: string) {
+  const meta = new Map(lines.map((l) => [l.votering_id, l]))
+  return pairVotes(lines, party, other)
+    .map((v) => ({ v, m: meta.get(v.votering_id)! }))
+    .sort((x, y) => (y.m.datum ?? "").localeCompare(x.m.datum ?? ""))
+    .map(({ v, m }) => ({
+      dokId: reportId(m.rm, m.beteckning),
+      beteckning: m.beteckning,
+      title: null as string | null,
+      punkt: m.punkt,
+      date: m.datum,
+      a: v.a as VoteChoice,
+      b: v.b as VoteChoice,
+      same: v.same,
+    }))
+}
+
 /**
  * `party` beside every other party over the contested votes in `lines`,
  * each with its latest `recent` votes of each kind (same, different),
@@ -163,7 +181,6 @@ export function partyContext(
   utskott: string | null,
   recent = 4
 ): V1Party {
-  const meta = new Map(lines.map((l) => [l.votering_id, l]))
   const others = [...new Set(lines.map((l) => l.parti))].filter(
     (p) => p !== party && p !== "-"
   )
@@ -172,31 +189,17 @@ export function partyContext(
     utskott,
     partners: others
       .map((other) => {
-        const votes = pairVotes(lines, party, other)
-        const dated = votes
-          .map((v) => ({ v, m: meta.get(v.votering_id)! }))
-          .sort((x, y) => (y.m.datum ?? "").localeCompare(x.m.datum ?? ""))
+        const all = pairHistory(lines, party, other)
         return {
           party: other,
-          votes: votes.length,
-          same: votes.filter((v) => v.same).length,
+          votes: all.length,
+          same: all.filter((v) => v.same).length,
           // The latest times they agreed and the latest they did not, so
           // either side of the share has its proof.
           recent: [
-            ...dated.filter(({ v }) => v.same).slice(0, recent),
-            ...dated.filter(({ v }) => !v.same).slice(0, recent),
-          ]
-            .sort((x, y) => (y.m.datum ?? "").localeCompare(x.m.datum ?? ""))
-            .map(({ v, m }) => ({
-              dokId: reportId(m.rm, m.beteckning),
-              beteckning: m.beteckning,
-              title: null,
-              punkt: m.punkt,
-              date: m.datum,
-              a: v.a as VoteChoice,
-              b: v.b as VoteChoice,
-              same: v.same,
-            })),
+            ...all.filter((v) => v.same).slice(0, recent),
+            ...all.filter((v) => !v.same).slice(0, recent),
+          ].sort((x, y) => (y.date ?? "").localeCompare(x.date ?? "")),
         }
       })
       .filter((p) => p.votes > 0),
