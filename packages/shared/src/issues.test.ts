@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 
 import {
   citedMotions,
+  closeCall,
   demandOf,
   grantedMotions,
   grantsProposition,
@@ -171,4 +172,33 @@ test("reservationProposals reads what each reservation would have decided", () =
   assert.deepEqual(Object.fromEntries(reservationProposals(html)), {
     "1": "Riksdagen ställer sig bakom det som anförs i reservationen. Därmed bifaller riksdagen motion 2025/26:3590 av Ardalan Shekarabi m.fl. (S) yrkande 12.",
   })
+})
+
+test("closeCall counts the votes as the members meant them", () => {
+  // HE01SoU3 punkt 2, 156–155, as the protocol notes it.
+  const c = closeCall({
+    totals: { Ja: 156, Nej: 155, Avstår: 2, Frånvarande: 36 },
+    winner: "utskottet",
+    notes: [
+      "Denice Westerberg (SD) anmälde att hon avsett att rösta nej men markerats ha röstat ja.",
+      "Gurgin Bakircioglu (MP) anmälde att han avsett att rösta ja men markerats ha röstat nej.",
+      "Nila Vikhe Patil (MP) anmälde att hon avsett att rösta ja men markerats ha avstått från att rösta.",
+    ],
+  })
+  assert.deepEqual(c.meant, { Ja: 157, Nej: 155 })
+  assert.equal(c.flipped, false)
+  assert.equal(c.awayCouldChange, true)
+  assert.deepEqual(c.wrong[0], {
+    who: "Denice Westerberg (SD)",
+    meant: "Nej",
+    counted: "Ja",
+  })
+  const flip = closeCall({
+    totals: { Ja: 150, Nej: 149 },
+    winner: "utskottet",
+    notes: [
+      "X (M) anmälde att han avsett att rösta nej men markerats ha röstat ja.",
+    ],
+  })
+  assert.equal(flip.flipped, true)
 })

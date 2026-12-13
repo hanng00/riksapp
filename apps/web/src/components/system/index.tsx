@@ -31,7 +31,10 @@ export function LayerBar({
   onBack,
   trail,
   origin,
+  end,
 }: {
+  /** The layer's own action, at the right: Sök on Hem, Dela on a decision. */
+  end?: ReactNode
   /** The parent layer's name ("Ärendet"), or none on the first layer. */
   back?: string
   onBack?: () => void
@@ -56,7 +59,7 @@ export function LayerBar({
         </span>
       )}
       {trail.length > 1 && (
-        <ol className="flex min-w-0 items-center gap-1 truncate text-caption text-muted-foreground">
+        <ol className="ml-auto flex min-w-0 items-center gap-1 truncate text-caption text-muted-foreground">
           {trail.map((t, i) => (
             <li key={i} className="flex items-center gap-1">
               {i > 0 && <span aria-hidden>/</span>}
@@ -72,6 +75,7 @@ export function LayerBar({
           ))}
         </ol>
       )}
+      {end}
     </div>
   )
 }
@@ -371,5 +375,27 @@ export function Sides({
       <dt className="text-muted-foreground">Emot</dt>
       <dd className="flex flex-wrap gap-1">{against.map(tag)}</dd>
     </dl>
+  )
+}
+
+/** The one action a layer bar carries: an icon and a word, never an icon alone. */
+export function BarAction({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-mr-1 flex min-h-11 shrink-0 items-center gap-1.5 pl-2 text-subhead font-medium [&_svg]:size-4"
+    >
+      {icon}
+      {label}
+    </button>
   )
 }

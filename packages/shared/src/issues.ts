@@ -198,3 +198,61 @@ export function issueMotionIds(
     ...new Set(cites.flatMap((c) => byKey.get(`${c.rm}:${c.nr}`) ?? [])),
   ].slice(0, 40)
 }
+
+/* ---------- How close it really was ---------- */
+
+type Choice = "Ja" | "Nej" | "Avstår" | "Frånvarande"
+
+/** "avsett att rösta nej men markerats ha röstat ja" → {meant: Nej, counted: Ja}. */
+export function wrongButton(
+  note: string
+): { who: string; meant: Choice; counted: Choice } | null {
+  const m = note.match(
+    /^(.+?) anmälde att (?:hon|han|hen) avsett att (.+?) men markerats (.+?)\.?$/
+  )
+  if (!m) return null
+  const choice = (s: string): Choice | null =>
+    /rösta ja|röstat ja/.test(s)
+      ? "Ja"
+      : /rösta nej|röstat nej/.test(s)
+        ? "Nej"
+        : /avst/.test(s)
+          ? "Avstår"
+          : /frånvarande/.test(s)
+            ? "Frånvarande"
+            : null
+  const meant = choice(m[2]!)
+  const counted = choice(m[3]!)
+  return meant && counted ? { who: m[1]!, meant, counted } : null
+}
+
+/**
+ * The facts that make a close vote a story: the totals had everyone pressed
+ * the button they meant, whether that would have flipped it, and whether
+ * those away were more than the margin.
+ */
+export function closeCall(p: {
+  totals: Partial<Record<Choice, number>>
+  notes: string[]
+  winner: string | null
+}) {
+  const ja = p.totals.Ja ?? 0
+  const nej = p.totals.Nej ?? 0
+  const wrong = p.notes.flatMap((n) => wrongButton(n) ?? [])
+  const meant = { Ja: ja, Nej: nej }
+  for (const w of wrong) {
+    if (w.counted === "Ja" || w.counted === "Nej") meant[w.counted]--
+    if (w.meant === "Ja" || w.meant === "Nej") meant[w.meant]++
+  }
+  const side = (a: number, b: number) => (a > b ? "Ja" : b > a ? "Nej" : "lika")
+  const away = p.totals.Frånvarande ?? 0
+  return {
+    margin: Math.abs(ja - nej),
+    away,
+    awayCouldChange: away > Math.abs(ja - nej),
+    wrong,
+    meant,
+    /** Had everyone pressed what they meant, would the other side have won? */
+    flipped: wrong.length > 0 && side(meant.Ja, meant.Nej) !== side(ja, nej),
+  }
+}
