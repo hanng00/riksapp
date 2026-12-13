@@ -16,6 +16,8 @@ const config: StorybookConfig = {
         "@": resolve(import.meta.dirname, "../../web/src"),
       },
     }
+    // Flow sketches read live data from the app's dev server (pnpm dev).
+    c.server = { ...c.server, proxy: { "/api": "http://localhost:5173" } }
     return c
   },
 }
