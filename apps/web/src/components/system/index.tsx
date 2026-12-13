@@ -133,14 +133,19 @@ export function LayerHeader({
 export function Section({
   title,
   note,
+  className,
   children,
 }: {
   title: string
   note?: string
+  /** Room around the rule, where a section needs more than the rhythm. */
+  className?: string
   children: ReactNode
 }) {
   return (
-    <section className="mx-5 mt-8 border-t border-foreground pt-2">
+    <section
+      className={cn("mx-5 mt-8 border-t border-foreground pt-2", className)}
+    >
       <h2 className="flex items-baseline justify-between gap-3 text-caption font-semibold tracking-[0.08em] uppercase">
         {title}
         {note && (
