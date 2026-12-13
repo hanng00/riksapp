@@ -34,18 +34,16 @@ export function StateCard({ c }: { c: Case }) {
   const summary = more ? c.summary : c.summary.slice(0, 1)
 
   return (
-    <article className="mt-3 rounded-2xl bg-card p-4 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <article className="mt-3 rounded-2xl bg-card p-4 shadow-card">
+      <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
         <PinIcon className="size-3.5" aria-hidden />
         {c.decided
           ? `Beslutat ${formatDate(c.decided)}`
           : "Kammaren har inte röstat än"}
       </p>
-      <h2 className="mt-1 text-[19px] leading-snug font-semibold">
-        {c.headline ?? c.title}
-      </h2>
+      <h2 className="mt-1 text-title3">{c.headline ?? c.title}</h2>
       {summary.map((p) => (
-        <p key={p} className="mt-1.5 text-[15px]">
+        <p key={p} className="mt-1.5 text-subhead">
           {p}
         </p>
       ))}
@@ -53,13 +51,13 @@ export function StateCard({ c }: { c: Case }) {
         <button
           type="button"
           onClick={() => setMore(!more)}
-          className="mt-1 text-sm text-primary"
+          className="mt-1 text-subhead text-primary"
         >
           {more ? "Visa mindre" : "Läs mer"}
         </button>
       )}
       {c.decided && c.summary.length > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-caption text-muted-foreground">
           Riksdagens beslut i korthet
         </p>
       )}
@@ -68,10 +66,10 @@ export function StateCard({ c }: { c: Case }) {
 
       {c.why.length > 0 && (
         <section className="mt-3 border-t pt-3">
-          <h3 className="text-sm font-semibold">Varför blev det så?</h3>
+          <h3 className="text-subhead font-semibold">Varför blev det så?</h3>
           <ul className="mt-1.5 flex flex-col gap-2">
             {c.why.map((w) => (
-              <li key={w.punkt + w.text} className="text-[15px]">
+              <li key={w.punkt + w.text} className="text-subhead">
                 {voted > 1 && (
                   <span className="text-muted-foreground">
                     Punkt {w.punkt}:{" "}
@@ -81,7 +79,7 @@ export function StateCard({ c }: { c: Case }) {
                 <button
                   type="button"
                   onClick={() => scrollToPoint(w.punkt)}
-                  className="text-sm text-primary"
+                  className="text-subhead text-primary"
                 >
                   Visa omröstningen
                 </button>
@@ -96,7 +94,7 @@ export function StateCard({ c }: { c: Case }) {
                         med: w.pair[1],
                         fran: c.id,
                       }}
-                      className="text-sm text-primary"
+                      className="text-subhead text-primary"
                     >
                       Så brukar de rösta
                     </Link>
@@ -116,7 +114,7 @@ export function StateCard({ c }: { c: Case }) {
 function HowWeCount() {
   const [open, setOpen] = useState(false)
   return (
-    <div className="mt-2 text-xs text-muted-foreground">
+    <div className="mt-2 text-caption text-muted-foreground">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -162,7 +160,7 @@ function Result({ point, others }: { point: CasePoint; others: number }) {
         : null
   return (
     <section className="mt-3 border-t pt-3">
-      <p className="flex items-baseline gap-2 text-sm">
+      <p className="flex items-baseline gap-2 text-subhead">
         <span className="min-w-0 flex-1">
           <span className="text-muted-foreground">
             <Term word="punkt">Punkt</Term> {point.punkt} ·{" "}
@@ -189,7 +187,7 @@ function Result({ point, others }: { point: CasePoint; others: number }) {
           />
         ))}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         {point.margin &&
           (point.margin.margin === 0
             ? "Lika många ja som nej"
@@ -265,8 +263,8 @@ function Bubble({
   children: React.ReactNode
 }) {
   return (
-    <article className="mt-1.5 max-w-[min(88%,36rem)] rounded-2xl bg-bubble-them px-3 py-2 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
-      <p className="flex items-center gap-2 text-xs font-semibold">
+    <article className="mt-1.5 max-w-[min(88%,36rem)] rounded-2xl bg-bubble-them px-3 py-2 shadow-card">
+      <p className="flex items-center gap-2 text-caption font-semibold">
         {parties.length > 0 && <PartyLinks c={c} parties={parties} />}
         {title}
         {parties.length > 0 && (
@@ -275,8 +273,8 @@ function Bubble({
           </span>
         )}
       </p>
-      <p className="mt-1 text-[15px] leading-snug">{children}</p>
-      <p className="mt-0.5 text-right text-[11px] text-muted-foreground">
+      <p className="mt-1 text-subhead">{children}</p>
+      <p className="mt-0.5 text-right text-caption2 text-muted-foreground">
         {footer}
       </p>
     </article>
@@ -321,7 +319,7 @@ export function ShareButton({ title }: { title: string }) {
     <button
       type="button"
       onClick={share}
-      className="press mx-auto mt-4 flex min-h-11 items-center gap-2 rounded-full bg-card px-4 text-sm font-medium text-primary shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
+      className="press mx-auto mt-4 flex min-h-11 items-center gap-2 rounded-full bg-card px-4 text-subhead font-medium text-primary shadow-card"
     >
       <Share2Icon className="size-4" aria-hidden />
       {copied ? "Länken är kopierad" : "Dela ärendet"}

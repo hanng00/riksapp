@@ -35,7 +35,7 @@ export function V1TabBar() {
           key={to}
           to={to}
           aria-current={current === section ? "page" : undefined}
-          className="press flex min-h-14 flex-1 flex-col items-center gap-0.5 pt-2 pb-3 text-[11px] text-muted-foreground aria-[current=page]:text-primary"
+          className="press flex min-h-14 flex-1 flex-col items-center gap-0.5 pt-2 pb-3 text-caption2 text-muted-foreground aria-[current=page]:text-primary"
         >
           <Icon className="size-[22px]" aria-hidden />
           {label}

@@ -3,11 +3,96 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
-@source "../../../apps/**/*.{ts,tsx}";
-@source "../../../components/**/*.{ts,tsx}";
+@source "../../../../apps/*/src/**/*.{ts,tsx}";
+@source "../../../../apps/web/worker/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
 
+/*
+ * RiksApp's design system. Everything a screen needs to look like the rest
+ * comes from here: no px sizes, hex colours or hand-written shadows in
+ * components. Inspired by, in order:
+ *   - Apple's Human Interface Guidelines for structure: the system font and
+ *     its type ramp, grouped lists on grey, large titles, back that names
+ *     its parent.
+ *   - shadcn for how tokens and components are wired.
+ *   - Newspapers (FT, NYT, DN) for reading: serif only for what the parties
+ *     and Riksdagen wrote, so their words never look like ours.
+ *   - Our World in Data and FT graphics for numbers: neutral, the count next
+ *     to the picture, colour only where it means something.
+ */
+
+/* Type: the iOS ramp. `text-headline` is the body size, in semibold. */
+@theme {
+  --text-large: 2.125rem;
+  --text-large--line-height: 1.1;
+  --text-large--letter-spacing: -0.022em;
+  --text-large--font-weight: 700;
+  --text-title1: 1.75rem;
+  --text-title1--line-height: 1.14;
+  --text-title1--letter-spacing: -0.02em;
+  --text-title1--font-weight: 700;
+  --text-title2: 1.375rem;
+  --text-title2--line-height: 1.2;
+  --text-title2--letter-spacing: -0.012em;
+  --text-title2--font-weight: 700;
+  --text-title3: 1.25rem;
+  --text-title3--line-height: 1.25;
+  --text-title3--font-weight: 600;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.3;
+  --text-headline--font-weight: 600;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.35;
+  /* Running text worth reading slowly: summaries, quotes. */
+  --text-reading: 1.0625rem;
+  --text-reading--line-height: 1.5;
+  --text-callout: 1rem;
+  --text-callout--line-height: 1.35;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.35;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.35;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.3;
+  --text-caption2: 0.6875rem;
+  --text-caption2--line-height: 1.2;
+
+  /* Their words, not ours. */
+  --font-quote: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+
+  /* Depth: a card you can open, and something raised above the page. */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-raised: 0 2px 8px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06);
+
+  /* Motion: short, and only to say where something came from. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@utility duration-fast {
+  transition-duration: 150ms;
+  --tw-duration: 150ms;
+  animation-duration: 150ms;
+}
+@utility duration-slow {
+  transition-duration: 300ms;
+  --tw-duration: 300ms;
+  animation-duration: 300ms;
+}
+
 @theme inline {
+  --color-party-v: var(--party-v);
+  --color-party-s: var(--party-s);
+  --color-party-mp: var(--party-mp);
+  --color-party-c: var(--party-c);
+  --color-party-l: var(--party-l);
+  --color-party-kd: var(--party-kd);
+  --color-party-m: var(--party-m);
+  --color-party-sd: var(--party-sd);
+  --color-hairline: var(--hairline);
+  --color-riksdag: var(--riksdag);
+  --color-government: var(--government);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
   --color-bubble-me: var(--bubble-me);
   --color-bubble-them: var(--bubble-them);
   --color-wallpaper: var(--wallpaper);
@@ -62,9 +147,9 @@
 }
 
 :root {
-  /* RiksApp is a phone. System type, white chat, grey "them" bubbles and
-       messaging blue for "me", so it reads as a messaging app at a glance.
-       Party colours appear only on names and faces, where they mean something. */
+  /* RiksApp is a phone: grouped grey background, white cards you can open,
+     iOS blue for everything you can tap. Party colours appear only on
+     parties, and vote colours only on votes, where they mean something. */
   --background: #eef0f3;
   --foreground: #111214;
   --card: #ffffff;
@@ -81,6 +166,8 @@
   --accent-foreground: #111214;
   --destructive: #d92d20;
   --border: #e2e3e6;
+  /* Rows inside a card: lighter than a border. */
+  --hairline: rgb(0 0 0 / 0.06);
   --input: #e2e3e6;
   --ring: #0a84ff;
   --chart-1: #2f8f5b;
@@ -98,7 +185,32 @@
   --sidebar-border: #e2e3e6;
   --sidebar-ring: #0a84ff;
 
-  /* Chat */
+  /* Who speaks: Riksdagen itself, and the government. */
+  --riksdag: #6b4fbb;
+  --government: #1f2933;
+  /* Paper: Riksdagen's own documents, quoted as they are. */
+  --paper: #f6f1e4;
+  --paper-ink: #8a6a1f;
+
+  /* Parties: their own colours, and an ink of each that reads as text on white. */
+  --party-v: #da291c;
+  --party-s: #e8112d;
+  --party-mp: #83cf39;
+  --party-c: #009933;
+  --party-l: #006ab3;
+  --party-kd: #1b3d8f;
+  --party-m: #52bdec;
+  --party-sd: #e3c800;
+  --party-v-ink: #a31f15;
+  --party-s-ink: #b00d22;
+  --party-mp-ink: #3f7a12;
+  --party-c-ink: #00702a;
+  --party-l-ink: #006ab3;
+  --party-kd-ink: #1b3d8f;
+  --party-m-ink: #1c6e96;
+  --party-sd-ink: #6b6100;
+
+  /* Chat (the old screens) */
   --bubble-me: #0a84ff;
   --bubble-them: #ffffff;
   --wallpaper: #f0f2f5;

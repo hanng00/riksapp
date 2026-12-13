@@ -47,14 +47,14 @@ export function SearchPane({ q }: { q: string }) {
       params={{ dokId: h.id }}
       className="press flex min-h-[64px] items-center gap-3 px-4 py-2 hover:bg-muted data-[status=active]:bg-muted"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#6b4fbb] text-white">
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-riksdag text-white">
         <GavelIcon className="size-5" />
       </span>
       <span className="-mb-2 min-w-0 flex-1 self-stretch border-b pb-2">
-        <span className="block truncate text-[15px] font-semibold">
+        <span className="block truncate text-subhead font-semibold">
           {h.preview || h.title}
         </span>
-        <span className="line-clamp-2 text-sm text-muted-foreground">
+        <span className="line-clamp-2 text-subhead text-muted-foreground">
           {stateOf(h)}
         </span>
       </span>

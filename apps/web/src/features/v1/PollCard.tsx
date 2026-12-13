@@ -74,15 +74,17 @@ export function PollCard({
   return (
     <article
       id={`punkt-${point.punkt}`}
-      className="mt-2 scroll-mt-4 rounded-2xl bg-card p-4 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
+      className="mt-2 scroll-mt-4 rounded-2xl bg-card p-4 shadow-card"
     >
-      <p className="text-xs text-muted-foreground">Talmannen · Omröstning</p>
-      <p className="mt-1 text-[11px] font-semibold tracking-wide text-[#8a6a1f] uppercase">
+      <p className="text-caption text-muted-foreground">
+        Talmannen · Omröstning
+      </p>
+      <p className="mt-1 text-caption2 font-semibold tracking-wide text-paper-ink uppercase">
         <Term word="punkt">Punkt</Term> {point.punkt} av {of}
       </p>
-      <h3 className="text-[17px] leading-snug font-semibold">{point.title}</h3>
+      <h3 className="text-headline">{point.title}</h3>
 
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-1 text-subhead text-muted-foreground">
         <Term word="utskottets förslag">Utskottets förslag</Term>
         {reservation && (
           <>
@@ -101,7 +103,7 @@ export function PollCard({
         </button>
       </p>
       {proposalOpen && (
-        <p className="mt-2 animate-in rounded-lg bg-muted p-2.5 text-sm duration-200 fade-in-0 slide-in-from-top-1">
+        <p className="mt-2 animate-in rounded-lg bg-muted p-2.5 text-subhead duration-200 fade-in-0 slide-in-from-top-1">
           {point.proposal}
         </p>
       )}
@@ -109,7 +111,7 @@ export function PollCard({
       {point.preliminary.map((round, i) => {
         const [a, b] = [...round.options].sort((x, y) => y.votes - x.votes)
         return (
-          <p key={i} className="mt-2 text-sm">
+          <p key={i} className="mt-2 text-subhead">
             Först röstade kammaren om vilken reservation som fick möta utskottet
             (<Term word="förberedande votering">förberedande votering</Term>):{" "}
             <b className="font-semibold">
@@ -123,7 +125,7 @@ export function PollCard({
 
       {!showResult ? (
         <fieldset className="mt-3">
-          <legend className="text-sm text-muted-foreground">
+          <legend className="text-subhead text-muted-foreground">
             Vilket alternativ håller du med?
           </legend>
           <div className="mt-2 flex flex-col gap-2">
@@ -140,7 +142,7 @@ export function PollCard({
                 />
                 <span className="min-w-0">
                   <span className="block font-semibold">{o.label}</span>
-                  <span className="block text-sm text-muted-foreground">
+                  <span className="block text-subhead text-muted-foreground">
                     {o.detail}
                   </span>
                 </span>
@@ -150,7 +152,7 @@ export function PollCard({
           <button
             type="button"
             onClick={() => setRevealed(true)}
-            className="mt-2 min-h-11 text-sm text-primary"
+            className="mt-2 min-h-11 text-subhead text-primary"
           >
             Visa resultat utan att svara
           </button>
@@ -158,7 +160,7 @@ export function PollCard({
       ) : (
         <div className="mt-3 flex animate-in flex-col gap-3 duration-300 fade-in-0">
           {point.voted && present === 0 && (
-            <p className="rounded-lg bg-muted p-2.5 text-sm text-muted-foreground">
+            <p className="rounded-lg bg-muted p-2.5 text-subhead text-muted-foreground">
               Hur ledamöterna röstade läses in i natt.
             </p>
           )}
@@ -168,10 +170,10 @@ export function PollCard({
               const parties = partiesFor(o.choice)
               return (
                 <div key={o.choice}>
-                  <p className="flex items-center gap-2 text-sm">
+                  <p className="flex items-center gap-2 text-subhead">
                     <span className="flex-1 font-medium">{o.label}</span>
                     {answer === o.choice && (
-                      <span className="rounded bg-accent px-1.5 text-[11px] font-bold text-primary">
+                      <span className="rounded bg-accent px-1.5 text-caption2 font-bold text-primary">
                         DU
                       </span>
                     )}
@@ -189,7 +191,7 @@ export function PollCard({
                     />
                   </div>
                   {parties.length > 0 && (
-                    <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <p className="mt-1 flex items-center gap-2 text-caption text-muted-foreground">
                       <PartyFaces parties={parties} />
                       {parties.join(", ")}
                     </p>
@@ -197,7 +199,7 @@ export function PollCard({
                 </div>
               )
             })}
-          <p className={cn("text-sm font-semibold")}>
+          <p className={cn("text-subhead font-semibold")}>
             {point.winner === "utskottet"
               ? "Utskottets förslag vann."
               : point.winner
@@ -226,9 +228,9 @@ function Footnotes({
   const absent = point.totals.Frånvarande ?? 0
   const outcome = outcomeSentence(point.outcome)
   return (
-    <div className="text-xs text-muted-foreground">
+    <div className="text-caption text-muted-foreground">
       {point.margin && (
-        <p className="mb-1 text-sm text-foreground">
+        <p className="mb-1 text-subhead text-foreground">
           {point.margin.margin === 0
             ? "Lika många röstade ja som nej."
             : `Avgjordes med ${formatNumber(point.margin.margin)} ${point.margin.margin === 1 ? "rösts" : "rösters"} marginal.`}
@@ -236,7 +238,9 @@ function Footnotes({
             ` De ${formatNumber(absent)} frånvarande hade kunnat ändra utfallet.`}
         </p>
       )}
-      {outcome && <p className="mb-1 text-sm text-foreground">{outcome}</p>}
+      {outcome && (
+        <p className="mb-1 text-subhead text-foreground">{outcome}</p>
+      )}
       <p className="flex flex-wrap items-center gap-x-1">
         <span>{formatNumber(absent)} frånvarande</span>
         {point.voteId && (
@@ -269,7 +273,7 @@ function Footnotes({
           <button
             type="button"
             onClick={onUndo}
-            className="ml-auto min-h-8 text-sm text-primary"
+            className="ml-auto min-h-8 text-subhead text-primary"
           >
             Ändra mitt svar
           </button>

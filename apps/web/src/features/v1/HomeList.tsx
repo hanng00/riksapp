@@ -50,7 +50,7 @@ export function HomeList() {
       )}
       {groups.map((g) => (
         <section key={g.title} aria-label={g.title}>
-          <h2 className="sticky top-0 z-[1] flex justify-between bg-background/95 px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur">
+          <h2 className="sticky top-0 z-[1] flex justify-between bg-background/95 px-4 pt-3 pb-1 text-caption font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur">
             {g.title}
             <span className="font-normal">{g.items.length}</span>
           </h2>
@@ -61,7 +61,7 @@ export function HomeList() {
       ))}
       <div className="flex flex-col items-center gap-2 px-6 pt-8 pb-10 text-center">
         <p className="font-semibold">Det var allt från veckan</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-subhead text-muted-foreground">
           Du har sett allt som hände {span(d.from, d.to)}.
         </p>
         <div className="mt-1 flex gap-2">
@@ -69,7 +69,7 @@ export function HomeList() {
             <Link
               to="/v1"
               search={{ vecka: vecka - 1 || undefined }}
-              className="press rounded-full border px-3 py-1.5 text-sm"
+              className="press rounded-full border px-3 py-1.5 text-subhead"
             >
               Nyare
             </Link>
@@ -77,7 +77,7 @@ export function HomeList() {
           <Link
             to="/v1"
             search={{ vecka: vecka + 1 }}
-            className="press rounded-full border px-3 py-1.5 text-sm"
+            className="press rounded-full border px-3 py-1.5 text-subhead"
           >
             Veckan innan
           </Link>
@@ -103,14 +103,14 @@ function WeekSignal({ home, vecka }: { home: V1Home; vecka: number }) {
   return (
     <section
       aria-label="Veckan i korthet"
-      className="mx-3 mt-1 mb-2 rounded-2xl bg-card p-3.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
+      className="mx-3 mt-1 mb-2 rounded-2xl bg-card p-3.5 shadow-card"
     >
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <p className="text-caption font-semibold tracking-wide text-muted-foreground uppercase">
         {vecka === 0 ? "Den här veckan" : "Veckan"} · {span(home.from, home.to)}
       </p>
-      <p className="mt-1 text-[15px] leading-snug">{parts.join(" · ")}.</p>
+      <p className="mt-1 text-subhead">{parts.join(" · ")}.</p>
       {s.next && (
-        <p className="mt-1.5 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-subhead text-muted-foreground">
           Nästa omröstning:{" "}
           <span className="text-foreground">{shortDay(s.next.date)}</span>,{" "}
           {s.next.reports} {s.next.reports === 1 ? "ärende" : "ärenden"}.
@@ -131,7 +131,7 @@ function Row({ item }: { item: V1HomeItem }) {
         className={cn(
           "grid size-11 shrink-0 place-items-center rounded-full",
           item.decided
-            ? "bg-[#6b4fbb] text-white"
+            ? "bg-riksdag text-white"
             : "border bg-card text-muted-foreground"
         )}
       >
@@ -142,12 +142,12 @@ function Row({ item }: { item: V1HomeItem }) {
         )}
       </span>
       <span className="-mb-2 min-w-0 flex-1 self-stretch border-b pb-2">
-        <span className="block truncate text-[15px] font-semibold">
+        <span className="block truncate text-subhead font-semibold">
           {item.title}
         </span>
         <span
           className={cn(
-            "line-clamp-2 text-sm",
+            "line-clamp-2 text-subhead",
             item.decided ? "text-foreground" : "text-muted-foreground"
           )}
         >

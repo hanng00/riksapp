@@ -55,7 +55,7 @@ export function DuPane() {
         <YouAndTheParties />
       </Section>
       <Section title="Följer">
-        <p className="px-4 text-sm text-muted-foreground">
+        <p className="px-4 text-subhead text-muted-foreground">
           Snart: följ ett ärende och få veta när det debatteras och röstas.
         </p>
       </Section>
@@ -66,7 +66,7 @@ export function DuPane() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-2">
-      <h2 className="px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h2 className="px-4 pt-3 pb-1.5 text-caption font-semibold tracking-wide text-muted-foreground uppercase">
         {title}
       </h2>
       {children}
@@ -90,8 +90,8 @@ function YourMembers() {
 function PickConstituency({ onPick }: { onPick: (v: string) => void }) {
   const list = useQuery(queries.v1Valkretsar())
   return (
-    <div className="mx-3 rounded-2xl bg-card p-3.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
-      <p className="text-[15px]">
+    <div className="mx-3 rounded-2xl bg-card p-3.5 shadow-card">
+      <p className="text-subhead">
         Välj din valkrets en gång, så visar vi ledamöterna som sitter för den.
       </p>
       <label className="mt-2 block">
@@ -100,7 +100,7 @@ function PickConstituency({ onPick }: { onPick: (v: string) => void }) {
           defaultValue=""
           disabled={!list.data}
           onChange={(e) => e.target.value && onPick(e.target.value)}
-          className="h-11 w-full rounded-xl border bg-background px-3 text-[15px]"
+          className="h-11 w-full rounded-xl border bg-background px-3 text-subhead"
         >
           <option value="" disabled>
             {list.isPending ? "Hämtar valkretsar…" : "Välj valkrets"}
@@ -112,7 +112,7 @@ function PickConstituency({ onPick }: { onPick: (v: string) => void }) {
           ))}
         </select>
       </label>
-      <p className="mt-1.5 text-xs text-muted-foreground">
+      <p className="mt-1.5 text-caption text-muted-foreground">
         Sparas bara på den här enheten.
       </p>
     </div>
@@ -129,12 +129,12 @@ function Constituency({
   const q = useQuery(queries.v1Valkrets(valkrets))
   return (
     <>
-      <p className="flex items-baseline justify-between px-4 pb-1 text-[15px] font-semibold">
+      <p className="flex items-baseline justify-between px-4 pb-1 text-subhead font-semibold">
         {valkrets}
         <button
           type="button"
           onClick={onChange}
-          className="text-sm font-normal text-primary"
+          className="text-subhead font-normal text-primary"
         >
           Byt valkrets
         </button>
@@ -150,7 +150,7 @@ function Constituency({
               <Member key={m.id} m={m} />
             ))}
           </ul>
-          <p className="px-4 pt-1.5 text-xs text-muted-foreground">
+          <p className="px-4 pt-1.5 text-caption text-muted-foreground">
             Ledamöterna som röstade för {valkrets} i de senaste omröstningarna.
             Räknat senaste året, sedan {formatDate(q.data.since)}. Partiets
             linje är det som flest av dess närvarande ledamöter röstade.
@@ -172,14 +172,16 @@ function Member({ m }: { m: V1Constituency["members"][number] }) {
       <Face
         name={m.name}
         partyCode={m.party}
-        className="size-10 shrink-0 text-xs"
+        className="size-10 shrink-0 text-caption"
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold">
+        <span className="block truncate text-subhead font-semibold">
           {m.name}{" "}
           <span className="font-normal text-muted-foreground">({m.party})</span>
         </span>
-        <span className="block text-sm text-muted-foreground">{summary}</span>
+        <span className="block text-subhead text-muted-foreground">
+          {summary}
+        </span>
       </span>
     </>
   )
@@ -202,10 +204,10 @@ function Member({ m }: { m: V1Constituency["members"][number] }) {
                 className="press -mx-1 flex items-baseline gap-2 rounded-lg px-1 py-1.5 hover:bg-muted"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">
+                  <span className="block truncate text-subhead">
                     {b.title ?? b.dokId}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-caption text-muted-foreground">
                     Punkt {b.punkt} · röstade {verb[b.vote] ?? b.vote}, partiet{" "}
                     {verb[b.line] ?? b.line}
                   </span>
@@ -213,7 +215,7 @@ function Member({ m }: { m: V1Constituency["members"][number] }) {
                 {b.date && (
                   <time
                     dateTime={b.date}
-                    className="shrink-0 text-xs text-muted-foreground"
+                    className="shrink-0 text-caption text-muted-foreground"
                   >
                     {formatShortDate(b.date)}
                   </time>
@@ -239,16 +241,16 @@ function YouAndTheParties() {
 
   if (answers.length < ENOUGH)
     return (
-      <div className="mx-3 rounded-2xl bg-card p-3.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
-        <p className="text-[15px]">
+      <div className="mx-3 rounded-2xl bg-card p-3.5 shadow-card">
+        <p className="text-subhead">
           För tidigt att säga. Du har svarat på {answers.length} av minst{" "}
           {ENOUGH} omröstningar.
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-subhead text-muted-foreground">
           Svara på ”Vilket alternativ håller du med?” i ett ärende, så visar vi
           här hur ofta du valde samma som varje parti.
         </p>
-        <Link to="/v1" className="mt-2 inline-block text-sm text-primary">
+        <Link to="/v1" className="mt-2 inline-block text-subhead text-primary">
           Till veckans ärenden
         </Link>
       </div>
@@ -268,7 +270,7 @@ function YouAndTheParties() {
           <PartyRow key={r.party} r={r} />
         ))}
       </ul>
-      <p className="px-4 pt-2 text-xs text-muted-foreground">
+      <p className="px-4 pt-2 text-caption text-muted-foreground">
         Räknat på {counted} av dina {answers.length} svar: de omröstningar som
         har hållits. Partierna står i riksdagens ordning, inte efter hur lika
         dig de är. Dina svar finns bara på den här enheten; för att räkna hämtar
@@ -281,15 +283,15 @@ function YouAndTheParties() {
 function PartyRow({ r }: { r: YouAndParty }) {
   return (
     <li>
-      <details className="group rounded-2xl bg-card shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
+      <details className="group rounded-2xl bg-card shadow-card">
         <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
           <span
-            className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
+            className="grid size-9 shrink-0 place-items-center rounded-full text-caption font-bold text-white"
             style={{ backgroundColor: party(r.party).color }}
           >
             {r.party}
           </span>
-          <span className="min-w-0 flex-1 text-[15px]">
+          <span className="min-w-0 flex-1 text-subhead">
             Samma som du i {r.same} av {r.votes.length}
           </span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -303,10 +305,10 @@ function PartyRow({ r }: { r: YouAndParty }) {
                 hash={`punkt-${v.punkt}`}
                 className="press -mx-1 block rounded-lg px-1 py-1.5 hover:bg-muted"
               >
-                <span className="block truncate text-sm">
+                <span className="block truncate text-subhead">
                   {v.title ?? v.dokId}
                 </span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-caption text-muted-foreground">
                   Punkt {v.punkt} · du {verb[v.you] ?? v.you}, {r.party}{" "}
                   {verb[v.party] ?? v.party}
                   {v.same ? " · samma" : ""}

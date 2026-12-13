@@ -37,33 +37,35 @@ export function PartyScreen() {
         <Link
           to={fran ? "/v1/arende/$dokId" : "/v1"}
           params={fran ? { dokId: fran } : {}}
-          className="flex min-h-11 shrink-0 items-center pr-1 text-[17px] text-primary"
+          className="flex min-h-11 shrink-0 items-center pr-1 text-body text-primary"
         >
           <ChevronLeftIcon className="size-7" />
           <span className="-ml-1">{fran ? "Ärendet" : "Hem"}</span>
         </Link>
         <span
-          className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
+          className="grid size-10 shrink-0 place-items-center rounded-full text-subhead font-bold text-white"
           style={{ backgroundColor: party(parti).color }}
         >
           {parti}
         </span>
         <div className="min-w-0">
-          <h1 className="truncate text-[15px] font-semibold">
+          <h1 className="truncate text-subhead font-semibold">
             {party(parti).name}
           </h1>
-          <p className="truncate text-xs text-muted-foreground">I {where}</p>
+          <p className="truncate text-caption text-muted-foreground">
+            I {where}
+          </p>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-3 pt-3 pb-8 md:px-8">
-          <p className="px-1 text-[15px]">
+          <p className="px-1 text-subhead">
             Hur ofta {parti} röstade likadant som de andra partierna, i de
             omröstningar i {where} där partierna inte alla röstade likadant.
           </p>
           {utskott && (
-            <p className="mt-1 px-1 text-sm">
+            <p className="mt-1 px-1 text-subhead">
               <Link
                 to="/v1/parti/$parti"
                 params={{ parti }}
@@ -114,7 +116,7 @@ function Partners({
   )
   if (!partners.length)
     return (
-      <p className="mt-4 px-1 text-sm text-muted-foreground">
+      <p className="mt-4 px-1 text-subhead text-muted-foreground">
         Inga omstridda omröstningar här.
       </p>
     )
@@ -124,21 +126,21 @@ function Partners({
         <li key={p.party}>
           <details
             open={p.party === open}
-            className="group rounded-2xl bg-card shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
+            className="group rounded-2xl bg-card shadow-card"
           >
             <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-caption font-bold text-white"
                 style={{ backgroundColor: party(p.party).color }}
               >
                 {p.party}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[15px] font-semibold">
+                  <span className="truncate text-subhead font-semibold">
                     {ctx.party} och {p.party}
                   </span>
-                  <span className="shrink-0 text-[15px] tabular-nums">
+                  <span className="shrink-0 text-subhead tabular-nums">
                     {percent(p.same, p.votes)}
                   </span>
                 </span>
@@ -148,7 +150,7 @@ function Partners({
                     style={{ width: `${(100 * p.same) / p.votes}%` }}
                   />
                 </span>
-                <span className="mt-1 block text-xs text-muted-foreground">
+                <span className="mt-1 block text-caption text-muted-foreground">
                   Likadant i {p.same} av {p.votes} omröstningar
                 </span>
               </span>
@@ -193,7 +195,7 @@ function Votes({
   if (!votes.length) return null
   return (
     <>
-      <h3 className="mt-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h3 className="mt-1.5 text-caption font-semibold tracking-wide text-muted-foreground uppercase">
         {title}
       </h3>
       <ul>
@@ -209,10 +211,10 @@ function Votes({
               )}
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">
+                <span className="block truncate text-subhead">
                   {v.title ?? v.beteckning}
                 </span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-caption text-muted-foreground">
                   Punkt {v.punkt} · {a} {verb[v.a] ?? v.a}, {b}{" "}
                   {verb[v.b] ?? v.b}
                 </span>
@@ -220,7 +222,7 @@ function Votes({
               {v.date && (
                 <time
                   dateTime={v.date}
-                  className="shrink-0 text-xs text-muted-foreground"
+                  className="shrink-0 text-caption text-muted-foreground"
                 >
                   {formatShortDate(v.date)}
                 </time>

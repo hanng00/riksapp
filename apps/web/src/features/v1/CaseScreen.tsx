@@ -53,23 +53,23 @@ export function V1CaseScreen() {
       <header className="z-10 flex min-h-[60px] items-center gap-2.5 border-b bg-card py-1.5 pr-3 pl-1 md:px-4">
         <Link
           to={BACK[section].to}
-          className="flex min-h-11 shrink-0 items-center pr-1 text-[17px] text-primary md:hidden"
+          className="flex min-h-11 shrink-0 items-center pr-1 text-body text-primary md:hidden"
         >
           <ChevronLeftIcon className="size-7" />
           <span className="-ml-1">{BACK[section].label}</span>
         </Link>
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#6b4fbb] text-white">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-riksdag text-white">
           <GavelIcon className="size-5" />
         </span>
         {c.data ? (
           <div className="min-w-0">
             <h1
-              className="truncate text-[15px] font-semibold"
+              className="truncate text-subhead font-semibold"
               title={c.data.title}
             >
               {c.data.headline ?? c.data.title}
             </h1>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-caption text-muted-foreground">
               Ärende {c.data.bet} · {c.data.committee}
             </p>
           </div>
@@ -97,7 +97,7 @@ export function V1CaseScreen() {
       <div className="bg-card md:hidden">
         <V1TabBar />
       </div>
-      <footer className="hidden items-center justify-center gap-2 border-t bg-card px-3 py-3 text-sm text-muted-foreground md:flex">
+      <footer className="hidden items-center justify-center gap-2 border-t bg-card px-3 py-3 text-subhead text-muted-foreground md:flex">
         <LockIcon className="size-4" aria-hidden /> Bara ledamöter kan skriva i
         kammaren
       </footer>
@@ -126,7 +126,7 @@ function CaseChat({ c }: { c: Case }) {
               c.decided && (
                 <p
                   key={p.punkt}
-                  className="mt-2 rounded-xl bg-card px-3.5 py-2.5 text-sm"
+                  className="mt-2 rounded-xl bg-card px-3.5 py-2.5 text-subhead"
                 >
                   <b className="font-semibold">
                     Punkt {p.punkt} · {p.title}
@@ -185,12 +185,12 @@ function History({ c }: { c: Case }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="press mx-auto flex min-h-11 flex-col items-center rounded-2xl bg-card px-5 py-2 text-sm shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
+          className="press mx-auto flex min-h-11 flex-col items-center rounded-2xl bg-card px-5 py-2 text-subhead shadow-card"
         >
           <span className="font-semibold text-primary">
             Visa hela historien
           </span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {parts.join(", ").replace(/, ([^,]*)$/, " och $1")}
           </span>
         </button>
@@ -203,32 +203,30 @@ function History({ c }: { c: Case }) {
       {prop && (
         <>
           <Divider>{formatDate(prop.date)}</Divider>
-          <article className="max-w-[min(88%,36rem)] overflow-hidden rounded-2xl bg-card shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
+          <article className="max-w-[min(88%,36rem)] overflow-hidden rounded-2xl bg-card shadow-card">
             <header className="flex items-center gap-2.5 px-3.5 py-2.5">
-              <span className="grid size-9 place-items-center rounded-full bg-[#1f2933] text-white">
+              <span className="grid size-9 place-items-center rounded-full bg-government text-white">
                 <FileTextIcon className="size-4" />
               </span>
               <span className="leading-tight">
                 <b className="block font-semibold">Regeringen</b>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {prop.ministers.map((m) => m.name).join(" och ")}
                 </span>
               </span>
             </header>
-            <div className="bg-[#f6f1e4] px-3.5 py-2.5">
-              <p className="text-[11px] font-semibold tracking-wide text-[#8a6a1f] uppercase">
+            <div className="bg-paper px-3.5 py-2.5">
+              <p className="text-caption2 font-semibold tracking-wide text-paper-ink uppercase">
                 <Term word="proposition">Proposition</Term> {prop.nr}
               </p>
-              <p className="text-[17px] leading-snug font-semibold">
-                {prop.title}
-              </p>
+              <p className="text-headline">{prop.title}</p>
             </div>
-            <ul className="flex flex-col gap-1 px-3.5 py-2.5 text-[15px]">
+            <ul className="flex flex-col gap-1 px-3.5 py-2.5 text-subhead">
               {prop.proposals.slice(0, 3).map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
-            <p className="px-3.5 pb-2 text-right text-[11px] text-muted-foreground">
+            <p className="px-3.5 pb-2 text-right text-caption2 text-muted-foreground">
               {formatShortDate(prop.date)}
             </p>
           </article>
@@ -250,22 +248,22 @@ function History({ c }: { c: Case }) {
           {c.motions.map((m) => (
             <article
               key={m.id}
-              className="mt-1.5 max-w-[min(85%,34rem)] rounded-2xl bg-bubble-them px-3 py-2 shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]"
+              className="mt-1.5 max-w-[min(85%,34rem)] rounded-2xl bg-bubble-them px-3 py-2 shadow-card"
             >
               <p
-                className="text-xs font-semibold"
+                className="text-caption font-semibold"
                 style={{ color: party(m.by.party).ink }}
               >
                 {m.by.name} ({m.by.party})
               </p>
               {prop && (
-                <p className="my-1 rounded-lg border-l-[3px] border-[#1f2933] bg-muted px-2 py-1 text-xs">
+                <p className="my-1 rounded-lg border-l-[3px] border-government bg-muted px-2 py-1 text-caption">
                   <b className="block font-semibold">Regeringen</b>
                   Proposition {prop.nr}
                 </p>
               )}
-              <p className="text-[15px] leading-snug">{m.text}</p>
-              <p className="mt-0.5 text-right text-[11px] text-muted-foreground">
+              <p className="text-subhead">{m.text}</p>
+              <p className="mt-0.5 text-right text-caption2 text-muted-foreground">
                 Motion {m.nr}
                 {m.date && ` · ${formatShortDate(m.date)}`}
               </p>
@@ -300,7 +298,7 @@ function ClosedPoll({ c, punkt }: { c: Case; punkt: string }) {
       id={`punkt-${p.punkt}`}
       type="button"
       onClick={() => setOpen(true)}
-      className="mt-2 flex w-full scroll-mt-4 items-center gap-3 rounded-xl bg-card px-3.5 py-2.5 text-left text-sm"
+      className="mt-2 flex w-full scroll-mt-4 items-center gap-3 rounded-xl bg-card px-3.5 py-2.5 text-left text-subhead"
     >
       <span className="min-w-0 flex-1">
         <b className="block font-semibold">
@@ -326,7 +324,7 @@ function CommitteeCard({ c }: { c: Case }) {
   ]
   const text = open ? c.report.text : c.report.text.slice(0, 1)
   return (
-    <article className="mx-auto max-w-[92%] rounded-2xl bg-card px-4 py-3 text-[15px] shadow-[0_1px_0.5px_rgb(0_0_0/0.08)]">
+    <article className="mx-auto max-w-[92%] rounded-2xl bg-card px-4 py-3 text-subhead shadow-card">
       <p className="font-semibold">
         {c.committee} lämnade <Term word="betänkande">betänkande</Term> {c.bet}
       </p>
@@ -339,13 +337,13 @@ function CommitteeCard({ c }: { c: Case }) {
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="mt-1 text-sm text-primary"
+          className="mt-1 text-subhead text-primary"
         >
           {open ? "Visa mindre" : "Läs mer"}
         </button>
       )}
       {c.report.reservations.length > 0 && (
-        <p className="mt-2.5 flex items-center gap-2 border-t pt-2.5 text-sm">
+        <p className="mt-2.5 flex items-center gap-2 border-t pt-2.5 text-subhead">
           <PartyFaces parties={reservationParties} />
           <span>
             {c.report.reservations.length}{" "}
@@ -422,26 +420,26 @@ function CaseAside({ c }: { c: Case }) {
   const prop = c.propositions[0]
   return (
     <aside className="hidden w-72 shrink-0 overflow-y-auto border-l bg-card px-5 py-5 xl:block">
-      <h2 className="text-sm font-semibold">Ärendets gång</h2>
+      <h2 className="text-subhead font-semibold">Ärendets gång</h2>
       <ol className="mt-3 flex flex-col gap-4 border-l-2 pl-4">
         {c.timeline.map((s) => (
           <li key={s.label} className="relative">
             <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full bg-primary" />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {formatShortDate(s.date)}
               {s.until &&
                 s.until !== s.date &&
                 ` – ${formatShortDate(s.until)}`}
             </p>
-            <p className="text-sm font-semibold">{s.label}</p>
-            <p className="text-sm text-muted-foreground">{s.detail}</p>
+            <p className="text-subhead font-semibold">{s.label}</p>
+            <p className="text-subhead text-muted-foreground">{s.detail}</p>
           </li>
         ))}
       </ol>
-      <h2 className="mt-6 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h2 className="mt-6 text-caption font-semibold tracking-wide text-muted-foreground uppercase">
         Dokument
       </h2>
-      <ul className="mt-2 flex flex-col gap-2 text-sm">
+      <ul className="mt-2 flex flex-col gap-2 text-subhead">
         {prop && (
           <li>
             <a

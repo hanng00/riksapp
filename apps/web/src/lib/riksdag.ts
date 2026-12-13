@@ -3,21 +3,53 @@ import { committeeName, type VoteChoice } from "@workspace/shared"
 
 export interface PartyMeta {
   name: string
-  /** The party's own colour, for dots and edges. */
+  /** The party's own colour, for dots and edges: a token from globals.css. */
   color: string
-  /** A darker shade that passes contrast as text on white. */
+  /** A darker shade that passes contrast as text on white (a token too). */
   ink: string
 }
 
 const PARTIES: Record<string, PartyMeta> = {
-  V: { name: "Vänsterpartiet", color: "#DA291C", ink: "#A31F15" },
-  S: { name: "Socialdemokraterna", color: "#E8112D", ink: "#B00D22" },
-  MP: { name: "Miljöpartiet", color: "#83CF39", ink: "#3F7A12" },
-  C: { name: "Centerpartiet", color: "#009933", ink: "#00702A" },
-  L: { name: "Liberalerna", color: "#006AB3", ink: "#006AB3" },
-  KD: { name: "Kristdemokraterna", color: "#1B3D8F", ink: "#1B3D8F" },
-  M: { name: "Moderaterna", color: "#52BDEC", ink: "#1C6E96" },
-  SD: { name: "Sverigedemokraterna", color: "#E3C800", ink: "#6B6100" },
+  V: {
+    name: "Vänsterpartiet",
+    color: "var(--party-v)",
+    ink: "var(--party-v-ink)",
+  },
+  S: {
+    name: "Socialdemokraterna",
+    color: "var(--party-s)",
+    ink: "var(--party-s-ink)",
+  },
+  MP: {
+    name: "Miljöpartiet",
+    color: "var(--party-mp)",
+    ink: "var(--party-mp-ink)",
+  },
+  C: {
+    name: "Centerpartiet",
+    color: "var(--party-c)",
+    ink: "var(--party-c-ink)",
+  },
+  L: {
+    name: "Liberalerna",
+    color: "var(--party-l)",
+    ink: "var(--party-l-ink)",
+  },
+  KD: {
+    name: "Kristdemokraterna",
+    color: "var(--party-kd)",
+    ink: "var(--party-kd-ink)",
+  },
+  M: {
+    name: "Moderaterna",
+    color: "var(--party-m)",
+    ink: "var(--party-m-ink)",
+  },
+  SD: {
+    name: "Sverigedemokraterna",
+    color: "var(--party-sd)",
+    ink: "var(--party-sd-ink)",
+  },
   "-": { name: "Politisk vilde", color: "#8A929C", ink: "#5C6573" },
 }
 

@@ -118,7 +118,7 @@ export function Hemicycle({
               dominantBaseline="middle"
               fontSize={0.075}
               fontWeight={700}
-              fill={party(code).ink}
+              style={{ fill: party(code).ink }}
               opacity={focus && !focus.includes(code) ? 0.3 : 1}
             >
               {code}

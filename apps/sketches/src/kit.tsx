@@ -6,7 +6,8 @@ import type { ReactNode } from "react"
 import { Case, partyLine, type CasePoint } from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { party, PARTY_ORDER } from "@/lib/riksdag"
+import { PartyChip } from "@/components/system"
+import { PARTY_ORDER } from "@/lib/riksdag"
 
 import AU6 from "./fixtures/HD01AU6.json"
 import SoU24 from "./fixtures/HC01SoU24.json"
@@ -62,7 +63,7 @@ export function Phone({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-[800px] border-t-2 border-dashed border-primary/50"
         >
-          <span className="absolute right-2 -top-5 rounded bg-primary/80 px-1.5 text-[10px] font-semibold text-white">
+          <span className="absolute -top-5 right-2 rounded bg-primary/80 px-1.5 text-[10px] font-semibold text-white">
             skärmkant
           </span>
         </span>
@@ -90,35 +91,8 @@ export const seated = (ps: string[]) =>
 export const partiesVoting = (p: CasePoint, choice: "Ja" | "Nej" | "Avstår") =>
   seated(p.byParty.filter((b) => partyLine(b) === choice).map((b) => b.party))
 
-/** A party as a small pill in its own colour: the unit every idea reuses. */
-export function PartyChip({
-  code,
-  size = "md",
-  muted = false,
-}: {
-  code: string
-  size?: "sm" | "md"
-  muted?: boolean
-}) {
-  const m = party(code)
-  return (
-    <span
-      title={m.name}
-      className={cn(
-        "inline-flex items-center rounded-full font-bold whitespace-nowrap",
-        size === "sm" ? "h-5 px-1.5 text-[10px]" : "h-6 px-2 text-[11px]",
-        muted && "opacity-35"
-      )}
-      style={{
-        backgroundColor: `color-mix(in srgb, ${m.color} 16%, white)`,
-        color: m.ink,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${m.color} 40%, white)`,
-      }}
-    >
-      {code}
-    </span>
-  )
-}
+/** A party as a small pill in its own colour: the app's own, from the system. */
+export { PartyChip }
 
 export function PartyChips({
   parties,
