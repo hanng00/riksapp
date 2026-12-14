@@ -75,15 +75,42 @@ export const lead = (text: string) => {
   return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + 1).trim()]
 }
 
+/**
+ * A quote's end: one full stop, no stray comma before it ("bostadsrätt,."),
+ * and a closing quote mark kept only when the quote opened one.
+ */
+export const endQuote = (q: string) => {
+  let t = q.replace(/[\s.,;:]+$/, "")
+  if (/[”"]$/.test(t) && (t.match(/[”"]/g)?.length ?? 0) % 2 === 1)
+    t = t.slice(0, -1).replace(/[\s.,;:]+$/, "")
+  return `${t}.`
+}
+
 /** A reservation's argument without its "Vi anser att". */
 export const trimQuote = (q: string) => {
-  const t = q
-    .replace(
+  const t = endQuote(
+    q.replace(
       /^(Vi|Jag) (anser|menar|vill|efterlyser|konstaterar)( därför| därmed)? att /,
       ""
     )
-    .replace(/[.”"]*$/, ".")
+  )
   return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+/**
+ * What the chamber decided on a government point, in the point's own words:
+ * "Riksdagen godkänner vad regeringen föreslår om hur innehållsuppdraget
+ * ska utformas." The section reference "(avsnitt 9 i propositionen)" out.
+ */
+export function decisionText(p: CasePoint): string {
+  const first = parseProposal(p.proposal).prose[0]
+  if (!first) return endQuote(p.title)
+  const [sentence] = lead(
+    first.replace(/^[a-z]\)\s+[^.]*?\s+(?=Riksdagen)/, "")
+  )
+  return endQuote(
+    sentence!.replace(/\s*\((?:avsnitt|bilaga|punkt)[^)]*\)/g, "")
+  )
 }
 
 /* ---------- Parties and points ---------- */
@@ -130,10 +157,7 @@ export function demands(c: Case): Demand[] {
         government: true,
         askers: [],
         backers: partiesVoting(p, "Ja"),
-        text: lead(c.summary[0] ?? p.title)[0]!.replace(
-          /^Riksdagen sa ja till regeringens förslag som innebär /,
-          "…"
-        ),
+        text: decisionText(p),
         got: p.winner === "utskottet",
         votesFor: ja,
         votesAgainst: nej,

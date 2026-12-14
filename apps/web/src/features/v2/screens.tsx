@@ -79,6 +79,7 @@ import { Hemicycle } from "./Hemicycle"
 import { Pulsen, Tidslinje } from "./trender"
 import {
   demands,
+  decisionText,
   lead,
   parseProposal,
   partiesVoting,
@@ -228,7 +229,7 @@ function Who({ d }: { d: Asked }) {
           d.got ? "text-vote-ja" : "text-vote-nej"
         )}
       >
-        {d.got ? "fick igenom" : "fick inte igenom"}
+        {gotWord(d)}
       </span>{" "}
       sitt förslag,{" "}
       <span className="font-semibold tabular-nums">
@@ -242,8 +243,17 @@ function Who({ d }: { d: Asked }) {
   )
 }
 
+/** "fick igenom", "fick delvis igenom" or "fick inte igenom". */
+const gotWord = (d: Asked) =>
+  !d.got ? "fick inte igenom" : d.partial ? "fick delvis igenom" : "fick igenom"
+
 const Verdict = ({ d }: { d: Asked }) => (
-  <Outcome got={d.got} votesFor={d.votesFor} votesAgainst={d.votesAgainst} />
+  <Outcome
+    got={d.got}
+    partial={d.partial}
+    votesFor={d.votesFor}
+    votesAgainst={d.votesAgainst}
+  />
 )
 
 /**
@@ -320,6 +330,8 @@ type Asked = Demand & {
   /** The party whose motion the text quotes, and how many demands it was one of. */
   from: string
   of: number
+  /** Granted only in part: the chamber backed the committee's words, not theirs. */
+  partial: boolean
 }
 function asked(c: Case): Asked[] {
   return demands(c).map((d) => {
@@ -333,6 +345,7 @@ function asked(c: Case): Asked[] {
         fromMotion: false,
         from: "",
         of: 1,
+        partial: false,
       }
     const committeeWon = d.point.winner === "utskottet"
     return {
@@ -344,6 +357,7 @@ function asked(c: Case): Asked[] {
       fromMotion: true,
       from: i.from,
       of: i.of,
+      partial: i.partial,
       got: i.side === "Ja" ? committeeWon : !committeeWon,
       votesFor: i.side === "Ja" ? ja : nej,
       votesAgainst: i.side === "Ja" ? nej : ja,
@@ -366,10 +380,14 @@ const partyFrom = (nav: Nav, c: Case) => (parti: string) =>
 function sides(d: Asked) {
   const ja = partiesVoting(d.point, "Ja")
   const nej = partiesVoting(d.point, "Nej")
+  const abstained = {
+    parties: partiesVoting(d.point, "Avstår"),
+    count: d.point.totals.Avstår ?? 0,
+  }
   // Ja is the committee's side; the demand may be on either.
   return d.side === "Ja"
-    ? { forParties: ja, against: nej }
-    : { forParties: nej, against: ja }
+    ? { forParties: ja, against: nej, abstained }
+    : { forParties: nej, against: ja, abstained }
 }
 
 /**
@@ -600,7 +618,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
             <div className="mt-2">
               <Who d={top.d!} />
             </div>
-            <CloseCall p={top.d!.point} />
+            <CloseCall p={top.d!.point} side={top.d!.side} />
             <div className="mt-3">
               <Sides {...sides(top.d!)} onParty={partyFrom(nav, top.c!)} />
             </div>
@@ -1301,7 +1319,7 @@ export function Share({
     const url = `${APP}/v2/arende/${encodeURIComponent(s.id)}${s.kind === "omrostning" ? `/punkt/${encodeURIComponent(s.punkt)}` : ""}`
     const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
     const text = d
-      ? `${andList(d.government ? ["Regeringen"] : d.askers)} ${d.got ? "fick igenom" : "fick inte igenom"} sitt förslag om ${d.point.title.charAt(0).toLowerCase()}${d.point.title.slice(1)}, ${d.votesFor}–${d.votesAgainst}.`
+      ? `${andList(d.government ? ["Regeringen"] : d.askers)} ${gotWord(d)} sitt förslag om ${d.point.title.charAt(0).toLowerCase()}${d.point.title.slice(1)}, ${d.votesFor}–${d.votesAgainst}.`
       : title
     if (navigator.share) {
       try {
@@ -1341,7 +1359,40 @@ const COUNTED = {
   Frånvarande: "frånvarande",
 }
 
-function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
+/**
+ * What a partial grant actually decided: the committee's own words, since
+ * the quote above is the motion's and asked for more.
+ */
+function PartialNote({ d }: { d: Asked }) {
+  if (!d.partial || !d.got) return null
+  const about = d.point.proposal.match(
+    /utskottet anför om (.+?) och tillkännager/
+  )?.[1]
+  return (
+    <p className="mt-2 text-footnote text-muted-foreground">
+      {about
+        ? `Riksdagen gick med på en del: en uppmaning till regeringen om ${about}, med utskottets ord och inte motionens.`
+        : `Riksdagen gick med på en del, med utskottets ord: ${decisionText(d.point)}`}
+    </p>
+  )
+}
+
+/**
+ * Close-call lines, written like the score above them: the asking side's
+ * votes first ("147–149 … hade det blivit 173–175"), so a loss never reads
+ * as a win. Ja is the committee's side.
+ */
+function CloseCall({
+  p,
+  side,
+  names = false,
+}: {
+  p: CasePoint
+  side: "Ja" | "Nej"
+  names?: boolean
+}) {
+  const score = (t: { Ja: number; Nej: number }) =>
+    side === "Ja" ? `${t.Ja}–${t.Nej}` : `${t.Nej}–${t.Ja}`
   const k = closeCall(p)
   if (k.margin > 12 && !k.flipped) return null
   const lines: ReactNode[] = []
@@ -1350,15 +1401,13 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
       k.flipped ? (
         <b key="w" className="font-semibold">
           {k.wrong.length} ledamöter tryckte fel. Hade alla röstat som de tänkt
-          hade det blivit {k.meant.Ja}–{k.meant.Nej}, och det andra förslaget
-          hade vunnit.
+          hade det blivit {score(k.meant)}, och det andra förslaget hade vunnit.
         </b>
       ) : (
         <span key="w">
           {k.wrong.length === 1 ? "En ledamot" : `${k.wrong.length} ledamöter`}{" "}
           tryckte fel. Hade alla röstat som de tänkt hade det blivit{" "}
-          {Math.max(k.meant.Ja, k.meant.Nej)}–
-          {Math.min(k.meant.Ja, k.meant.Nej)}: samma utfall.
+          {score(k.meant)}: samma utfall.
         </span>
       )
     )
@@ -1372,8 +1421,8 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
         {!f
           ? "De hade kunnat vända det."
           : flips
-            ? `Med alla på plats, röstande med sitt parti, hade det andra förslaget vunnit, ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}.`
-            : `Med alla på plats, röstande med sitt parti, hade det stått ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}, och ${f.swing} till kunde ha gått åt båda håll: för jämnt för att säga.`}
+            ? `Med alla på plats, röstande med sitt parti, hade det andra förslaget vunnit, ${score(f)}.`
+            : `Med alla på plats, röstande med sitt parti, hade det stått ${score(f)}, och ${f.swing} till kunde ha gått åt båda håll: för jämnt för att säga.`}
       </span>
     )
   } else if (k.away > k.margin && k.full)
@@ -1383,9 +1432,8 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
         {k.paired
           ? "lika många från båda sidor"
           : "inte så att det spelade roll"}{" "}
-        (kvittning): med alla på plats hade det blivit{" "}
-        {Math.max(k.full.Ja, k.full.Nej)}–{Math.min(k.full.Ja, k.full.Nej)},
-        samma utfall.
+        (kvittning): med alla på plats hade det blivit {score(k.full)}, samma
+        utfall.
       </span>
     )
   if (names)
@@ -1582,12 +1630,12 @@ function DemandItem({
         {d.point.title}
       </h3>
       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-footnote text-muted-foreground">
-        <Askers d={d} /> ville:
+        <Askers d={d} /> {d.government ? "och utskottet föreslog:" : "ville:"}
       </p>
       <Quote className="mt-1.5 line-clamp-4">{d.text}</Quote>
       <p className="mt-1 text-caption text-muted-foreground">
         {d.government
-          ? "Ur regeringens förslag"
+          ? "Ur utskottets förslag, ordagrant"
           : d.fromMotion
             ? quotedFrom(d)
             : "Ur reservationens motivering"}
@@ -1595,7 +1643,8 @@ function DemandItem({
       <div className="mt-3">
         <Verdict d={d} />
       </div>
-      <CloseCall p={d.point} />
+      <PartialNote d={d} />
+      <CloseCall p={d.point} side={d.side} />
       <div className="mt-2">
         <Sides {...sides(d)} onParty={onParty} />
       </div>
@@ -1631,7 +1680,8 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
         <div className="mt-2">
           <Verdict d={d} />
         </div>
-        <CloseCall p={p} names />
+        <PartialNote d={d} />
+        <CloseCall p={p} side={d.side} names />
       </LayerHeader>
 
       {rounds.length > 0 && (
