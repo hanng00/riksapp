@@ -1924,7 +1924,7 @@ function Fraga({
       </LayerHeader>
       <div className="flex flex-col gap-3 px-5 pt-5">
         {option("Ja", "Ja till förslaget", committee)}
-        {option("Nej", "Nej, till motförslaget", counter)}
+        {option("Nej", "Nej till förslaget", counter)}
         <button
           type="button"
           onClick={onSkip}
@@ -1942,7 +1942,7 @@ function LikeYou({ p, mine }: { p: CasePoint; mine: Choice }) {
   const same = partiesVoting(p, mine)
   return (
     <p className="mt-2 flex flex-wrap items-center gap-1.5 text-subhead">
-      Du hade röstat {mine === "Ja" ? "ja till förslaget" : "för motförslaget"}.
+      Du hade röstat {mine === "Ja" ? "ja" : "nej"} till förslaget.
       {same.length ? (
         <>
           {" "}
