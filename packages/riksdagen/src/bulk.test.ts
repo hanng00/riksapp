@@ -62,7 +62,10 @@ test("documentRows maps a betänkande from the bulk zip", () => {
   assert.equal(rows.utskottsforslag.length, 3)
   assert.ok(rows.utskottsforslag.every((p) => p.dok_id === "HC01SoU24"))
   // Reports spell vote ids in lower case; vote files in upper case.
-  assert.equal(rows.utskottsforslag[0]!.votering_id, "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE")
+  assert.equal(
+    rows.utskottsforslag[0]!.votering_id,
+    "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE"
+  )
   assert.ok(rows.referens.some((r) => r.referenstyp === "behandlar"))
   assert.ok(rows.uppgift.some((u) => u.kod === "notis"))
   assert.ok(rows.motforslag.some((m) => m.typ === "reservation"))
@@ -113,8 +116,14 @@ test("personRow keeps the member's current party", () => {
 })
 
 test("behind lists rebuilt files we have not loaded within the grace time", () => {
-  const entry = (file: string, updated: string) =>
-    ({ dataset: "votering", file, rm: "2026/27", updated, url: "", bytes: 1 })
+  const entry = (file: string, updated: string) => ({
+    dataset: "votering",
+    file,
+    rm: "2026/27",
+    updated,
+    url: "",
+    bytes: 1,
+  })
   const catalog = [
     entry("old.zip", "2026-12-10 10:00:00"), // loaded, same build: fine
     entry("stale.zip", "2026-12-15 13:55:00"), // rebuilt 2 days ago, not loaded
@@ -128,7 +137,11 @@ test("behind lists rebuilt files we have not loaded within the grace time", () =
   ])
   const now = new Date("2026-12-17T20:00:00Z")
   assert.deepEqual(behind(catalog, loaded, now, 36), [
-    { file: "stale.zip", riksdagen: "2026-12-15 13:55:00", ours: "2026-12-09 16:41:43" },
+    {
+      file: "stale.zip",
+      riksdagen: "2026-12-15 13:55:00",
+      ours: "2026-12-09 16:41:43",
+    },
     { file: "new.zip", riksdagen: "2026-12-14 08:00:00", ours: null },
   ])
 })

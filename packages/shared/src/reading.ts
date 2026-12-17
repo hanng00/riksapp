@@ -1,15 +1,17 @@
 /**
  * The reader's model of a case: someone wanted something; did they get it?
  * Every contested point becomes a demand with a yes or no. Pure functions
- * over a Case, for the screens.
+ * over a Case, for the screens and the share card.
  */
-import { partyLine, type Case, type CasePoint } from "@workspace/shared"
+import { partyLine } from "@workspace/domain"
+import type { Case, CasePoint } from "./schemas.ts"
 
-import { PARTY_ORDER } from "@/lib/riksdag"
+/** The parties left to right, as the chamber seats them; "-" is the independents. */
+export const PARTY_ORDER = ["V", "S", "MP", "C", "L", "KD", "M", "SD", "-"]
 
 /* ---------- Legal prose, in parts ---------- */
 
-export interface MotionRef {
+export interface CitedMotion {
   nr: string
   who: string
   parties: string[]
@@ -20,7 +22,7 @@ const MOTION =
   /(\d{4}\/\d{2}):(\d+) av ((?:(?!\d{4}\/\d{2}:).)+?) \(((?:båda |alla )?[A-ZÅÄÖ, -]+?)\)(?: yrkande(?:na)? (\d+(?:[-–]\d+)?(?![\d/])(?:(?:, | och )\d+(?:[-–]\d+)?(?![\d/]))*))?/g
 
 /** Every "2025/26:3872 av NN m.fl. (S) yrkande 2" in a text. */
-export function motionRefs(text: string): MotionRef[] {
+export function motionRefs(text: string): CitedMotion[] {
   return [...text.matchAll(MOTION)].map((m) => ({
     nr: m[2]!,
     who: m[3]!.replace(/ m\.fl\.$/, " m.fl."),
@@ -38,8 +40,8 @@ export function motionRefs(text: string): MotionRef[] {
  */
 export function parseProposal(text: string) {
   const sentences = text.split(/(?<=\.)\s+(?=[A-ZÅÄÖ])/)
-  const yes: MotionRef[] = []
-  const no: MotionRef[] = []
+  const yes: CitedMotion[] = []
+  const no: CitedMotion[] = []
   const prose: string[] = []
   let government = false
   for (const s of sentences) {
@@ -176,4 +178,139 @@ export function demands(c: Case): Demand[] {
       votesAgainst: ja,
     }
   })
+}
+
+/* ---------- Who asked, and did they get it ---------- */
+
+/** "V, MP och C". */
+export const andList = (xs: string[]) =>
+  xs.length < 2
+    ? (xs[0] ?? "")
+    : `${xs.slice(0, -1).join(", ")} och ${xs.at(-1)}`
+
+/** "fick igenom", "fick delvis igenom" or "fick inte igenom". */
+export const gotWord = (d: Asked) =>
+  !d.got ? "fick inte igenom" : d.partial ? "fick delvis igenom" : "fick igenom"
+
+/**
+ * Who wanted what. A motion's own demand when we found it (point.issue,
+ * from the yrkande the vote granted or refused); else the government's
+ * bill, or the reservation's argument as before.
+ */
+export type Asked = Demand & {
+  side: "Ja" | "Nej"
+  fromMotion: boolean
+  /** The party whose motion the text quotes, and how many demands it was one of. */
+  from: string
+  of: number
+  /** Granted only in part: the chamber backed the committee's words, not theirs. */
+  partial: boolean
+}
+export function asked(c: Case): Asked[] {
+  return demands(c).map((d) => {
+    const i = d.point.issue
+    const ja = d.point.totals.Ja ?? 0
+    const nej = d.point.totals.Nej ?? 0
+    if (!i)
+      return {
+        ...d,
+        side: d.government ? "Ja" : "Nej",
+        fromMotion: false,
+        from: "",
+        of: 1,
+        partial: false,
+      }
+    const committeeWon = d.point.winner === "utskottet"
+    return {
+      ...d,
+      government: false,
+      askers: i.by,
+      text: i.text,
+      side: i.side,
+      fromMotion: true,
+      from: i.from,
+      of: i.of,
+      partial: i.partial,
+      got: i.side === "Ja" ? committeeWon : !committeeWon,
+      votesFor: i.side === "Ja" ? ja : nej,
+      votesAgainst: i.side === "Ja" ? nej : ja,
+    }
+  })
+}
+
+/** The demands, closest vote first. */
+export const byMargin = (c: Case) =>
+  asked(c).sort(
+    (a, b) =>
+      Math.abs(a.votesFor - a.votesAgainst) -
+      Math.abs(b.votesFor - b.votesAgainst)
+  )
+
+/**
+ * What a shared link says: the headline, and one line on the closest vote
+ * (or the point asked for): "V, MP och C fick inte igenom sitt förslag om …, 155–156."
+ */
+export function shareLine(
+  c: Case,
+  punkt?: string
+): { title: string; text: string } {
+  const title = c.headline ?? c.title
+  const d = byMargin(c).find(
+    (x) => punkt === undefined || x.point.punkt === punkt
+  )
+  if (!d) return { title, text: title }
+  const who = andList(d.government ? ["Regeringen"] : d.askers)
+  const about = d.point.title.charAt(0).toLowerCase() + d.point.title.slice(1)
+  return {
+    title,
+    text: `${who} ${gotWord(d)} sitt förslag om ${about}, ${d.votesFor}–${d.votesAgainst}.`,
+  }
+}
+
+/** One side of a vote on the card: its total, and each party's votes on it. */
+export type CardSide = {
+  votes: number
+  parties: { party: string; votes: number }[]
+}
+
+/**
+ * The share card for a vote: the score, winners first; a plain line on what
+ * it was about (Riksdagen's own headline); and each party on the side most
+ * of it voted for. The closest vote, or the point asked for; null when
+ * nothing was voted on.
+ */
+export type VoteCard = {
+  punkt: string
+  line: string
+  ref: string
+  decided: string | null
+  won: CardSide
+  lost: CardSide
+}
+
+export function voteCard(c: Case, punkt?: string): VoteCard | null {
+  const d = byMargin(c).find(
+    (x) => punkt === undefined || x.point.punkt === punkt
+  )
+  if (!d) return null
+  const p = d.point
+  const ja = p.totals.Ja ?? 0
+  const nej = p.totals.Nej ?? 0
+  const side = (choice: "Ja" | "Nej"): CardSide => ({
+    votes: choice === "Ja" ? ja : nej,
+    parties: partiesVoting(p, choice).map((party) => ({
+      party,
+      votes: p.byParty.find((b) => b.party === party)![choice],
+    })),
+  })
+  const [won, lost] =
+    ja >= nej ? [side("Ja"), side("Nej")] : [side("Nej"), side("Ja")]
+  return {
+    punkt: p.punkt,
+    line: c.headline ?? decisionText(p),
+    ref: `${c.bet} punkt ${p.punkt}`,
+    decided: c.decided,
+    won,
+    lost,
+  }
 }

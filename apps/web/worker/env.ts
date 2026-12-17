@@ -2,6 +2,8 @@ import type { Context } from "hono"
 import { Riksmote, riksmoteFor } from "@workspace/shared"
 
 export interface Bindings {
+  /** The built web app; /arende/… pages are read from it to add share tags. */
+  ASSETS: Fetcher
   /** Whole debates written nightly by apps/pipeline. */
   DATA: R2Bucket
   /** The model, its facts and the search index; filled nightly by apps/pipeline. */

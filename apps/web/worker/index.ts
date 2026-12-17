@@ -2,7 +2,8 @@
  * RiksApp's Worker. It serves the web app's static files and owns every /api
  * route, each assembled live from data.riksdagen.se and edge-cached, or read
  * from what apps/pipeline stores nightly (debates in R2; the model, its vote
- * facts and the search index in D1).
+ * facts and the search index in D1). It also sees /arende/… pages first, to
+ * put each case's share card in their head.
  */
 import { Hono } from "hono"
 import { ZodError } from "zod"
@@ -10,6 +11,7 @@ import type { AppEnv } from "./env.ts"
 import { cases } from "./routes/cases.ts"
 import { feed } from "./routes/feed.ts"
 import { health } from "./routes/health.ts"
+import { casePage, og } from "./routes/share.ts"
 import { v1 } from "./routes/v1.ts"
 import { trends } from "./routes/trends.ts"
 import { votes } from "./routes/votes.ts"
@@ -23,11 +25,19 @@ app.route("/cases", cases)
 app.route("/votes", votes)
 app.route("/v1", v1)
 app.route("/trends", trends)
+app.route("/og", og)
 app.route("/", feed)
 
-app.notFound((c) => c.json({ error: "No such API route" }, 404))
+/** Pages the Worker sees before the assets: an ärende, for its share card. */
+const site = new Hono<AppEnv>()
+site.get("/arende/:dokId", casePage)
+site.get("/arende/:dokId/punkt/:punkt", casePage)
+site.get("/arende/*", (c) => c.env.ASSETS.fetch(c.req.raw)) // e.g. …/kallor
+site.route("/", app)
 
-app.onError((err, c) => {
+site.notFound((c) => c.json({ error: "No such API route" }, 404))
+
+site.onError((err, c) => {
   if (err instanceof UpstreamError) {
     console.warn(err.message)
     return c.json(
@@ -43,4 +53,4 @@ app.onError((err, c) => {
   return c.json({ error: "Something broke on our side." }, 500)
 })
 
-export default app satisfies ExportedHandler<AppEnv["Bindings"]>
+export default site satisfies ExportedHandler<AppEnv["Bindings"]>

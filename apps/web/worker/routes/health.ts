@@ -22,10 +22,22 @@ export const health = new Hono<AppEnv>()
 
 health.get("/data", async (c) => {
   const res = await fetch(`${DATA_HOST}/dataset/katalog/dataset.xml`)
-  if (!res.ok) throw new UpstreamError(`${DATA_HOST}/dataset/katalog/dataset.xml`, res.status)
+  if (!res.ok)
+    throw new UpstreamError(
+      `${DATA_HOST}/dataset/katalog/dataset.xml`,
+      res.status
+    )
   const wanted = modelFiles(parseCatalog(await res.text()), MODEL_FROM)
-  const late = behind(wanted, await loadedFiles(c.env.DB), new Date(), GRACE_HOURS)
+  const late = behind(
+    wanted,
+    await loadedFiles(c.env.DB),
+    new Date(),
+    GRACE_HOURS
+  )
   if (late.length) console.error("Model is behind Riksdagen", late)
   c.header("Cache-Control", "no-store")
-  return c.json({ ok: late.length === 0, behind: late }, late.length ? 503 : 200)
+  return c.json(
+    { ok: late.length === 0, behind: late },
+    late.length ? 503 : 200
+  )
 })

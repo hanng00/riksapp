@@ -24,6 +24,19 @@ it("rejects unknown API routes with JSON", async () => {
 
 beforeAll(() => migrate(env.DB))
 
+// The built app is not there under test: the page is a stand-in.
+beforeAll(() => {
+  Object.assign(env, {
+    ASSETS: {
+      fetch: async () =>
+        new Response(
+          '<!doctype html><html><head><title>RiksApp</title><meta property="og:title" content="RiksApp"></head><body><div id="root"></div></body></html>',
+          { headers: { "Content-Type": "text/html" } }
+        ),
+    },
+  })
+})
+
 describe("search", () => {
   beforeAll(async () => {
     const row: IndexRow = {
@@ -77,13 +90,16 @@ describe("search", () => {
     const res = await get("/api/search?q=EU")
     expect(await res.json()).toEqual([])
   })
-
 })
 
 describe("votes", () => {
   const ID = "E56351C7-1C1C-41CC-92D0-BA7B7FDA4AAE"
   beforeAll(async () => {
-    const member = (n: string, parti: string, rost: RostRow["rost"]): RostRow => ({
+    const member = (
+      n: string,
+      parti: string,
+      rost: RostRow["rost"]
+    ): RostRow => ({
       votering_id: ID,
       intressent_id: n,
       namn: n,
@@ -91,7 +107,11 @@ describe("votes", () => {
       valkrets: "",
       rost,
     })
-    const rost = [member("A", "S", "Nej"), member("B", "S", "Ja"), member("C", "S", "Nej")]
+    const rost = [
+      member("A", "S", "Nej"),
+      member("B", "S", "Ja"),
+      member("C", "S", "Nej"),
+    ]
     const votering = {
       votering_id: ID,
       rm: "2024/25",
@@ -100,14 +120,24 @@ describe("votes", () => {
       avser: "sakfrågan",
       datum: "2025-04-23",
     }
-    await runBatched(env.DB, writeVote(env.DB, { votering, rost, ...voteFacts(rost) }))
+    await runBatched(
+      env.DB,
+      writeVote(env.DB, { votering, rost, ...voteFacts(rost) })
+    )
   })
 
   it("shows every member's vote, whatever case the report wrote the id in", async () => {
     const res = await get(`/api/votes/${ID.toLowerCase()}`)
     const detail = VoteDetail.parse(await res.json())
-    expect(detail).toMatchObject({ id: ID, margin: 1, absentCouldChange: false })
-    expect(detail.parties[0]!.members[0]).toMatchObject({ name: "B", deviated: true })
+    expect(detail).toMatchObject({
+      id: ID,
+      margin: 1,
+      absentCouldChange: false,
+    })
+    expect(detail.parties[0]!.members[0]).toMatchObject({
+      name: "B",
+      deviated: true,
+    })
   })
 
   it("answers 404 for a vote the model does not hold", async () => {
@@ -134,6 +164,40 @@ describe("cases", () => {
     expect(c.points[1]!.margin).toBeNull()
   })
 
+  it("puts the case's share card in its page", async () => {
+    const res = await get("/arende/HC01SoU24")
+    const html = await res.text()
+    expect(html).toContain(
+      "<title>Småskalig gårdsförsäljning av alkoholdrycker tillåts · RiksApp</title>"
+    )
+    expect(html).toContain(
+      '<meta property="og:title" content="2–1. Vad hade du röstat?">'
+    )
+    expect(html).toContain("Regeringen fick igenom sitt förslag")
+    // The link opens the vote itself, where the poll waits.
+    expect(html).toContain(
+      '<meta property="og:url" content="https://riksapp.test/arende/HC01SoU24/punkt/1">'
+    )
+    expect(html).toContain(
+      '<meta property="og:image" content="https://riksapp.test/api/og/HC01SoU24?punkt=1">'
+    )
+    expect(html).toContain('<div id="root">')
+    expect(html).not.toContain('og:title" content="RiksApp"')
+  })
+
+  it("draws the share card as a PNG", async () => {
+    const res = await get("/api/og/HC01SoU24")
+    expect(res.status).toBe(200)
+    expect(res.headers.get("Content-Type")).toBe("image/png")
+    expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(5000)
+  })
+
+  it("serves an unknown case's page as it is", async () => {
+    const html = await (await get("/arende/nope")).text()
+    expect(html).toContain('<div id="root">')
+    expect(html).toContain('og:title" content="RiksApp"')
+  })
+
   it("answers 404 for a document the model does not hold", async () => {
     expect((await get("/api/cases/nope")).status).toBe(404)
   })
@@ -157,9 +221,8 @@ describe("home", () => {
     await report("HE01FiU99", day(-1)) // decided yesterday, no vote file yet
   })
   const home = async (d: string) =>
-    V1Home.parse(
-      await (await get(`/api/v1/home?vecka=${weekOf(d)}`)).json()
-    ).items
+    V1Home.parse(await (await get(`/api/v1/home?vecka=${weekOf(d)}`)).json())
+      .items
 
   it("does not call a decision planned for tomorrow decided", async () => {
     const item = (await home(day(1))).find((i) => i.id === "HE01FiU98")
@@ -189,7 +252,9 @@ describe("data health", () => {
   afterEach(() => vi.restoreAllMocks())
 
   it("answers 503 with the file when a rebuild has waited past the grace time", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => catalog("2020-01-01 10:00:00"))
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      catalog("2020-01-01 10:00:00")
+    )
     const res = await get("/api/health/data")
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({
@@ -205,7 +270,9 @@ describe("data health", () => {
   })
 
   it("is fine when the model holds Riksdagen's build", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => catalog("2026-12-09 16:41:43"))
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      catalog("2026-12-09 16:41:43")
+    )
     const res = await get("/api/health/data")
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, behind: [] })

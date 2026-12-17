@@ -105,7 +105,11 @@ export function behind(
         rebuilt(e, loaded) &&
         Date.parse(e.updated.replace(" ", "T") + "Z") < cutoff
     )
-    .map((e) => ({ file: e.file, riksdagen: e.updated, ours: loaded.get(e.file) ?? null }))
+    .map((e) => ({
+      file: e.file,
+      riksdagen: e.updated,
+      ours: loaded.get(e.file) ?? null,
+    }))
 }
 
 // ---- documents ---------------------------------------------------------------
