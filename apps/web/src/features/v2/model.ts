@@ -1,7 +1,7 @@
 /**
  * The reader's model of a case: someone wanted something; did they get it?
  * Every contested point becomes a demand with a yes or no. Pure functions
- * over a Case, shared by the v2 screens and the sketches that preceded them.
+ * over a Case, for the screens.
  */
 import { partyLine, type Case, type CasePoint } from "@workspace/shared"
 

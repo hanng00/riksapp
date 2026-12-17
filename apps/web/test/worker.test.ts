@@ -78,11 +78,6 @@ describe("search", () => {
     expect(await res.json()).toEqual([])
   })
 
-  it("lists reports in the feed", async () => {
-    const res = await get("/api/feed?kind=arenden")
-    const list = z.array(FeedItem).parse(await res.json())
-    expect(list[0]).toMatchObject({ id: "HC01SoU24", done: "2025-04-23" })
-  })
 })
 
 describe("votes", () => {

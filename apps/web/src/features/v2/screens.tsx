@@ -66,7 +66,7 @@ import {
   Sides,
   Unfold,
 } from "@/components/system"
-import { VoteMembers } from "@/features/case/VoteMembers"
+import { VoteMembers } from "./VoteMembers"
 import {
   formatDate,
   formatShortDate,
@@ -490,7 +490,7 @@ const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
     new Date()
   )
-/** The week it is now: what /v2 shows. */
+/** The week it is now: what / shows. */
 export const thisWeek = () => weekOf(today())
 
 function useWeek(week: WeekKey) {
@@ -792,7 +792,7 @@ function weekName(k: WeekKey) {
   return `Vecka ${weekNumber(k)}${yearOf(k) === yearOf(now) ? "" : ` ${yearOf(k)}`}`
 }
 
-/** Go to a week: this week is /v2, any other its own address. */
+/** Go to a week: this week is /, any other its own address. */
 const toWeek = (nav: Nav, k: WeekKey) =>
   (nav.replace ?? nav.push)({ kind: "hem", week: k === thisWeek() ? null : k })
 
@@ -1334,13 +1334,6 @@ function Sok({ q0, nav }: { q0: string; nav: Nav }) {
  * Dela: a link that opens the same decision, with one line saying why.
  * ===================================================================== */
 
-/** The app, not the sketch: Storybook runs beside it on another port. */
-const APP =
-  typeof location !== "undefined" && location.port === "6007"
-    ? "http://localhost:5173"
-    : typeof location !== "undefined"
-      ? location.origin
-      : ""
 
 export function Share({
   s,
@@ -1354,7 +1347,7 @@ export function Share({
     const d =
       c &&
       byMargin(c).find((x) => s.kind === "arende" || x.point.punkt === s.punkt)
-    const url = `${APP}/v2/arende/${encodeURIComponent(s.id)}${s.kind === "omrostning" ? `/punkt/${encodeURIComponent(s.punkt)}` : ""}`
+    const url = `${location.origin}/arende/${encodeURIComponent(s.id)}${s.kind === "omrostning" ? `/punkt/${encodeURIComponent(s.punkt)}` : ""}`
     const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
     const text = d
       ? `${andList(d.government ? ["Regeringen"] : d.askers)} ${gotWord(d)} sitt förslag om ${d.point.title.charAt(0).toLowerCase()}${d.point.title.slice(1)}, ${d.votesFor}–${d.votesAgainst}.`

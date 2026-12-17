@@ -1,16 +1,16 @@
 /**
- * v2: the flows as the app. Every layer has its own URL, so a shared link
- * opens the layer it was shared from, and back is the browser's back.
+ * The app: the flows. Every layer has its own URL, so a shared link opens
+ * the layer it was shared from, and back is the browser's back.
  *
- * /v2                          Hem: what was decided this week
- * /v2/vecka/2026-48            Hem for that week (ISO), the same forever
- * /v2/sok                      Sök
- * /v2/arende/$id               Ärende: who wanted what, did they get it
- * /v2/arende/$id/punkt/$punkt  Omröstning: how it was decided
- * /v2/arende/$id/kallor        Källor: where every fact comes from
- * /v2/parti/$parti             Parti: who it votes with
- * /v2/trender                  Trender: what the Riksdag talks about
- * /v2/trender/$id              One trend over time, and its decisions
+ * /                         Hem: what was decided this week
+ * /vecka/2026-48            Hem for that week (ISO), the same forever
+ * /sok?q=abort              Sök
+ * /arende/$id               Ärende: who wanted what, did they get it
+ * /arende/$id/punkt/$punkt  Omröstning: how it was decided
+ * /arende/$id/kallor        Källor: where every fact comes from
+ * /parti/$parti             Parti: who it votes with
+ * /trender                  Trender: what the Riksdag talks about
+ * /trender/$id              One trend over time, and its decisions
  *
  * Three places, always reachable: Hem, Trender, Sök. A tab bar at the
  * bottom of a phone; the masthead's nav on a wide screen.
@@ -50,21 +50,21 @@ export function hrefOf(s: Screen): string {
   const id = (x: string) => encodeURIComponent(x)
   switch (s.kind) {
     case "hem":
-      return s.week ? `/v2/vecka/${s.week}` : "/v2"
+      return s.week ? `/vecka/${s.week}` : "/"
     case "sok":
-      return `/v2/sok${q({ q: s.q })}`
+      return `/sok${q({ q: s.q })}`
     case "trender":
-      return "/v2/trender"
+      return "/trender"
     case "trend":
-      return `/v2/trender/${id(s.id)}`
+      return `/trender/${id(s.id)}`
     case "arende":
-      return `/v2/arende/${id(s.id)}`
+      return `/arende/${id(s.id)}`
     case "omrostning":
-      return `/v2/arende/${id(s.id)}/punkt/${id(s.punkt)}`
+      return `/arende/${id(s.id)}/punkt/${id(s.punkt)}`
     case "kallor":
-      return `/v2/arende/${id(s.id)}/kallor`
+      return `/arende/${id(s.id)}/kallor`
     case "parti":
-      return `/v2/parti/${id(s.parti)}${q({ utskott: s.utskott, med: s.med, from: s.from })}`
+      return `/parti/${id(s.parti)}${q({ utskott: s.utskott, med: s.med, from: s.from })}`
   }
 }
 
@@ -101,11 +101,10 @@ const trailOf = (s: Screen): string[] => {
   return [...(up ? trailOf(up) : []), LAYER[s.kind]]
 }
 
-/** The screen a v2 address shows: hrefOf, backwards. */
+/** The screen an address shows: hrefOf, backwards. */
 export function screenOf(pathname: string, search: string): Screen | null {
   const q = new URLSearchParams(search)
   const parts = pathname
-    .replace(/^\/v2\/?/, "")
     .split("/")
     .filter(Boolean)
     .map(decodeURIComponent)
@@ -153,7 +152,7 @@ const slide = () => (viewTransitions ? null : direction)
 let goingBack = false
 
 /**
- * How the page moves between two /v2 addresses: the router's view transition
+ * How the page moves between two addresses: the router's view transition
  * types, which motion.css animates. Deeper slides in from the right and back
  * slides out; another tab cross-fades; an earlier week comes in from the
  * left and a later one from the right, as on a calendar.
@@ -273,7 +272,7 @@ function TabBar({ s, nav }: { s: Screen; nav: Nav }) {
   )
 }
 
-/** Every /v2 address: the screen it names, laid out for the screen it is on. */
+/** Every address: the screen it names, laid out for the screen it is on. */
 export function V2Shell() {
   const location = useRouterState({ select: (r) => r.location })
   const s = screenOf(location.pathname, location.searchStr)
