@@ -391,6 +391,8 @@ export type CaseInput = {
   baseline?: AgreementRow[]
   /** The motions contested points grant (issueMotionIds), for each point's issue. */
   issueMotions?: DocumentRows[]
+  /** YYYY-MM-DD in Stockholm: a decision day after it is only planned. */
+  today: string
 }
 
 export function toCase({
@@ -404,6 +406,7 @@ export function toCase({
   reportHtml = null,
   baseline = [],
   issueMotions = [],
+  today,
 }: CaseInput): Case {
   const d = report.dokument
   const sources = caseSources(report)
@@ -439,7 +442,10 @@ export function toCase({
         }
       : p
   )
-  const decided = uppgift(report, "beslutdatumtid")
+  // Riksdagen sets the decision day before the sitting: decided only once
+  // it has passed (reportState).
+  const planned = uppgift(report, "beslutdatumtid")
+  const decided = planned && day(planned) <= today ? planned : null
   const notis = uppgift(report, "notis") ?? uppgift(report, "utsknotis")
   const props = propositions.map((p) => ({
     id: p.dokument.dok_id,

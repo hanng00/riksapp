@@ -9,6 +9,7 @@ import {
   pointLines,
   datedPartyLines,
   loadedFiles,
+  votesBuiltOn,
   memberLines,
   nextDecisionDay,
   partyLines,
@@ -223,6 +224,30 @@ test("loadedFiles reads what was recorded, and is empty before migrating", async
     (await loadedFiles(db)).get("votering-202425.json.zip"),
     "2026-11-03 06:52:29"
   )
+})
+
+test("votesBuiltOn: the day the newest vote file we hold was built", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  assert.equal(await votesBuiltOn(db), null)
+  const file = (name: string, dataset: string, updated: string) =>
+    writeSourceFile(db, {
+      file: name,
+      dataset,
+      rm: "2026/27",
+      updated,
+      raw_key: "raw/x",
+      rows: 1,
+      rejected: [],
+      loaded_at: "2026-12-17T03:30:00Z",
+    })
+  await runBatched(db, [
+    ...file("votering-202526.json.zip", "votering", "2026-08-20 06:00:00"),
+    ...file("votering-202627.json.zip", "votering", "2026-12-15 21:10:00"),
+    // Another dataset built later says nothing about the votes.
+    ...file("bet-2026-.json.zip", "bet", "2026-12-17 05:00:00"),
+  ])
+  assert.equal(await votesBuiltOn(db), "2026-12-15")
 })
 
 test("readDocuments gives back what writeDocument stored, in Riksdagen's order", async () => {

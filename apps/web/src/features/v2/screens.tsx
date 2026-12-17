@@ -121,7 +121,8 @@ export type Screen =
       from: string
     }
   | { kind: "kallor"; id: string }
-  | { kind: "sok" }
+  /** What was searched for, so back to Sök finds the same hits. */
+  | { kind: "sok"; q?: string }
   | { kind: "trender" }
   | { kind: "trend"; id: string }
 
@@ -165,7 +166,7 @@ export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
     )
   if (s.kind === "kallor")
     return <WithCase id={s.id}>{(c) => <Kallor c={c} />}</WithCase>
-  if (s.kind === "sok") return <Sok nav={nav} />
+  if (s.kind === "sok") return <Sok q0={s.q ?? ""} nav={nav} />
   if (s.kind === "trender")
     return <Pulsen onOpen={(id) => nav.push({ kind: "trend", id })} />
   if (s.kind === "trend")
@@ -525,7 +526,15 @@ function weekRows(w: Week) {
   const contested = rows
     .filter((r) => r.c && r.d)
     .sort((a, b) => weight(a.c!, a.d!) - weight(b.c!, b.d!))
-  return { decided, contested, quiet: rows.filter((r) => !r.d) }
+  // No vote we hold is not "everyone agreed" while the votes may be on
+  // their way.
+  const unknown = (r: (typeof rows)[number]) => !r.d && r.i.pending
+  return {
+    decided,
+    contested,
+    quiet: rows.filter((r) => !r.d && !unknown(r)),
+    awaiting: rows.filter(unknown),
+  }
 }
 
 /** The case a wide screen opens beside Hem: the week's lead, else its first. */
@@ -562,7 +571,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
   if (week.isPending) return <Wait />
   if (week.isError) return <Oops error={week.error} />
   const h = week.data.home
-  const { decided, contested, quiet } = weekRows(week.data)
+  const { decided, contested, quiet, awaiting } = weekRows(week.data)
   const [top, ...rest] = contested
   const soon = h.items
     .filter((i) => i.scheduled)
@@ -586,7 +595,9 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         <p className="mt-2 text-callout text-muted-foreground">
           {h.signal.decided === 0
             ? "Inga beslut den här veckan."
-            : `${h.signal.decided} beslut. ${contested.length} gick till omröstning, resten var alla överens om.`}
+            : awaiting.length
+              ? `${h.signal.decided} beslut. ${contested.length} gick till omröstning, ${quiet.length} var alla överens om, och för ${awaiting.length} har röstsiffrorna inte kommit än.`
+              : `${h.signal.decided} beslut. ${contested.length} gick till omröstning, resten var alla överens om.`}
         </p>
       </header>
 
@@ -673,6 +684,27 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         </Section>
       )}
 
+      {awaiting.length > 0 && (
+        <Section
+          title="Röstsiffrorna kommer"
+          note="Vi hämtar omröstningarna varje natt"
+        >
+          <OpenList>
+            {awaiting.map(({ i, c }) => (
+              <OpenRow
+                key={i.id}
+                current={openCase === i.id}
+                onOpen={() => open(i.id)}
+              >
+                <span className="block text-subhead">
+                  {c?.headline ?? i.title}
+                </span>
+              </OpenRow>
+            ))}
+          </OpenList>
+        </Section>
+      )}
+
       {soon.length > 0 && (
         <Section title="Röstas snart" note={shortDay(soon[0]!.scheduled!)}>
           <Fold
@@ -736,6 +768,8 @@ type WeekInfo = {
   /** Decisions that went to a vote. */
   contested: number
   votes: number
+  /** Decisions whose votes may not have reached us yet. */
+  pending?: number
 }
 
 /** Every week since the data starts, newest first: the calendar's and strip's. */
@@ -788,7 +822,7 @@ function WeekPicker({ week, nav }: { week: WeekKey; nav: Nav }) {
   const lively =
     [...all.slice(0, Math.max(0, at))].reverse().find((w) => w.contested > 0) ??
     all.slice(at + 1).find((w) => w.contested > 0)
-  const quiet = here && here.contested === 0 && lively
+  const quiet = here && here.contested === 0 && !here.pending && lively
   const { from, to } = weekRange(week)
   const arrow =
     "grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-foreground/5 active:scale-95 disabled:opacity-25 disabled:hover:bg-transparent"
@@ -1163,13 +1197,17 @@ const Snippet = ({ text }: { text: string }) => (
 /** Search hits a page at a time. */
 const PAGE = 40
 
-function Sok({ nav }: { nav: Nav }) {
-  const [q, setQ] = useState("")
-  const [term, setTerm] = useState("")
+function Sok({ q0, nav }: { q0: string; nav: Nav }) {
+  const [q, setQ] = useState(q0)
+  const [term, setTerm] = useState(q0.trim())
   useEffect(() => {
     const t = setTimeout(() => setTerm(q.trim()), 250)
     return () => clearTimeout(t)
   }, [q])
+  // The term in the address: back from a hit, or a shared link, searches again.
+  useEffect(() => {
+    if (term !== q0.trim()) (nav.replace ?? nav.push)({ kind: "sok", q: term })
+  }, [term, q0, nav])
   // Decisions first: the question is "what happened to …", a decision
   // answers it. A page at a time; asking one more than it shows says if
   // there is more.

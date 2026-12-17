@@ -72,6 +72,9 @@ cases.get("/:dokId", async (c) => {
       committee: committeeName(report.dokument.organ),
       reportHtml,
       issueMotions: issueIds.flatMap((id) => issueDocs.get(id) ?? []),
+      today: new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Europe/Stockholm",
+      }).format(new Date()),
       baseline: agreementRows(
         lines.filter((l) => utskottOf(l.beteckning) === utskott)
       ),

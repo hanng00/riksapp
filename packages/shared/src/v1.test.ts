@@ -5,6 +5,7 @@ import {
   partyContext,
   reportId,
   reportKey,
+  reportState,
   stateLine,
   youAndParties,
   type DatedLine,
@@ -27,7 +28,12 @@ const outcome = (o: Partial<VoteOutcomeRow>): VoteOutcomeRow => ({
 })
 
 test("stateLine: not yet decided", () => {
-  const base = { date: "2026-12-10", today: "2026-12-12", votes: [] }
+  const base = {
+    date: "2026-12-10",
+    today: "2026-12-12",
+    votesIn: "2026-12-12",
+    votes: [],
+  }
   assert.equal(
     stateLine({ ...base, done: "2026-12-15" }),
     "Utskottets förslag klart · röstas tis 15 dec"
@@ -36,7 +42,12 @@ test("stateLine: not yet decided", () => {
 })
 
 test("stateLine: decided, by acclamation or by the closest vote", () => {
-  const base = { date: "2026-12-01", done: "2026-12-09", today: "2026-12-12" }
+  const base = {
+    date: "2026-12-01",
+    done: "2026-12-09",
+    today: "2026-12-12",
+    votesIn: "2026-12-12",
+  }
   assert.equal(stateLine({ ...base, votes: [] }), "Klubbat utan omröstning")
   assert.equal(
     stateLine({
@@ -154,5 +165,34 @@ test("youAndParties: matches per party over the answered points", () => {
       ["Abort", "Ja", "Nej", false],
       ["Budget", "Ja", "Ja", true],
     ]
+  )
+})
+
+test("reportState: a decision day ahead is planned, not decided", () => {
+  // Riksdagen sets beslutsdatum before the sitting: FiU2 on fre 18 dec,
+  // read on tors 17 dec, is scheduled.
+  assert.equal(reportState("2026-12-18", "2026-12-17", "2026-12-17"), "scheduled")
+  assert.equal(reportState(null, "2026-12-17", "2026-12-17"), "open")
+})
+
+test("reportState: decided before the votes reached us is awaiting them", () => {
+  // Voted ons 16 dec; the vote file we hold was built tis 15 dec.
+  assert.equal(reportState("2026-12-16", "2026-12-17", "2026-12-15"), "awaiting")
+  // Built the same day as the sitting: it may not have the sitting yet.
+  assert.equal(reportState("2026-12-16", "2026-12-17", "2026-12-16"), "awaiting")
+  assert.equal(reportState("2026-12-16", "2026-12-17", null), "awaiting")
+  // Built the day after: the votes are in, or there were none.
+  assert.equal(reportState("2026-12-16", "2026-12-17", "2026-12-17"), "decided")
+})
+
+test("stateLine: no votes yet is not 'utan omröstning'", () => {
+  const base = { date: "2026-12-10", today: "2026-12-17", votes: [] }
+  assert.equal(
+    stateLine({ ...base, done: "2026-12-16", votesIn: "2026-12-15" }),
+    "Klubbat · röstsiffrorna är inte inne än"
+  )
+  assert.equal(
+    stateLine({ ...base, done: "2026-12-16", votesIn: "2026-12-17" }),
+    "Klubbat utan omröstning"
   )
 })

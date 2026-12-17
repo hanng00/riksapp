@@ -52,7 +52,7 @@ export function hrefOf(s: Screen): string {
     case "hem":
       return s.week ? `/v2/vecka/${s.week}` : "/v2"
     case "sok":
-      return "/v2/sok"
+      return `/v2/sok${q({ q: s.q })}`
     case "trender":
       return "/v2/trender"
     case "trend":
@@ -89,6 +89,13 @@ function parentOf(s: Screen): Screen | null {
   }
 }
 
+/**
+ * What keeps a layer mounted: Hem is one screen whichever week it shows,
+ * and Sök one screen whatever it searches for (typing must not remount it).
+ */
+const layerKey = (s: Screen) =>
+  s.kind === "hem" || s.kind === "sok" ? s.kind : hrefOf(s)
+
 const trailOf = (s: Screen): string[] => {
   const up = parentOf(s)
   return [...(up ? trailOf(up) : []), LAYER[s.kind]]
@@ -116,7 +123,7 @@ export function screenOf(pathname: string, search: string): Screen | null {
   }
   if (a === "vecka" && b && !c && parseWeek(b))
     return { kind: "hem", week: b === thisWeek() ? null : b }
-  if (a === "sok" && !b) return { kind: "sok" }
+  if (a === "sok" && !b) return { kind: "sok", q: q.get("q") ?? "" }
   if (a === "trender" && !c)
     return b ? { kind: "trend", id: b } : { kind: "trender" }
   if (a === "arende" && b) {
@@ -296,8 +303,7 @@ export function V2Shell() {
 export function V2Frame({ s }: { s: Screen }) {
   const { nav, back } = useNav()
   const parent = parentOf(s)
-  // Weeks swap in place: Hem is one screen whichever week it shows.
-  const key = s.kind === "hem" ? "hem" : hrefOf(s)
+  const key = layerKey(s)
   return (
     <div className="mx-auto flex h-full w-full max-w-[560px] min-w-0 flex-col bg-background sm:border-x sm:border-hairline">
       <LayerBar
@@ -348,7 +354,7 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
   // The list is always beside, so back to it is not a step worth a button.
   const up =
     parent && parent.kind !== "hem" && parent.kind !== "trender" ? parent : null
-  const key = hrefOf(s)
+  const key = layerKey(s)
   const lead = s.kind === "hem" || s.kind === "trender"
   return (
     <div className="flex h-full flex-col bg-background">
@@ -414,7 +420,7 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
             </div>
           )}
           <LayerBody
-            key={s.kind === "hem" ? "hem" : key}
+            key={key}
             direction={slide()}
             name="v2-layer"
           >

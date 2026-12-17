@@ -150,6 +150,7 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
     protocolText: protocol,
     committee: "Socialutskottet",
     votes: votesOf("HC01SoU24"),
+    today: "2026-12-17",
   })
   assert.equal(
     c.headline,
@@ -200,6 +201,21 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
   assert.equal(c.timeline.at(-1)!.detail, "3 omröstningar, utskottet vann alla")
 })
 
+test("toCase: a decision day still ahead is not 'Beslutat'", () => {
+  const input = {
+    report: status("HC01SoU24"),
+    propositions: [],
+    motions: [],
+    debate: null,
+    protocolText: null,
+    committee: "Socialutskottet",
+    votes: new Map(),
+  }
+  // SoU24 was decided ons 23 apr 2025.
+  assert.equal(toCase({ ...input, today: "2025-04-22" }).decided, null)
+  assert.equal(toCase({ ...input, today: "2025-04-23" }).decided, "2025-04-23")
+})
+
 test("toDmQuestion pairs a written question with its answer and the wait", () => {
   const q = toDmQuestion(status("HD11811"), status("HD12811"), null)
   assert.equal(q.kind, "fr")
@@ -244,6 +260,15 @@ test("ftsQuery makes every word a literal of at least three characters", () => {
   assert.equal(ftsQuery("Gårdsförsäljning"), '"Gårdsförsäljning"')
   assert.equal(ftsQuery('moms "pant" på'), '"moms" "pant"')
   assert.equal(ftsQuery("EU"), null)
+})
+
+test("ftsQuery keeps a hyphenated word whole: a-kassa is not -kassan", () => {
+  // Split on the hyphen, "a-kassa" searched "kassa" and found Försäkringskassan.
+  assert.equal(ftsQuery("a-kassa"), '"a-kassa"')
+  assert.equal(ftsQuery("EU-val och e-legitimation"), '"EU-val" "och" "e-legitimation"')
+  // A hyphen on its own, or at a word's edge, is no part of a word.
+  assert.equal(ftsQuery("moms - pant"), '"moms" "pant"')
+  assert.equal(ftsQuery("-kassa"), '"kassa"')
 })
 
 test("latestPerPair keeps one row per MP and minister", () => {

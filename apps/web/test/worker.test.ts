@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 import { voteFacts, type IndexRow, type RostRow } from "@workspace/domain"
 import { documentRows, DocumentFile } from "@workspace/riksdagen"
-import { Case, FeedItem, VoteDetail } from "@workspace/shared"
+import { Case, FeedItem, V1Home, VoteDetail, weekOf } from "@workspace/shared"
 import { migrate, runBatched, writeDocument, writeVote } from "@workspace/store"
 import sou24 from "../../../packages/riksdagen/src/fixtures/bet-hc01sou24.json"
 
@@ -54,6 +54,23 @@ describe("search", () => {
     const hits = z.array(FeedItem).parse(await res.json())
     expect(hits.map((h) => h.id)).toEqual(["HC01SoU24"])
     expect(hits[0]!.snippet).toContain("«försäljning»")
+  })
+
+  it("searches a hyphenated word whole", async () => {
+    // "a-kassa" must not match "Försäkringskassan" through "kassa".
+    for (const [id, title] of [
+      ["HE01SfU90", "Försäkringskassans handläggning"],
+      ["HE01AU90", "Villkoren för a-kassa"],
+    ])
+      await env.DB.prepare(
+        `INSERT INTO docs (id, rm, kind, title, preview, summary, people, date, done)
+         VALUES (?, '2019/20', 'bet', ?, '', '', '', '2020-01-01', NULL)`
+      )
+        .bind(id, title)
+        .run()
+    const res = await get(`/api/search?q=${encodeURIComponent("a-kassa")}`)
+    const hits = z.array(FeedItem).parse(await res.json())
+    expect(hits.map((h) => h.id)).toEqual(["HE01AU90"])
   })
 
   it("answers an empty list for words too short to search", async () => {
@@ -124,5 +141,39 @@ describe("cases", () => {
 
   it("answers 404 for a document the model does not hold", async () => {
     expect((await get("/api/cases/nope")).status).toBe(404)
+  })
+})
+
+describe("home", () => {
+  // Days around today in Stockholm, the clock the route reads.
+  const day = (n: number) =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
+      new Date(Date.now() + n * 86_400_000)
+    )
+  const report = (id: string, done: string) =>
+    env.DB.prepare(
+      `INSERT INTO docs (id, rm, kind, title, preview, summary, people, date, done)
+       VALUES (?, '2026/27', 'bet', ?, '', '', '', ?, ?)`
+    )
+      .bind(id, id, day(-10), done)
+      .run()
+  beforeAll(async () => {
+    await report("HE01FiU98", day(1)) // planned for tomorrow
+    await report("HE01FiU99", day(-1)) // decided yesterday, no vote file yet
+  })
+  const home = async (d: string) =>
+    V1Home.parse(
+      await (await get(`/api/v1/home?vecka=${weekOf(d)}`)).json()
+    ).items
+
+  it("does not call a decision planned for tomorrow decided", async () => {
+    const item = (await home(day(1))).find((i) => i.id === "HE01FiU98")
+    expect(item).toMatchObject({ decided: false, scheduled: day(1) })
+  })
+
+  it("does not call a decision without its votes 'utan omröstning'", async () => {
+    const item = (await home(day(-1))).find((i) => i.id === "HE01FiU99")
+    expect(item).toMatchObject({ decided: true, pending: true })
+    expect(item!.line).not.toContain("utan omröstning")
   })
 })
