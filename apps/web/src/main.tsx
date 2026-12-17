@@ -21,6 +21,17 @@ const queryClient = new QueryClient({
 
 const router = createAppRouter(queryClient)
 
+// Cloudflare Web Analytics: no cookies, no personal data, page views per
+// path (SPA navigations included). Only when a site token is set at build.
+const beacon = import.meta.env.VITE_CF_BEACON_TOKEN as string | undefined
+if (beacon) {
+  const s = document.createElement("script")
+  s.defer = true
+  s.src = "https://static.cloudflareinsights.com/beacon.min.js"
+  s.dataset.cfBeacon = JSON.stringify({ token: beacon, spa: true })
+  document.head.append(s)
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

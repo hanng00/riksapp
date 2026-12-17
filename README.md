@@ -79,6 +79,16 @@ Infrastructure lives in each app's `cloudflare.config.ts`. `cf deploy` creates t
 | `CLOUDFLARE_API_TOKEN`  | API token with **Workers Scripts: Edit**, **Workers R2 Storage: Edit** and **D1: Edit** |
 | `CLOUDFLARE_ACCOUNT_ID` | your Cloudflare account id                                                              |
 
+Optional repository variable (not a secret): `CF_BEACON_TOKEN`, a [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) site token (dashboard → Web Analytics → Add a site → manual setup). With it, the build adds Cloudflare's beacon: no cookies, page views per path, so `/arende/…` counts how many readers open a vote. Locally, put it in `apps/web/.env.production` as `VITE_CF_BEACON_TOKEN`.
+
+### Is the data keeping up?
+
+`/api/health/data` answers 200 while the model holds every build of Riksdagen's files, and 503 with the files that are behind when one was rebuilt over 36 hours ago and the nightly load hasn't picked it up. Point any uptime monitor at it to hear when the load stalls. Hem shows the newest vote it has under its title.
+
+### Share cards
+
+`/arende/…` pages go through the Worker, which adds the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote, where the poll asks before it shows the result.
+
 ### Backfill
 
 The nightly run covers the current riksmöte, and fills in the two before it when they aren't in the search index yet, so a new deploy needs no manual backfill. To store years further back, start the Workflow once from the dashboard (Workers → Workflows → riksapp-ingest → Trigger) with params like `{"rms": ["2022/23", "2023/24", "2024/25"]}`. Add `"force": true` to rebuild years whose zip hasn't changed, for example after changing how debates are built.

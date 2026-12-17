@@ -30,6 +30,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+        env:
+          # Cloudflare Web Analytics; an unset variable builds without it.
+          VITE_CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
       - name: Check the deploys without sending them
         run: |
           pnpm --filter web exec cf deploy --prebuilt --dry-run
