@@ -599,6 +599,11 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
               ? `${h.signal.decided} beslut. ${contested.length} gick till omröstning, ${quiet.length} var alla överens om, och för ${awaiting.length} har röstsiffrorna inte kommit än.`
               : `${h.signal.decided} beslut. ${contested.length} gick till omröstning, resten var alla överens om.`}
         </p>
+        {h.updated && (
+          <p className="mt-1 text-caption text-muted-foreground">
+            Omröstningar t.o.m. {shortDay(h.updated)} · hämtas varje natt
+          </p>
+        )}
       </header>
 
       {top && (
@@ -739,9 +744,6 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         <p className="font-heading text-headline">Det var allt från veckan.</p>
         <EarlierWeek week={key} nav={nav} />
         <p className="mt-1 text-caption text-muted-foreground">
-          {h.updated && (
-            <>Senaste omröstningen vi har: {shortDay(h.updated)}. </>
-          )}
           Källa:{" "}
           <a
             href="https://data.riksdagen.se"

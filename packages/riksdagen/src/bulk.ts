@@ -53,6 +53,9 @@ export function parseCatalog(xml: string): CatalogEntry[] {
   return out
 }
 
+/** The first riksmöte the model holds: 2022/23. */
+export const MODEL_FROM = 2022
+
 /** Document series the model holds, by their file names' prefix. */
 export const DOCUMENT_SERIES = ["bet", "prop", "mot", "ip", "Skriftliga frågor"]
 
@@ -74,6 +77,35 @@ export function modelFiles(catalog: CatalogEntry[], from: number) {
     const last = Number(e.rm.split("-")[1]) // "2026-" → 0: still running
     return DOCUMENT_SERIES.includes(series) && (!last || last >= from)
   })
+}
+
+/** Whether Riksdagen rebuilt `e` since the build the model holds (or holds none). */
+export const rebuilt = (e: CatalogEntry, loaded: Map<string, string>) =>
+  loaded.get(e.file) !== e.updated
+
+/** A file Riksdagen rebuilt that the model has not caught up with. */
+export type Behind = { file: string; riksdagen: string; ours: string | null }
+
+/**
+ * The catalog's files that Riksdagen rebuilt more than `graceHours` ago and
+ * that the model still holds an older build of (or none). The nightly load
+ * should have picked them up, so any of them means it stalled.
+ * Catalog times are Stockholm's; an hour or two off does not matter here.
+ */
+export function behind(
+  catalog: CatalogEntry[],
+  loaded: Map<string, string>,
+  now: Date,
+  graceHours: number
+): Behind[] {
+  const cutoff = now.getTime() - graceHours * 3600_000
+  return catalog
+    .filter(
+      (e) =>
+        rebuilt(e, loaded) &&
+        Date.parse(e.updated.replace(" ", "T") + "Z") < cutoff
+    )
+    .map((e) => ({ file: e.file, riksdagen: e.updated, ours: loaded.get(e.file) ?? null }))
 }
 
 // ---- documents ---------------------------------------------------------------

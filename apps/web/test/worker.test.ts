@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers"
-import { beforeAll, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 import { voteFacts, type IndexRow, type RostRow } from "@workspace/domain"
 import { documentRows, DocumentFile } from "@workspace/riksdagen"
@@ -170,5 +170,44 @@ describe("home", () => {
     const item = (await home(day(-1))).find((i) => i.id === "HE01FiU99")
     expect(item).toMatchObject({ decided: true, pending: true })
     expect(item!.line).not.toContain("utan omröstning")
+  })
+})
+
+describe("data health", () => {
+  const catalog = (updated: string) =>
+    new Response(
+      `<datasetlista><dataset><namn>votering</namn><rm>2026/27</rm>
+      <filnamn>votering-202627.json.zip</filnamn><format>json</format>
+      <uppdaterad>${updated}</uppdaterad><url>/dataset/votering/votering-202627.json.zip</url>
+      <storlek>1</storlek></dataset></datasetlista>`
+    )
+  beforeAll(() =>
+    env.DB.prepare(
+      `INSERT INTO source_file VALUES ('votering-202627.json.zip', 'votering', '2026/27', '2026-12-09 16:41:43', 'k', 0, '[]', '2026-12-10')`
+    ).run()
+  )
+  afterEach(() => vi.restoreAllMocks())
+
+  it("answers 503 with the file when a rebuild has waited past the grace time", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => catalog("2020-01-01 10:00:00"))
+    const res = await get("/api/health/data")
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({
+      ok: false,
+      behind: [
+        {
+          file: "votering-202627.json.zip",
+          riksdagen: "2020-01-01 10:00:00",
+          ours: "2026-12-09 16:41:43",
+        },
+      ],
+    })
+  })
+
+  it("is fine when the model holds Riksdagen's build", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => catalog("2026-12-09 16:41:43"))
+    const res = await get("/api/health/data")
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, behind: [] })
   })
 })

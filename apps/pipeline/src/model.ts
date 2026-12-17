@@ -16,8 +16,10 @@ import {
   DATA_HOST,
   DocumentFile,
   documentRows,
+  MODEL_FROM,
   modelFiles,
   parseCatalog,
+  rebuilt,
   PersonFile,
   personRow,
   VoteFile,
@@ -37,9 +39,6 @@ import {
   staleCopies,
 } from "@workspace/store"
 import { unzipFiles } from "./unzip.ts"
-
-/** The first riksmöte the model holds: 2022/23. */
-export const MODEL_FROM = 2022
 
 /**
  * How many zips load at once. D1 runs one query at a time and answers
@@ -71,7 +70,7 @@ export async function changedFiles(
   if (!res.ok) throw new Error(`dataset.xml: ${res.status}`)
   const wanted = modelFiles(parseCatalog(await res.text()), MODEL_FROM)
   const loaded = await loadedFiles(db)
-  return wanted.filter((e) => force || loaded.get(e.file) !== e.updated)
+  return wanted.filter((e) => force || rebuilt(e, loaded))
 }
 
 type Finished = { file: string; status: string; error?: string }

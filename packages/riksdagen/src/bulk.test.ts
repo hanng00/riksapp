@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import {
+  behind,
   documentRows,
   DocumentFile,
   modelFiles,
@@ -109,4 +110,25 @@ test("personRow keeps the member's current party", () => {
   assert.equal(p.intressent_id, "0391973624515")
   assert.equal(p.parti, "C")
   assert.equal(p.tilltalsnamn, "Erik")
+})
+
+test("behind lists rebuilt files we have not loaded within the grace time", () => {
+  const entry = (file: string, updated: string) =>
+    ({ dataset: "votering", file, rm: "2026/27", updated, url: "", bytes: 1 })
+  const catalog = [
+    entry("old.zip", "2026-12-10 10:00:00"), // loaded, same build: fine
+    entry("stale.zip", "2026-12-15 13:55:00"), // rebuilt 2 days ago, not loaded
+    entry("fresh.zip", "2026-12-17 13:55:00"), // rebuilt today: tonight's run
+    entry("new.zip", "2026-12-14 08:00:00"), // never loaded
+  ]
+  const loaded = new Map([
+    ["old.zip", "2026-12-10 10:00:00"],
+    ["stale.zip", "2026-12-09 16:41:43"],
+    ["fresh.zip", "2026-12-09 16:41:43"],
+  ])
+  const now = new Date("2026-12-17T20:00:00Z")
+  assert.deepEqual(behind(catalog, loaded, now, 36), [
+    { file: "stale.zip", riksdagen: "2026-12-15 13:55:00", ours: "2026-12-09 16:41:43" },
+    { file: "new.zip", riksdagen: "2026-12-14 08:00:00", ours: null },
+  ])
 })

@@ -9,6 +9,7 @@ import { ZodError } from "zod"
 import type { AppEnv } from "./env.ts"
 import { cases } from "./routes/cases.ts"
 import { feed } from "./routes/feed.ts"
+import { health } from "./routes/health.ts"
 import { v1 } from "./routes/v1.ts"
 import { trends } from "./routes/trends.ts"
 import { votes } from "./routes/votes.ts"
@@ -17,6 +18,7 @@ import { UpstreamError } from "./upstream.ts"
 const app = new Hono<AppEnv>().basePath("/api")
 
 app.get("/health", (c) => c.json({ ok: true }))
+app.route("/health", health)
 app.route("/cases", cases)
 app.route("/votes", votes)
 app.route("/v1", v1)
