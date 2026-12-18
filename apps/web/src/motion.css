@@ -1,5 +1,5 @@
 /*
- * Motion that makes RiksApp feel like an app: screens push and pop like a
+ * Motion that makes Politikerkollen feel like an app: screens push and pop like a
  * phone's, desktop's open conversation cross-fades, and results grow in.
  * The router tags each navigation "push", "pop" or "swap" (src/router.tsx).
  */
@@ -222,4 +222,38 @@ html:active-view-transition-type(v2-swap) {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/*
+ * The masthead's mark draws in once: the rule, then the dome rises, then
+ * the arcs sweep from left to right. Still for those who ask for less motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark .brand-rule {
+    transform-box: fill-box;
+    transform-origin: left;
+    animation: brand-rule 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .brand-mark .brand-dome {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: brand-dome 420ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+  }
+  .brand-mark .brand-arc {
+    stroke-dasharray: 1;
+    animation: brand-arc 700ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
+  }
+  .brand-mark .brand-arc + .brand-arc {
+    animation-delay: 440ms;
+  }
+}
+@keyframes brand-rule {
+  from { transform: scaleX(0); }
+}
+@keyframes brand-dome {
+  from { transform: scaleY(0); opacity: 0; }
+}
+@keyframes brand-arc {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }

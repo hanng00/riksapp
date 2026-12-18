@@ -72,7 +72,7 @@ export async function casePage(c: AppContext): Promise<Response> {
     : `/arende/${id64}`
   const pairs = [
     ["og:type", "article"],
-    ["og:site_name", "RiksApp"],
+    ["og:site_name", "Politikerkollen"],
     [
       "og:title",
       v ? `${v.won.votes}–${v.lost.votes}. Vad hade du röstat?` : card.title,
@@ -97,12 +97,12 @@ export async function casePage(c: AppContext): Promise<Response> {
     )
     .join("")
   const out = new HTMLRewriter()
-    // The app's own tags say "RiksApp"; this page's say the vote.
+    // The app's own tags say "Politikerkollen"; this page's say the vote.
     .on('meta[property^="og:"], meta[name="description"]', {
       element: (e) => void e.remove(),
     })
     .on("title", {
-      element: (e) => void e.setInnerContent(`${card.title} · RiksApp`),
+      element: (e) => void e.setInnerContent(`${card.title} · Politikerkollen`),
     })
     .on("head", { element: (e) => void e.append(tags, { html: true }) })
     .transform(page)
@@ -223,7 +223,7 @@ og.get("/:dokId", async (c) => {
       h(
         "div",
         { fontSize: 22, color: MUTED },
-        `riksapp · Riksdagens öppna data · ${v.ref}`
+        `politikerkollen.org · Riksdagens öppna data · ${v.ref}`
       )
     )
   )
