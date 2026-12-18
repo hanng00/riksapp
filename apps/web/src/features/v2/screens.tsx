@@ -1292,7 +1292,7 @@ export function Share({
     const c = qc.getQueryData<Case>(["flow", "case", s.id])
     const punkt = s.kind === "omrostning" ? s.punkt : undefined
     const v = c && voteCard(c, punkt)
-    // The link opens the vote itself, where the poll asks before it tells.
+    // The link opens the vote itself.
     const at = v ? `/punkt/${encodeURIComponent(v.punkt)}` : ""
     const url = `${location.origin}/arende/${encodeURIComponent(s.id)}${at}`
     const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
@@ -1641,8 +1641,6 @@ function DemandItem({
 
 function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
   const [membersOpen, setMembersOpen] = useState(false)
-  const [mine, setMine] = useState(() => answered(c.id, punkt))
-  const [skipped, setSkipped] = useState(false)
   const d = asked(c).find((x) => x.point.punkt === punkt)
   if (!d) return <Oops error={new Error("Ingen omröstning på den punkten.")} />
   const p = d.point
@@ -1651,19 +1649,6 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
   )
   const committee = committeeLine(p.proposal)
   const counter = res?.quote ? `”${res.quote}”` : "Avslå förslaget."
-  if (!mine && !skipped)
-    return (
-      <Fraga
-        title={p.title}
-        committee={committee}
-        counter={counter}
-        onAnswer={(choice) => {
-          answer(c.id, punkt, choice)
-          setMine(choice)
-        }}
-        onSkip={() => setSkipped(true)}
-      />
-    )
   const utskott = utskottOf(c.bet)
   const why = c.why.filter((w) => w.punkt === punkt)
   const broke = saidVsDid(d)
@@ -1677,7 +1662,6 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
           <Verdict d={d} />
         </div>
         <PartialNote d={d} />
-        {mine && <LikeYou p={p} mine={mine} />}
         <CloseCall p={p} side={d.side} names />
       </LayerHeader>
 
@@ -1869,95 +1853,6 @@ function committeeLine(proposal: string): string {
 }
 
 /** One side of the vote. The winner gets the heavier rule. */
-/* ---------- Vad hade du röstat? Asked before the result, kept on this device ---------- */
-
-type Choice = "Ja" | "Nej"
-const answerKey = (id: string, punkt: string) => `riksapp.svar.${id}.${punkt}`
-const answered = (id: string, punkt: string): Choice | null => {
-  try {
-    const v = localStorage.getItem(answerKey(id, punkt))
-    return v === "Ja" || v === "Nej" ? v : null
-  } catch {
-    return null
-  }
-}
-const answer = (id: string, punkt: string, choice: Choice) => {
-  try {
-    localStorage.setItem(answerKey(id, punkt), choice)
-  } catch {
-    // private mode: the answer just isn't kept
-  }
-}
-
-/** The two proposals, as a question: answer, or skip to the result. */
-function Fraga({
-  title,
-  committee,
-  counter,
-  onAnswer,
-  onSkip,
-}: {
-  title: string
-  committee: string
-  counter: string
-  onAnswer: (choice: Choice) => void
-  onSkip: () => void
-}) {
-  const option = (choice: Choice, label: string, text: string) => (
-    <button
-      type="button"
-      onClick={() => onAnswer(choice)}
-      className="flex w-full flex-col gap-1.5 rounded-lg border border-hairline p-4 text-left active:bg-muted"
-    >
-      <span className="text-headline font-semibold">{label}</span>
-      <Quote>{text}</Quote>
-    </button>
-  )
-  return (
-    <div className="pb-12">
-      <LayerHeader question="Vad hade du röstat?" title={title}>
-        <p className="mt-2 text-callout text-muted-foreground">
-          Två förslag stod mot varandra. Välj det du hade röstat för, så ser du
-          hur det gick och vilka partier som röstade som du. Svaret stannar i
-          din telefon.
-        </p>
-      </LayerHeader>
-      <div className="flex flex-col gap-3 px-5 pt-5">
-        {option("Ja", "Ja till förslaget", committee)}
-        {option("Nej", "Nej till förslaget", counter)}
-        <button
-          type="button"
-          onClick={onSkip}
-          className="min-h-11 self-center text-subhead link"
-        >
-          Visa resultatet utan att svara
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/** After an answer: which parties voted the way you would have. */
-function LikeYou({ p, mine }: { p: CasePoint; mine: Choice }) {
-  const same = partiesVoting(p, mine)
-  return (
-    <p className="mt-2 flex flex-wrap items-center gap-1.5 text-subhead">
-      Du hade röstat {mine === "Ja" ? "ja" : "nej"} till förslaget.
-      {same.length ? (
-        <>
-          {" "}
-          Så röstade också
-          {same.map((x) => (
-            <PartyChip key={x} code={x} size="sm" />
-          ))}
-        </>
-      ) : (
-        " Inget parti röstade så."
-      )}
-    </p>
-  )
-}
-
 function Side({
   title,
   parties,
