@@ -22,6 +22,7 @@ import {
   partyLine,
   type TrendItem,
   type TrendSummary,
+  votedPoints,
 } from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -33,7 +34,6 @@ import {
   Section,
   ShowMore,
 } from "@/components/system"
-import { votedPoints } from "./model"
 import { formatShortDate, party, PARTY_ORDER } from "@/lib/riksdag"
 
 /* ---------- Data ---------- */

@@ -165,6 +165,28 @@ test("whyLines: parties abstaining together are no line-up", () => {
   assert.deepEqual(lines, [])
 })
 
+test("whyLines: all but one party together is no line-up", () => {
+  // Film policy: MP alone for its motion, everyone else against. V and SD
+  // "voting alike" says nothing when seven parties did.
+  const baseline = [{ scope: "KrU", a: "SD", b: "V", votes: 200, same: 40 }]
+  const lines = whyLines(
+    [
+      point({
+        byParty: [
+          party("MP", 0, 18),
+          party("V", 22, 0),
+          party("S", 100, 0),
+          party("SD", 70, 0),
+          party("M", 68, 0),
+        ],
+      }),
+    ],
+    baseline,
+    "KrU"
+  )
+  assert.deepEqual(lines, [])
+})
+
 test("whyLines: usual allies that split are unusual too", () => {
   const baseline = [{ scope: "KU", a: "L", b: "M", votes: 150, same: 149 }]
   const lines = whyLines(

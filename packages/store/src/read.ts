@@ -295,6 +295,19 @@ export async function latestVoteDay(db: Database): Promise<string | null> {
   return results[0]?.day ?? null
 }
 
+/**
+ * The day Riksdagen built the newest vote file we have loaded: a sitting on
+ * that day or later may have votes we do not hold yet (see reportState).
+ */
+export async function votesBuiltOn(db: Database): Promise<string | null> {
+  const { results } = await db
+    .prepare(
+      `SELECT substr(max(updated), 1, 10) AS day FROM source_file WHERE dataset = 'votering'`
+    )
+    .all<{ day: string | null }>()
+  return results[0]?.day ?? null
+}
+
 export async function nextDecisionDay(
   db: Database,
   today: string

@@ -7,13 +7,15 @@ export default defineConfig({
     compatibilityDate: "2026-12-07",
     entrypoint,
     observability: { enabled: true },
-    // The built web app. /api/* goes to the Worker; every other path that is
-    // not a file gets index.html, so client-side routes work on reload.
+    // The built web app. /api/* goes to the Worker, and so does /arende/*,
+    // to add the case's share card to the page; every other path that is not
+    // a file gets index.html, so client-side routes work on reload.
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*"],
+      runWorkerFirst: ["/api/*", "/arende/*"],
     },
     env: {
+      ASSETS: bindings.assets(),
       // Whole debates, written nightly by apps/pipeline. `cf deploy`
       // creates the bucket if it doesn't exist.
       DATA: bindings.r2({ name: "riksapp-data" }), // = BUCKET in @workspace/shared

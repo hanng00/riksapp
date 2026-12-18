@@ -6,6 +6,7 @@
  */
 import { Hono } from "hono"
 import {
+  type Case,
   agreementRows,
   caseSources,
   committeeName,
@@ -15,7 +16,7 @@ import {
   utskottOf,
 } from "@workspace/shared"
 import { partyLines, readDocuments, voteFacts } from "@workspace/store"
-import type { AppEnv } from "../env.ts"
+import type { AppContext, AppEnv } from "../env.ts"
 import { debateAbout } from "../debates.ts"
 import { riksdagen } from "../riksdagen.ts"
 import { TTL } from "../upstream.ts"
@@ -24,15 +25,27 @@ export const cases = new Hono<AppEnv>()
 
 /** A report's dok_id; a proposition or motion opens the report that handles it. */
 cases.get("/:dokId", async (c) => {
+  const found = await loadCase(c, c.req.param("dokId"))
+  if (!found)
+    return c.json({ error: "Inget utskott har behandlat det här än." }, 404)
+  // Short: a browser must not keep a case across a deploy or a night's load.
+  c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
+  return c.json(found)
+})
+
+/** The case for a dok_id, or null when no committee has handled it yet. */
+export async function loadCase(
+  c: AppContext,
+  dokId: string
+): Promise<Case | null> {
   const db = c.env.DB
   const one = async (id: string) => (await readDocuments(db, [id])).get(id)
-  let report = await one(c.req.param("dokId"))
+  let report = await one(dokId)
   if (report && report.dokument.doktyp !== "bet") {
     const bet = handledIn(report)
     report = bet ? await one(bet) : undefined
   }
-  if (!report)
-    return c.json({ error: "Inget utskott har behandlat det här än." }, 404)
+  if (!report) return null
 
   const src = caseSources(report)
   const voteIds = report.utskottsforslag.flatMap((p) => p.votering_id ?? [])
@@ -57,24 +70,25 @@ cases.get("/:dokId", async (c) => {
   const present = (ids: string[]) => ids.flatMap((id) => docs.get(id) ?? [])
   // The motions behind each contested point, for what the vote was about.
   const issueIds = issueMotionIds(report, reportHtml)
-  const issueDocs = issueIds.length ? await readDocuments(db, issueIds) : new Map()
+  const issueDocs = issueIds.length
+    ? await readDocuments(db, issueIds)
+    : new Map()
 
-  // Short: a browser must not keep a case across a deploy or a night's load.
-  c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
-  return c.json(
-    toCase({
-      report,
-      propositions: present(src.propositions.slice(0, 3)),
-      motions: present(src.motions),
-      votes,
-      debate,
-      protocolText,
-      committee: committeeName(report.dokument.organ),
-      reportHtml,
-      issueMotions: issueIds.flatMap((id) => issueDocs.get(id) ?? []),
-      baseline: agreementRows(
-        lines.filter((l) => utskottOf(l.beteckning) === utskott)
-      ),
-    })
-  )
-})
+  return toCase({
+    report,
+    propositions: present(src.propositions.slice(0, 3)),
+    motions: present(src.motions),
+    votes,
+    debate,
+    protocolText,
+    committee: committeeName(report.dokument.organ),
+    reportHtml,
+    issueMotions: issueIds.flatMap((id) => issueDocs.get(id) ?? []),
+    today: new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Europe/Stockholm",
+    }).format(new Date()),
+    baseline: agreementRows(
+      lines.filter((l) => utskottOf(l.beteckning) === utskott)
+    ),
+  })
+}

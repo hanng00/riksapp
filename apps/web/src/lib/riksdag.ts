@@ -54,7 +54,7 @@ const PARTIES: Record<string, PartyMeta> = {
 }
 
 /** Left to right, as the parties are usually seated and listed. */
-export const PARTY_ORDER = ["V", "S", "MP", "C", "L", "KD", "M", "SD", "-"]
+export { PARTY_ORDER } from "@workspace/shared"
 
 export const party = (code: string): PartyMeta =>
   PARTIES[code.toUpperCase()] ?? {

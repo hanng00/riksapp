@@ -115,6 +115,8 @@ test("issueOf: a motion the committee grants is its authors', side Ja", () => {
       from: "V",
       // V's, MP's yrkande 1 and C's yrkande 2: three demands, one quoted.
       of: 3,
+      // "bifaller riksdagen delvis": the chamber backed less than asked.
+      partial: true,
     }
   )
 })
@@ -135,6 +137,7 @@ test("issueOf: a motion only the reservation grants is the reservation's, side N
       side: "Nej",
       from: "S",
       of: 1,
+      partial: false,
     }
   )
 })
@@ -161,6 +164,7 @@ test("issueOf: askers who voted against their own demand mean the other side", (
       side: "Nej",
       from: "V",
       of: 1,
+      partial: false,
     }
   )
 })

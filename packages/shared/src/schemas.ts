@@ -227,6 +227,8 @@ export const CasePoint = z.object({
       from: z.string().default(""),
       /** How many demands (yrkanden) the side would grant: the text is one of them. */
       of: z.number().default(1),
+      /** Granted only in part ("bifaller delvis"): see Issue.partial. */
+      partial: z.boolean().default(false),
     })
     .nullable()
     .default(null),

@@ -44,6 +44,26 @@ export type StateVote = {
 }
 
 /**
+ * Where a report stands on `today`, from its decision day (`done`) and the
+ * day Riksdagen built the vote file we last loaded (`votesIn`). Riksdagen
+ * sets the decision day before the sitting, so a day ahead is planned, not
+ * decided. Votes reach the store a night or more after the sitting, so a
+ * report decided on or after `votesIn` may have votes we do not hold yet:
+ * it is awaiting them, never "utan omröstning".
+ */
+export type ReportState = "open" | "scheduled" | "awaiting" | "decided"
+export function reportState(
+  done: string | null,
+  today: string,
+  votesIn: string | null
+): ReportState {
+  if (!done) return "open"
+  if (done > today) return "scheduled"
+  if (!votesIn || done >= votesIn) return "awaiting"
+  return "decided"
+}
+
+/**
  * An ärende's latest change, as one line: "Klubbat 175–174 · SD avgjorde",
  * or "Utskottets förslag klart · röstas tis 15 dec". With several votes, the
  * closest one speaks for the ärende. Ja is the committee's proposal.
@@ -52,13 +72,18 @@ export function stateLine(r: {
   date: string
   done: string | null
   today: string
+  /** The day the vote file we hold was built: see reportState. */
+  votesIn: string | null
   votes: StateVote[]
 }): string {
-  if (!r.done || r.done > r.today)
-    return r.done
-      ? `Utskottets förslag klart · röstas ${shortDay(r.done)}`
-      : "Utskottets förslag klart"
-  if (!r.votes.length) return "Klubbat utan omröstning"
+  const state = reportState(r.done, r.today, r.votesIn)
+  if (state === "open") return "Utskottets förslag klart"
+  if (state === "scheduled")
+    return `Utskottets förslag klart · röstas ${shortDay(r.done!)}`
+  if (!r.votes.length)
+    return state === "awaiting"
+      ? "Klubbat · röstsiffrorna är inte inne än"
+      : "Klubbat utan omröstning"
   const closest = r.votes.reduce((a, b) =>
     Math.abs(b.ja - b.nej) < Math.abs(a.ja - a.nej) ? b : a
   )
@@ -90,6 +115,8 @@ export const V1HomeItem = z.object({
   /** When the change happened: decided, else the committee's report. */
   changed: z.string(),
   decided: z.boolean(),
+  /** Decided, but the votes may not have reached us: see reportState. */
+  pending: z.boolean().default(false),
   /** Not yet decided: the day the chamber is to vote, if set. */
   scheduled: z.string().nullable().default(null),
   /** "Socialutskottet" */
@@ -104,6 +131,8 @@ export const V1Home = z.object({
   /** The week in one line's worth of counts. */
   signal: z.object({
     decided: z.number(),
+    /** Of those, how many may still have votes on their way. */
+    pending: z.number().default(0),
     published: z.number(),
     votes: z.number(),
     /** Votes won by fewer than 10 votes. */

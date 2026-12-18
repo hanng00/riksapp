@@ -148,6 +148,10 @@ function unusualPair(
     // Two parties abstaining together took no side: not a line-up.
     .filter((p) => p.line === "Ja" || p.line === "Nej")
   if (new Set(lines.map((l) => l.line)).size < 2) return null
+  // Two parties together says nothing when all but one party were: with one
+  // party alone on the other side, every other pair is "together" too.
+  const alone = (line: string | null) =>
+    lines.length >= 4 && lines.filter((l) => l.line !== line).length < 2
   let best: { surprise: number; text: string; pair: [string, string] } | null =
     null
   for (const x of lines) {
@@ -161,6 +165,7 @@ function unusualPair(
       const share = known.get(y.party)
       if (share === undefined) continue
       const together = x.line === y.line
+      if (together && alone(x.line)) continue
       const surprise = together ? 1 - share : share
       if (
         (together ? share < 0.35 : share > 0.9) &&

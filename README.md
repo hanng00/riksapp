@@ -1,10 +1,10 @@
 # RiksApp
 
-The Riksdag as a messaging app. Every ärende is a group chat (proposition,
-motions, committee, debate) that ends in a vote you can answer as a poll;
-every question to a minister is a DM; "Idag i Riksdagen" shows the day as
-stories; and search finds any of it. Under Ledamöter you can also pick an MP
-and read their phone. Everything comes from [Riksdagens öppna data](https://data.riksdagen.se).
+What the Riksdag decided this week, in plain Swedish. Hem shows the week's
+votes and which parties got their way; each ärende shows what was decided and
+who voted how; Parti shows a party's record; Trender follows questions over
+time; and Sök finds any report. Everything comes from
+[Riksdagens öppna data](https://data.riksdagen.se).
 
 ## Layout
 
@@ -17,7 +17,7 @@ apps/pipeline       nightly Workflows: Riksdagen's bulk zips → R2 and the D1 m
 packages/domain     pure rules and row types: votes, margins, rebels, search rows (no I/O)
 packages/riksdagen  Riksdagen's formats: the dataset catalog, bulk files → domain rows
 packages/store      the only code that knows SQL: D1 migrations, writes and reads
-packages/shared     zod schemas, Riksdagen URLs, chat, case and DM rules, mappers
+packages/shared     zod schemas, Riksdagen URLs, case and week rules, mappers
 packages/ui         shadcn components and the RiksApp theme
 ```
 
@@ -40,9 +40,7 @@ The schema is in `packages/store/src/migrations.ts`; the Workflow applies it bef
 
 Riksdagen rebuilds each riksmöte's zip as speeches arrive, so each night the Workflow fetches the current year's zip and, if it changed, rewrites that year (about 10 s). The key layout lives in `packages/shared/src/storage.ts`.
 
-Until a debate is stored (usually the night after), its chat shows the MP's own speeches and the ones right before and after each. The chamber's votes are always fetched live.
-
-An ärende (`/api/cases/{dok_id}`) and a DM (`/api/dms/{dok_id}`) are read from the model in D1 (the report, its propositions and motions, each vote's facts; questions and their answers) plus the stored debate. The first-round vote between reservations is only in the protocol's text, so that one is still fetched and parsed. "Idag i Riksdagen" (`/api/today`) is live, cached for 10 minutes, since today's votes reach the model only at night.
+An ärende (`/api/cases/{dok_id}`) is read from the model in D1 (the report, its propositions and motions, each vote's facts) plus the stored debate. The first-round vote between reservations is only in the protocol's text, so that one is still fetched and parsed. The week (`/api/v1/week`, `/api/v1/weeks`), parties (`/api/v1/party`) and search (`/api/search`) are read from D1 too.
 
 ## Run locally
 
@@ -80,6 +78,16 @@ Infrastructure lives in each app's `cloudflare.config.ts`. `cf deploy` creates t
 | ----------------------- | --------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN`  | API token with **Workers Scripts: Edit**, **Workers R2 Storage: Edit** and **D1: Edit** |
 | `CLOUDFLARE_ACCOUNT_ID` | your Cloudflare account id                                                              |
+
+Optional repository variable (not a secret): `CF_BEACON_TOKEN`, a [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) site token (dashboard → Web Analytics → Add a site → manual setup). With it, the build adds Cloudflare's beacon: no cookies, page views per path, so `/arende/…` counts how many readers open a vote. Locally, put it in `apps/web/.env.production` as `VITE_CF_BEACON_TOKEN`.
+
+### Is the data keeping up?
+
+`/api/health/data` answers 200 while the model holds every build of Riksdagen's files, and 503 with the files that are behind when one was rebuilt over 36 hours ago and the nightly load hasn't picked it up. Point any uptime monitor at it to hear when the load stalls. Hem shows the newest vote it has under its title.
+
+### Share cards
+
+`/arende/…` pages go through the Worker, which adds the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote, where the poll asks before it shows the result.
 
 ### Backfill
 

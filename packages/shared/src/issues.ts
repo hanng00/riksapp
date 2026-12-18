@@ -98,7 +98,8 @@ export function demandOf(lydelse: string): string | null {
     // A bare topic ("gårdsförsäljning", "hur X ska utformas") says what,
     // not what they wanted.
     if (d.split(" ").length < 4 || /^hur\b/i.test(d)) return null
-    return d.charAt(0).toUpperCase() + d.slice(1).replace(/[.\s]*$/, ".")
+    // "…bostadsrätt,." in the source: one full stop, no stray comma.
+    return d.charAt(0).toUpperCase() + d.slice(1).replace(/[\s.,;:]*$/, ".")
   }
   if (/^Riksdagen avslår (?:regeringens )?proposition/.test(t))
     return "Avslå regeringens förslag."
@@ -120,7 +121,16 @@ export type Issue = {
    * bundles a dozen; the text is the first, and a reader should know that.
    */
   of: number
+  /**
+   * The chamber granted it only in part ("bifaller delvis"): it backed the
+   * committee's own wording, not the motion's. The quote is still theirs.
+   */
+  partial: boolean
 }
+
+/** "Därmed bifaller riksdagen delvis motionerna …": a grant of less than asked. */
+const grantsInPart = (text: string) =>
+  /bifaller\s+(?:riksdagen\s+)?delvis\b/.test(text)
 
 export type IssueInput = {
   proposal: string
@@ -181,6 +191,7 @@ export function issueOf(i: IssueInput): Issue | null {
         side: "Ja",
         from: d.party,
         of: demandCount(granted),
+        partial: grantsInPart(i.proposal),
       }
   }
   const theirs = i.reservation ? grantedMotions(i.reservation) : []
@@ -196,6 +207,7 @@ export function issueOf(i: IssueInput): Issue | null {
         side: "Nej",
         from: d.party,
         of: demandCount(theirs),
+        partial: grantsInPart(i.reservation ?? ""),
       }
   }
   return null

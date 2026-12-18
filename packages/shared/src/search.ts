@@ -25,13 +25,15 @@ export const toFeedItem = (r: IndexRow & { snippet?: string }): FeedItem => ({
 
 /**
  * What the user typed → an FTS5 query: every word must match, as a literal.
- * Trigrams need three characters, so shorter words are dropped; null if
- * nothing is left to search for.
+ * A hyphen inside a word is part of it ("a-kassa", not "kassa"). Trigrams
+ * need three characters, so shorter words are dropped; null if nothing is
+ * left to search for.
  */
 export function ftsQuery(input: string): string | null {
   const words = input
     .normalize("NFC")
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{N}-]+/u)
+    .map((w) => w.replace(/^-+|-+$/g, ""))
     .filter((w) => [...w].length >= 3)
   return words.length ? words.map((w) => `"${w}"`).join(" ") : null
 }

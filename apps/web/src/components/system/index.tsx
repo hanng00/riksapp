@@ -390,10 +390,13 @@ export function PartyChip({
 /** Did they get it: in words, never Ja/Nej (those say how someone voted). */
 export function Outcome({
   got,
+  partial = false,
   votesFor,
   votesAgainst,
 }: {
   got: boolean
+  /** Granted only in part ("bifaller delvis"). */
+  partial?: boolean
   votesFor: number
   votesAgainst: number
 }) {
@@ -403,7 +406,11 @@ export function Outcome({
       <span
         className={cn("font-semibold", got ? "text-vote-ja" : "text-vote-nej")}
       >
-        {got ? "Fick igenom det" : "Fick inte igenom det"}
+        {!got
+          ? "Fick inte igenom det"
+          : partial
+            ? "Fick delvis igenom det"
+            : "Fick igenom det"}
       </span>
       <span className="font-semibold whitespace-nowrap tabular-nums">
         {votesFor}–{votesAgainst}
@@ -419,10 +426,13 @@ export function Outcome({
 export function Sides({
   forParties,
   against,
+  abstained,
   onParty,
 }: {
   forParties: string[]
   against: string[]
+  /** Parties whose line was to abstain, and how many members abstained in all. */
+  abstained?: { parties: string[]; count: number }
   onParty?: (party: string) => void
 }) {
   const tag = (p: string) =>
@@ -445,6 +455,17 @@ export function Sides({
       <dd className="flex flex-wrap gap-1">{forParties.map(tag)}</dd>
       <dt className="text-muted-foreground">Emot</dt>
       <dd className="flex flex-wrap gap-1">{against.map(tag)}</dd>
+      {abstained && abstained.parties.length > 0 && (
+        <>
+          <dt className="text-muted-foreground">Avstod</dt>
+          <dd className="flex flex-wrap items-center gap-1">
+            {abstained.parties.map(tag)}
+            <span className="ml-1 text-muted-foreground tabular-nums">
+              {abstained.count} ledamöter
+            </span>
+          </dd>
+        </>
+      )}
     </dl>
   )
 }

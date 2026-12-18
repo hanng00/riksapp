@@ -18,6 +18,7 @@ import { RawDocStatus } from "./riksdagen.ts"
 import { CasePoint, type Debate, type Message } from "./schemas.ts"
 import type { IndexRow } from "@workspace/domain"
 import { ftsQuery, latestPerPair, toStories } from "./search.ts"
+import { shareLine, voteCard } from "./reading.ts"
 
 // Real records from data.riksdagen.se: SoU24 2024/25 (gårdsförsäljning),
 // its proposition and a motion, and written question 2025/26:811 with its answer.
@@ -150,6 +151,7 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
     protocolText: protocol,
     committee: "Socialutskottet",
     votes: votesOf("HC01SoU24"),
+    today: "2026-12-17",
   })
   assert.equal(
     c.headline,
@@ -200,6 +202,21 @@ test("toCase tells SoU24 as a chat, in Riksdagen's own neutral words", () => {
   assert.equal(c.timeline.at(-1)!.detail, "3 omröstningar, utskottet vann alla")
 })
 
+test("toCase: a decision day still ahead is not 'Beslutat'", () => {
+  const input = {
+    report: status("HC01SoU24"),
+    propositions: [],
+    motions: [],
+    debate: null,
+    protocolText: null,
+    committee: "Socialutskottet",
+    votes: new Map(),
+  }
+  // SoU24 was decided ons 23 apr 2025.
+  assert.equal(toCase({ ...input, today: "2025-04-22" }).decided, null)
+  assert.equal(toCase({ ...input, today: "2025-04-23" }).decided, "2025-04-23")
+})
+
 test("toDmQuestion pairs a written question with its answer and the wait", () => {
   const q = toDmQuestion(status("HD11811"), status("HD12811"), null)
   assert.equal(q.kind, "fr")
@@ -244,6 +261,18 @@ test("ftsQuery makes every word a literal of at least three characters", () => {
   assert.equal(ftsQuery("Gårdsförsäljning"), '"Gårdsförsäljning"')
   assert.equal(ftsQuery('moms "pant" på'), '"moms" "pant"')
   assert.equal(ftsQuery("EU"), null)
+})
+
+test("ftsQuery keeps a hyphenated word whole: a-kassa is not -kassan", () => {
+  // Split on the hyphen, "a-kassa" searched "kassa" and found Försäkringskassan.
+  assert.equal(ftsQuery("a-kassa"), '"a-kassa"')
+  assert.equal(
+    ftsQuery("EU-val och e-legitimation"),
+    '"EU-val" "och" "e-legitimation"'
+  )
+  // A hyphen on its own, or at a word's edge, is no part of a word.
+  assert.equal(ftsQuery("moms - pant"), '"moms" "pant"')
+  assert.equal(ftsQuery("-kassa"), '"kassa"')
 })
 
 test("latestPerPair keeps one row per MP and minister", () => {
@@ -315,11 +344,22 @@ test("toStories leads with votes, then the day's biggest debate and new document
 
 test("a case point cached before vote ids existed still reads, without a vote", () => {
   const old = {
-    punkt: "1", title: "", proposal: "", voted: true, against: null,
-    winner: "utskottet", totals: {}, byParty: [], preliminary: [], notes: [],
+    punkt: "1",
+    title: "",
+    proposal: "",
+    voted: true,
+    against: null,
+    winner: "utskottet",
+    totals: {},
+    byParty: [],
+    preliminary: [],
+    notes: [],
   }
   assert.deepEqual(
-    { voteId: CasePoint.parse(old).voteId, margin: CasePoint.parse(old).margin },
+    {
+      voteId: CasePoint.parse(old).voteId,
+      margin: CasePoint.parse(old).margin,
+    },
     { voteId: null, margin: null }
   )
 })
@@ -331,7 +371,11 @@ test("outcomeSentence: a neutral line, only when a party decided the vote", () =
     "Vann med M, KD, L och SD. SD:s nedlagda röster avgjorde."
   )
   assert.equal(
-    outcomeSentence({ coalition: ["C", "KD", "L", "M"], deciding: [], abstentionDeciding: ["SD", "V"] }),
+    outcomeSentence({
+      coalition: ["C", "KD", "L", "M"],
+      deciding: [],
+      abstentionDeciding: ["SD", "V"],
+    }),
     "Vann med C, KD, L och M. SD:s och V:s nedlagda röster avgjorde var för sig."
   )
   assert.equal(
@@ -339,7 +383,11 @@ test("outcomeSentence: a neutral line, only when a party decided the vote", () =
     "Vann med M, KD, L och SD. SD:s röster avgjorde."
   )
   assert.equal(
-    outcomeSentence({ coalition, deciding: ["M", "SD"], abstentionDeciding: [] }),
+    outcomeSentence({
+      coalition,
+      deciding: ["M", "SD"],
+      abstentionDeciding: [],
+    }),
     "Vann med M, KD, L och SD. M eller SD hade ensamt kunnat vända utfallet."
   )
   assert.equal(
@@ -347,7 +395,11 @@ test("outcomeSentence: a neutral line, only when a party decided the vote", () =
     "Vann med M, KD, L och SD. Vilket av partierna som helst hade kunnat vända utfallet."
   )
   assert.equal(
-    outcomeSentence({ coalition: ["S"], deciding: ["S"], abstentionDeciding: [] }),
+    outcomeSentence({
+      coalition: ["S"],
+      deciding: ["S"],
+      abstentionDeciding: [],
+    }),
     "Vann med S. S:s röster avgjorde."
   )
   assert.equal(
@@ -356,4 +408,67 @@ test("outcomeSentence: a neutral line, only when a party decided the vote", () =
     "nothing decided it alone: no line"
   )
   assert.equal(outcomeSentence(null), null)
+})
+
+test("shareLine: who wanted what and whether they got it, in one line", () => {
+  const c = toCase({
+    report: status("HC01SoU24"),
+    propositions: [],
+    motions: [],
+    debate: null,
+    protocolText: null,
+    committee: "Socialutskottet",
+    votes: votesOf("HC01SoU24"),
+    today: "2026-12-17",
+  })
+  const card = shareLine(c)
+  assert.equal(
+    card.title,
+    "Småskalig gårdsförsäljning av alkoholdrycker tillåts"
+  )
+  assert.match(
+    card.text,
+    /^Regeringen fick igenom sitt förslag om regeringens lagförslag, 154–129\.$/
+  )
+  // A point of its own: that point, not the closest one.
+  const p = c.points.find((x) => x.punkt !== c.points[0]!.punkt && x.voteId)
+  if (p) assert.match(shareLine(c, p.punkt).text, new RegExp(p.title.slice(1)))
+  // Nothing voted: just the headline.
+  assert.deepEqual(shareLine({ ...c, points: [] }), {
+    title: card.title,
+    text: card.title,
+  })
+})
+
+test("voteCard: the score first, the winning side first, each party's votes on its side", () => {
+  const c = toCase({
+    report: status("HC01SoU24"),
+    propositions: [],
+    motions: [],
+    debate: null,
+    protocolText: null,
+    committee: "Socialutskottet",
+    votes: votesOf("HC01SoU24"),
+    today: "2026-12-17",
+  })
+  const card = voteCard(c)!
+  assert.equal(card.punkt, "1")
+  assert.deepEqual([card.won.votes, card.lost.votes], [154, 129])
+  assert.equal(
+    card.line,
+    "Småskalig gårdsförsäljning av alkoholdrycker tillåts"
+  )
+  assert.equal(card.ref, "SoU24 punkt 1")
+  // Seated left to right; a party is on the side most of it voted for.
+  assert.deepEqual(
+    card.won.parties.map((p) => p.party),
+    ["KD", "L", "M", "SD"].sort(
+      (a, b) =>
+        ["V", "S", "MP", "C", "L", "KD", "M", "SD"].indexOf(a) -
+        ["V", "S", "MP", "C", "L", "KD", "M", "SD"].indexOf(b)
+    )
+  )
+  assert.ok(card.lost.parties.some((p) => p.party === "S" && p.votes > 0))
+  // Nothing voted: no card.
+  assert.equal(voteCard({ ...c, points: [] }), null)
 })

@@ -48,6 +48,19 @@ import {
   weekOf,
   weekRange,
   type WeekKey,
+  decisionText,
+  lead,
+  parseProposal,
+  partiesVoting,
+  seated,
+  type Demand,
+  andList,
+  asked,
+  byMargin,
+  gotWord,
+  type Asked,
+  shareLine,
+  voteCard,
 } from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -66,7 +79,7 @@ import {
   Sides,
   Unfold,
 } from "@/components/system"
-import { VoteMembers } from "@/features/case/VoteMembers"
+import { VoteMembers } from "./VoteMembers"
 import {
   formatDate,
   formatShortDate,
@@ -77,14 +90,6 @@ import {
 
 import { Hemicycle } from "./Hemicycle"
 import { Pulsen, Tidslinje } from "./trender"
-import {
-  demands,
-  lead,
-  parseProposal,
-  partiesVoting,
-  seated,
-  type Demand,
-} from "./model"
 
 /* ---------- Data: the same endpoints the app uses ---------- */
 
@@ -120,7 +125,8 @@ export type Screen =
       from: string
     }
   | { kind: "kallor"; id: string }
-  | { kind: "sok" }
+  /** What was searched for, so back to Sök finds the same hits. */
+  | { kind: "sok"; q?: string }
   | { kind: "trender" }
   | { kind: "trend"; id: string }
 
@@ -164,7 +170,7 @@ export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
     )
   if (s.kind === "kallor")
     return <WithCase id={s.id}>{(c) => <Kallor c={c} />}</WithCase>
-  if (s.kind === "sok") return <Sok nav={nav} />
+  if (s.kind === "sok") return <Sok q0={s.q ?? ""} nav={nav} />
   if (s.kind === "trender")
     return <Pulsen onOpen={(id) => nav.push({ kind: "trend", id })} />
   if (s.kind === "trend")
@@ -197,11 +203,6 @@ const Oops = ({ error }: { error: Error }) => (
   <p className="p-5 text-subhead text-vote-nej">{error.message}</p>
 )
 
-const andList = (xs: string[]) =>
-  xs.length < 2
-    ? (xs[0] ?? "")
-    : `${xs.slice(0, -1).join(", ")} och ${xs.at(-1)}`
-
 /** Who asked: the government, or the reservation's parties. */
 function Askers({ d }: { d: Demand }) {
   return d.government ? (
@@ -228,7 +229,7 @@ function Who({ d }: { d: Asked }) {
           d.got ? "text-vote-ja" : "text-vote-nej"
         )}
       >
-        {d.got ? "fick igenom" : "fick inte igenom"}
+        {gotWord(d)}
       </span>{" "}
       sitt förslag,{" "}
       <span className="font-semibold tabular-nums">
@@ -243,7 +244,12 @@ function Who({ d }: { d: Asked }) {
 }
 
 const Verdict = ({ d }: { d: Asked }) => (
-  <Outcome got={d.got} votesFor={d.votesFor} votesAgainst={d.votesAgainst} />
+  <Outcome
+    got={d.got}
+    partial={d.partial}
+    votesFor={d.votesFor}
+    votesAgainst={d.votesAgainst}
+  />
 )
 
 /**
@@ -309,55 +315,6 @@ function saidVsDid(d: Asked): string[] {
   })
 }
 
-/**
- * Who wanted what. A motion's own demand when we found it (point.issue,
- * from the yrkande the vote granted or refused); else the government's
- * bill, or the reservation's argument as before.
- */
-type Asked = Demand & {
-  side: "Ja" | "Nej"
-  fromMotion: boolean
-  /** The party whose motion the text quotes, and how many demands it was one of. */
-  from: string
-  of: number
-}
-function asked(c: Case): Asked[] {
-  return demands(c).map((d) => {
-    const i = d.point.issue
-    const ja = d.point.totals.Ja ?? 0
-    const nej = d.point.totals.Nej ?? 0
-    if (!i)
-      return {
-        ...d,
-        side: d.government ? "Ja" : "Nej",
-        fromMotion: false,
-        from: "",
-        of: 1,
-      }
-    const committeeWon = d.point.winner === "utskottet"
-    return {
-      ...d,
-      government: false,
-      askers: i.by,
-      text: i.text,
-      side: i.side,
-      fromMotion: true,
-      from: i.from,
-      of: i.of,
-      got: i.side === "Ja" ? committeeWon : !committeeWon,
-      votesFor: i.side === "Ja" ? ja : nej,
-      votesAgainst: i.side === "Ja" ? nej : ja,
-    }
-  })
-}
-
-const byMargin = (c: Case) =>
-  asked(c).sort(
-    (a, b) =>
-      Math.abs(a.votesFor - a.votesAgainst) -
-      Math.abs(b.votesFor - b.votesAgainst)
-  )
-
 /** A party tag's tap: the party, in the committee this case came from. */
 const partyFrom = (nav: Nav, c: Case) => (parti: string) =>
   nav.push({ kind: "parti", parti, utskott: utskottOf(c.bet), from: c.id })
@@ -366,10 +323,14 @@ const partyFrom = (nav: Nav, c: Case) => (parti: string) =>
 function sides(d: Asked) {
   const ja = partiesVoting(d.point, "Ja")
   const nej = partiesVoting(d.point, "Nej")
+  const abstained = {
+    parties: partiesVoting(d.point, "Avstår"),
+    count: d.point.totals.Avstår ?? 0,
+  }
   // Ja is the committee's side; the demand may be on either.
   return d.side === "Ja"
-    ? { forParties: ja, against: nej }
-    : { forParties: nej, against: ja }
+    ? { forParties: ja, against: nej, abstained }
+    : { forParties: nej, against: ja, abstained }
 }
 
 /**
@@ -471,7 +432,7 @@ const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
     new Date()
   )
-/** The week it is now: what /v2 shows. */
+/** The week it is now: what / shows. */
 export const thisWeek = () => weekOf(today())
 
 function useWeek(week: WeekKey) {
@@ -507,7 +468,15 @@ function weekRows(w: Week) {
   const contested = rows
     .filter((r) => r.c && r.d)
     .sort((a, b) => weight(a.c!, a.d!) - weight(b.c!, b.d!))
-  return { decided, contested, quiet: rows.filter((r) => !r.d) }
+  // No vote we hold is not "everyone agreed" while the votes may be on
+  // their way.
+  const unknown = (r: (typeof rows)[number]) => !r.d && r.i.pending
+  return {
+    decided,
+    contested,
+    quiet: rows.filter((r) => !r.d && !unknown(r)),
+    awaiting: rows.filter(unknown),
+  }
 }
 
 /** The case a wide screen opens beside Hem: the week's lead, else its first. */
@@ -544,7 +513,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
   if (week.isPending) return <Wait />
   if (week.isError) return <Oops error={week.error} />
   const h = week.data.home
-  const { decided, contested, quiet } = weekRows(week.data)
+  const { decided, contested, quiet, awaiting } = weekRows(week.data)
   const [top, ...rest] = contested
   const soon = h.items
     .filter((i) => i.scheduled)
@@ -564,12 +533,22 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         <h1 className="mt-3 font-heading text-title1 font-semibold text-balance">
           Vad riksdagen beslutade
         </h1>
+        <p className="mt-1 text-callout text-muted-foreground">
+          Se hur riksdagen röstade i veckan, och om du håller med.
+        </p>
         <FollowedNews decided={decided} onOpen={open} />
         <p className="mt-2 text-callout text-muted-foreground">
           {h.signal.decided === 0
             ? "Inga beslut den här veckan."
-            : `${h.signal.decided} beslut. ${contested.length} gick till omröstning, resten var alla överens om.`}
+            : awaiting.length
+              ? `${h.signal.decided} beslut. ${contested.length} gick till omröstning, ${quiet.length} var alla överens om, och för ${awaiting.length} har röstsiffrorna inte kommit än.`
+              : `${h.signal.decided} beslut. ${contested.length} gick till omröstning, resten var alla överens om.`}
         </p>
+        {h.updated && (
+          <p className="mt-1 text-caption text-muted-foreground">
+            Omröstningar t.o.m. {shortDay(h.updated)} · hämtas varje natt
+          </p>
+        )}
       </header>
 
       {top && (
@@ -600,7 +579,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
             <div className="mt-2">
               <Who d={top.d!} />
             </div>
-            <CloseCall p={top.d!.point} />
+            <CloseCall p={top.d!.point} side={top.d!.side} />
             <div className="mt-3">
               <Sides {...sides(top.d!)} onParty={partyFrom(nav, top.c!)} />
             </div>
@@ -655,6 +634,27 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         </Section>
       )}
 
+      {awaiting.length > 0 && (
+        <Section
+          title="Röstsiffrorna kommer"
+          note="Vi hämtar omröstningarna varje natt"
+        >
+          <OpenList>
+            {awaiting.map(({ i, c }) => (
+              <OpenRow
+                key={i.id}
+                current={openCase === i.id}
+                onOpen={() => open(i.id)}
+              >
+                <span className="block text-subhead">
+                  {c?.headline ?? i.title}
+                </span>
+              </OpenRow>
+            ))}
+          </OpenList>
+        </Section>
+      )}
+
       {soon.length > 0 && (
         <Section title="Röstas snart" note={shortDay(soon[0]!.scheduled!)}>
           <Fold
@@ -689,9 +689,6 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         <p className="font-heading text-headline">Det var allt från veckan.</p>
         <EarlierWeek week={key} nav={nav} />
         <p className="mt-1 text-caption text-muted-foreground">
-          {h.updated && (
-            <>Senaste omröstningen vi har: {shortDay(h.updated)}. </>
-          )}
           Källa:{" "}
           <a
             href="https://data.riksdagen.se"
@@ -718,6 +715,8 @@ type WeekInfo = {
   /** Decisions that went to a vote. */
   contested: number
   votes: number
+  /** Decisions whose votes may not have reached us yet. */
+  pending?: number
 }
 
 /** Every week since the data starts, newest first: the calendar's and strip's. */
@@ -740,7 +739,7 @@ function weekName(k: WeekKey) {
   return `Vecka ${weekNumber(k)}${yearOf(k) === yearOf(now) ? "" : ` ${yearOf(k)}`}`
 }
 
-/** Go to a week: this week is /v2, any other its own address. */
+/** Go to a week: this week is /, any other its own address. */
 const toWeek = (nav: Nav, k: WeekKey) =>
   (nav.replace ?? nav.push)({ kind: "hem", week: k === thisWeek() ? null : k })
 
@@ -770,7 +769,7 @@ function WeekPicker({ week, nav }: { week: WeekKey; nav: Nav }) {
   const lively =
     [...all.slice(0, Math.max(0, at))].reverse().find((w) => w.contested > 0) ??
     all.slice(at + 1).find((w) => w.contested > 0)
-  const quiet = here && here.contested === 0 && lively
+  const quiet = here && here.contested === 0 && !here.pending && lively
   const { from, to } = weekRange(week)
   const arrow =
     "grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-foreground/5 active:scale-95 disabled:opacity-25 disabled:hover:bg-transparent"
@@ -1145,13 +1144,17 @@ const Snippet = ({ text }: { text: string }) => (
 /** Search hits a page at a time. */
 const PAGE = 40
 
-function Sok({ nav }: { nav: Nav }) {
-  const [q, setQ] = useState("")
-  const [term, setTerm] = useState("")
+function Sok({ q0, nav }: { q0: string; nav: Nav }) {
+  const [q, setQ] = useState(q0)
+  const [term, setTerm] = useState(q0.trim())
   useEffect(() => {
     const t = setTimeout(() => setTerm(q.trim()), 250)
     return () => clearTimeout(t)
   }, [q])
+  // The term in the address: back from a hit, or a shared link, searches again.
+  useEffect(() => {
+    if (term !== q0.trim()) (nav.replace ?? nav.push)({ kind: "sok", q: term })
+  }, [term, q0, nav])
   // Decisions first: the question is "what happened to …", a decision
   // answers it. A page at a time; asking one more than it shows says if
   // there is more.
@@ -1278,14 +1281,6 @@ function Sok({ nav }: { nav: Nav }) {
  * Dela: a link that opens the same decision, with one line saying why.
  * ===================================================================== */
 
-/** The app, not the sketch: Storybook runs beside it on another port. */
-const APP =
-  typeof location !== "undefined" && location.port === "6007"
-    ? "http://localhost:5173"
-    : typeof location !== "undefined"
-      ? location.origin
-      : ""
-
 export function Share({
   s,
 }: {
@@ -1295,14 +1290,17 @@ export function Share({
   const [copied, setCopied] = useState(false)
   const share = async () => {
     const c = qc.getQueryData<Case>(["flow", "case", s.id])
-    const d =
-      c &&
-      byMargin(c).find((x) => s.kind === "arende" || x.point.punkt === s.punkt)
-    const url = `${APP}/v2/arende/${encodeURIComponent(s.id)}${s.kind === "omrostning" ? `/punkt/${encodeURIComponent(s.punkt)}` : ""}`
+    const punkt = s.kind === "omrostning" ? s.punkt : undefined
+    const v = c && voteCard(c, punkt)
+    // The link opens the vote itself, where the poll asks before it tells.
+    const at = v ? `/punkt/${encodeURIComponent(v.punkt)}` : ""
+    const url = `${location.origin}/arende/${encodeURIComponent(s.id)}${at}`
     const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
-    const text = d
-      ? `${andList(d.government ? ["Regeringen"] : d.askers)} ${d.got ? "fick igenom" : "fick inte igenom"} sitt förslag om ${d.point.title.charAt(0).toLowerCase()}${d.point.title.slice(1)}, ${d.votesFor}–${d.votesAgainst}.`
-      : title
+    const text = v
+      ? `${v.won.votes}–${v.lost.votes}. Vad hade du röstat?`
+      : c
+        ? shareLine(c, punkt).text
+        : title
     if (navigator.share) {
       try {
         await navigator.share({ title, text, url })
@@ -1341,7 +1339,40 @@ const COUNTED = {
   Frånvarande: "frånvarande",
 }
 
-function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
+/**
+ * What a partial grant actually decided: the committee's own words, since
+ * the quote above is the motion's and asked for more.
+ */
+function PartialNote({ d }: { d: Asked }) {
+  if (!d.partial || !d.got) return null
+  const about = d.point.proposal.match(
+    /utskottet anför om (.+?) och tillkännager/
+  )?.[1]
+  return (
+    <p className="mt-2 text-footnote text-muted-foreground">
+      {about
+        ? `Riksdagen gick med på en del: en uppmaning till regeringen om ${about}, med utskottets ord och inte motionens.`
+        : `Riksdagen gick med på en del, med utskottets ord: ${decisionText(d.point)}`}
+    </p>
+  )
+}
+
+/**
+ * Close-call lines, written like the score above them: the asking side's
+ * votes first ("147–149 … hade det blivit 173–175"), so a loss never reads
+ * as a win. Ja is the committee's side.
+ */
+function CloseCall({
+  p,
+  side,
+  names = false,
+}: {
+  p: CasePoint
+  side: "Ja" | "Nej"
+  names?: boolean
+}) {
+  const score = (t: { Ja: number; Nej: number }) =>
+    side === "Ja" ? `${t.Ja}–${t.Nej}` : `${t.Nej}–${t.Ja}`
   const k = closeCall(p)
   if (k.margin > 12 && !k.flipped) return null
   const lines: ReactNode[] = []
@@ -1350,15 +1381,13 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
       k.flipped ? (
         <b key="w" className="font-semibold">
           {k.wrong.length} ledamöter tryckte fel. Hade alla röstat som de tänkt
-          hade det blivit {k.meant.Ja}–{k.meant.Nej}, och det andra förslaget
-          hade vunnit.
+          hade det blivit {score(k.meant)}, och det andra förslaget hade vunnit.
         </b>
       ) : (
         <span key="w">
           {k.wrong.length === 1 ? "En ledamot" : `${k.wrong.length} ledamöter`}{" "}
           tryckte fel. Hade alla röstat som de tänkt hade det blivit{" "}
-          {Math.max(k.meant.Ja, k.meant.Nej)}–
-          {Math.min(k.meant.Ja, k.meant.Nej)}: samma utfall.
+          {score(k.meant)}: samma utfall.
         </span>
       )
     )
@@ -1372,8 +1401,8 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
         {!f
           ? "De hade kunnat vända det."
           : flips
-            ? `Med alla på plats, röstande med sitt parti, hade det andra förslaget vunnit, ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}.`
-            : `Med alla på plats, röstande med sitt parti, hade det stått ${Math.max(f.Ja, f.Nej)}–${Math.min(f.Ja, f.Nej)}, och ${f.swing} till kunde ha gått åt båda håll: för jämnt för att säga.`}
+            ? `Med alla på plats, röstande med sitt parti, hade det andra förslaget vunnit, ${score(f)}.`
+            : `Med alla på plats, röstande med sitt parti, hade det stått ${score(f)}, och ${f.swing} till kunde ha gått åt båda håll: för jämnt för att säga.`}
       </span>
     )
   } else if (k.away > k.margin && k.full)
@@ -1383,9 +1412,8 @@ function CloseCall({ p, names = false }: { p: CasePoint; names?: boolean }) {
         {k.paired
           ? "lika många från båda sidor"
           : "inte så att det spelade roll"}{" "}
-        (kvittning): med alla på plats hade det blivit{" "}
-        {Math.max(k.full.Ja, k.full.Nej)}–{Math.min(k.full.Ja, k.full.Nej)},
-        samma utfall.
+        (kvittning): med alla på plats hade det blivit {score(k.full)}, samma
+        utfall.
       </span>
     )
   if (names)
@@ -1582,12 +1610,12 @@ function DemandItem({
         {d.point.title}
       </h3>
       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-footnote text-muted-foreground">
-        <Askers d={d} /> ville:
+        <Askers d={d} /> {d.government ? "och utskottet föreslog:" : "ville:"}
       </p>
       <Quote className="mt-1.5 line-clamp-4">{d.text}</Quote>
       <p className="mt-1 text-caption text-muted-foreground">
         {d.government
-          ? "Ur regeringens förslag"
+          ? "Ur utskottets förslag, ordagrant"
           : d.fromMotion
             ? quotedFrom(d)
             : "Ur reservationens motivering"}
@@ -1595,7 +1623,8 @@ function DemandItem({
       <div className="mt-3">
         <Verdict d={d} />
       </div>
-      <CloseCall p={d.point} />
+      <PartialNote d={d} />
+      <CloseCall p={d.point} side={d.side} />
       <div className="mt-2">
         <Sides {...sides(d)} onParty={onParty} />
       </div>
@@ -1612,6 +1641,8 @@ function DemandItem({
 
 function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
   const [membersOpen, setMembersOpen] = useState(false)
+  const [mine, setMine] = useState(() => answered(c.id, punkt))
+  const [skipped, setSkipped] = useState(false)
   const d = asked(c).find((x) => x.point.punkt === punkt)
   if (!d) return <Oops error={new Error("Ingen omröstning på den punkten.")} />
   const p = d.point
@@ -1619,6 +1650,20 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
     (r) => r.nr === p.against?.nr && r.punkt === p.punkt
   )
   const committee = committeeLine(p.proposal)
+  const counter = res?.quote ? `”${res.quote}”` : "Avslå förslaget."
+  if (!mine && !skipped)
+    return (
+      <Fraga
+        title={p.title}
+        committee={committee}
+        counter={counter}
+        onAnswer={(choice) => {
+          answer(c.id, punkt, choice)
+          setMine(choice)
+        }}
+        onSkip={() => setSkipped(true)}
+      />
+    )
   const utskott = utskottOf(c.bet)
   const why = c.why.filter((w) => w.punkt === punkt)
   const broke = saidVsDid(d)
@@ -1631,7 +1676,9 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
         <div className="mt-2">
           <Verdict d={d} />
         </div>
-        <CloseCall p={p} names />
+        <PartialNote d={d} />
+        {mine && <LikeYou p={p} mine={mine} />}
+        <CloseCall p={p} side={d.side} names />
       </LayerHeader>
 
       {rounds.length > 0 && (
@@ -1693,7 +1740,7 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
           <Side
             title="Motförslaget"
             parties={partiesVoting(p, "Nej")}
-            text={res?.quote ? `”${res.quote}”` : "Avslå förslaget."}
+            text={counter}
             won={p.winner !== "utskottet"}
           />
         </div>
@@ -1822,6 +1869,95 @@ function committeeLine(proposal: string): string {
 }
 
 /** One side of the vote. The winner gets the heavier rule. */
+/* ---------- Vad hade du röstat? Asked before the result, kept on this device ---------- */
+
+type Choice = "Ja" | "Nej"
+const answerKey = (id: string, punkt: string) => `riksapp.svar.${id}.${punkt}`
+const answered = (id: string, punkt: string): Choice | null => {
+  try {
+    const v = localStorage.getItem(answerKey(id, punkt))
+    return v === "Ja" || v === "Nej" ? v : null
+  } catch {
+    return null
+  }
+}
+const answer = (id: string, punkt: string, choice: Choice) => {
+  try {
+    localStorage.setItem(answerKey(id, punkt), choice)
+  } catch {
+    // private mode: the answer just isn't kept
+  }
+}
+
+/** The two proposals, as a question: answer, or skip to the result. */
+function Fraga({
+  title,
+  committee,
+  counter,
+  onAnswer,
+  onSkip,
+}: {
+  title: string
+  committee: string
+  counter: string
+  onAnswer: (choice: Choice) => void
+  onSkip: () => void
+}) {
+  const option = (choice: Choice, label: string, text: string) => (
+    <button
+      type="button"
+      onClick={() => onAnswer(choice)}
+      className="flex w-full flex-col gap-1.5 rounded-lg border border-hairline p-4 text-left active:bg-muted"
+    >
+      <span className="text-headline font-semibold">{label}</span>
+      <Quote>{text}</Quote>
+    </button>
+  )
+  return (
+    <div className="pb-12">
+      <LayerHeader question="Vad hade du röstat?" title={title}>
+        <p className="mt-2 text-callout text-muted-foreground">
+          Två förslag stod mot varandra. Välj det du hade röstat för, så ser du
+          hur det gick och vilka partier som röstade som du. Svaret stannar i
+          din telefon.
+        </p>
+      </LayerHeader>
+      <div className="flex flex-col gap-3 px-5 pt-5">
+        {option("Ja", "Ja till förslaget", committee)}
+        {option("Nej", "Nej till förslaget", counter)}
+        <button
+          type="button"
+          onClick={onSkip}
+          className="min-h-11 self-center text-subhead link"
+        >
+          Visa resultatet utan att svara
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** After an answer: which parties voted the way you would have. */
+function LikeYou({ p, mine }: { p: CasePoint; mine: Choice }) {
+  const same = partiesVoting(p, mine)
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-1.5 text-subhead">
+      Du hade röstat {mine === "Ja" ? "ja" : "nej"} till förslaget.
+      {same.length ? (
+        <>
+          {" "}
+          Så röstade också
+          {same.map((x) => (
+            <PartyChip key={x} code={x} size="sm" />
+          ))}
+        </>
+      ) : (
+        " Inget parti röstade så."
+      )}
+    </p>
+  )
+}
+
 function Side({
   title,
   parties,

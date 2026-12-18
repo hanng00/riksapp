@@ -12,28 +12,23 @@ import {
   weekRange,
   weeksBetween,
   partyContext,
-  reportId,
-  reportKey,
+  reportState,
   utskottOf,
   stateLine,
   voteOutcome,
   winningSide,
-  type V1Constituency,
   type V1Home,
-  type V1PointLines,
 } from "@workspace/shared"
 import {
   changedReports,
   decidedDays,
-  constituencies,
-  constituencyMembers,
-  pointLines,
   datedPartyLines,
   latestVoteDay,
   nextDecisionDay,
   reportTitles,
   reportVotes,
   voteFacts,
+  votesBuiltOn,
 } from "@workspace/store"
 import type { AppEnv } from "../env.ts"
 import { cases } from "./cases.ts"
@@ -67,13 +62,20 @@ v1.get("/home", async (c) => {
   const today = stockholmDay()
   const { from, to, current } = daysOf(c.req.query("vecka"), today)
 
-  const [reports, next, updated] = await Promise.all([
+  const [reports, next, updated, votesIn] = await Promise.all([
     changedReports(db, from, to),
     current ? nextDecisionDay(db, today) : null,
     latestVoteDay(db),
+    votesBuiltOn(db),
   ])
+  const state = (r: (typeof reports)[number]) =>
+    reportState(r.done, today, votesIn)
+  // Decided this week: on or before today. A later day is only planned.
   const decided = reports.filter(
-    (r) => r.done && r.done >= from && r.done <= to
+    (r) =>
+      (state(r) === "decided" || state(r) === "awaiting") &&
+      r.done! >= from &&
+      r.done! <= to
   )
   const votesBy = await reportVotes(
     db,
@@ -111,12 +113,14 @@ v1.get("/home", async (c) => {
         beteckning: r.id.slice(4),
         changed: isDecided ? r.done! : r.date,
         decided: isDecided,
-        scheduled: !isDecided && r.done && r.done > today ? r.done : null,
+        pending: isDecided && state(r) === "awaiting",
+        scheduled: state(r) === "scheduled" ? r.done : null,
         committee: committeeName(utskottOf(r.id.slice(4)) ?? ""),
         line: stateLine({
           date: r.date,
-          done: isDecided ? r.done : r.done && r.done > today ? r.done : null,
+          done: isDecided || state(r) === "scheduled" ? r.done : null,
           today,
+          votesIn,
           votes: vs,
         }),
       }
@@ -131,6 +135,7 @@ v1.get("/home", async (c) => {
     to,
     signal: {
       decided: decided.length,
+      pending: decided.filter((r) => state(r) === "awaiting").length,
       published: reports.length - decided.length,
       votes,
       close,
@@ -152,17 +157,22 @@ v1.get("/home", async (c) => {
  */
 v1.get("/weeks", async (c) => {
   const today = stockholmDay()
-  const days = await decidedDays(c.env.DB, today)
-  const byWeek = new Map<
-    string,
-    { decided: number; contested: number; votes: number }
-  >()
+  const [days, votesIn] = await Promise.all([
+    decidedDays(c.env.DB, today),
+    votesBuiltOn(c.env.DB),
+  ])
+  const none = { decided: 0, contested: 0, votes: 0, pending: 0 }
+  const byWeek = new Map<string, typeof none>()
   for (const d of days) {
     const k = weekOf(d.day)
-    const w = byWeek.get(k) ?? { decided: 0, contested: 0, votes: 0 }
+    const w = byWeek.get(k) ?? { ...none }
     w.decided += d.decided
     w.contested += d.contested
     w.votes += d.votes
+    // Decided after the vote file we hold was built: its votes may be on
+    // their way, so "no vote" there is not yet a fact.
+    if (reportState(d.day, today, votesIn) === "awaiting")
+      w.pending += d.decided
     byWeek.set(k, w)
   }
   const first = days[0] ? weekOf(days[0].day) : weekOf(today)
@@ -171,7 +181,7 @@ v1.get("/weeks", async (c) => {
     .map((k) => ({
       week: k,
       ...weekRange(k),
-      ...(byWeek.get(k) ?? { decided: 0, contested: 0, votes: 0 }),
+      ...(byWeek.get(k) ?? none),
     }))
   c.header("Cache-Control", "public, max-age=300")
   return c.json(weeks)
@@ -227,98 +237,6 @@ v1.get("/party/:parti/med/:other", async (c) => {
   for (const r of items) r.title = titles.get(r.dokId) ?? null
   c.header("Cache-Control", "public, max-age=300")
   return c.json({ total: all.length, items })
-})
-
-/** The constituencies of the members sitting now, for "Dina ledamöter". */
-v1.get("/valkretsar", async (c) => {
-  c.header("Cache-Control", "public, max-age=60")
-  return c.json(await constituencies(c.env.DB))
-})
-
-/**
- * Dina ledamöter: the members sitting for `valkrets`, and each vote in the
- * last year where one voted otherwise than their party, with its ärende.
- */
-v1.get("/valkrets/:namn", async (c) => {
-  const valkrets = c.req.param("namn")
-  const since = addDays(stockholmDay(), -365)
-  const { members, breaks } = await constituencyMembers(
-    c.env.DB,
-    valkrets,
-    since
-  )
-  const titles = await reportTitles(
-    c.env.DB,
-    breaks.map((b) => reportId(b.rm, b.beteckning))
-  )
-  const body: V1Constituency = {
-    valkrets,
-    since,
-    members: members.map((m) => ({
-      id: m.intressent_id,
-      name: m.namn,
-      party: m.parti,
-      present: m.present,
-      breaks: breaks
-        .filter((b) => b.intressent_id === m.intressent_id)
-        .map((b) => {
-          const dokId = reportId(b.rm, b.beteckning)
-          return {
-            dokId,
-            title: titles.get(dokId) ?? null,
-            punkt: b.punkt,
-            date: b.datum,
-            vote: b.rost,
-            line: b.line,
-          }
-        }),
-    })),
-  }
-  c.header("Cache-Control", "public, max-age=60")
-  return c.json(body)
-})
-
-/**
- * Each party's line on the points you answered: `?p=HC01SoU24:2,HD01AU6:1`.
- * The answers themselves stay on the device; only which points travel.
- */
-v1.get("/lines", async (c) => {
-  const points = (c.req.query("p") ?? "")
-    .split(",")
-    .slice(0, 200)
-    .map((s) => {
-      const [dokId = "", punkt = ""] = s.split(":")
-      const key = reportKey(dokId)
-      return key && /^\d+$/.test(punkt) ? { dokId, punkt, ...key } : null
-    })
-    .filter((p) => p !== null)
-  const [lines, titles] = await Promise.all([
-    pointLines(c.env.DB, points),
-    reportTitles(
-      c.env.DB,
-      points.map((p) => p.dokId)
-    ),
-  ])
-  const body: V1PointLines = points
-    .map((p) => {
-      const mine = lines.filter(
-        (l) =>
-          l.rm === p.rm &&
-          l.beteckning === p.beteckning &&
-          l.punkt === p.punkt &&
-          l.line
-      )
-      return {
-        dokId: p.dokId,
-        punkt: p.punkt,
-        title: titles.get(p.dokId) ?? null,
-        date: mine[0]?.datum ?? null,
-        lines: Object.fromEntries(mine.map((l) => [l.parti, l.line!])),
-      }
-    })
-    .filter((p) => Object.keys(p.lines).length > 0)
-  c.header("Cache-Control", "public, max-age=60")
-  return c.json(body)
 })
 
 /**
