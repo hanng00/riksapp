@@ -1,5 +1,5 @@
 /**
- * RiksApp's own building blocks, on the tokens in globals.css. The look is
+ * Politikerkollen's own building blocks, on the tokens in globals.css. The look is
  * a newspaper's: paper, ink, serif headlines, thin rules. Every screen is
  * made of these, so every screen follows the same grammar:
  *
@@ -23,6 +23,49 @@ import {
 import { cn } from "@workspace/ui/lib/utils"
 
 import { party } from "@/lib/riksdag"
+
+/* ---------- Brand ---------- */
+
+/**
+ * The favicon's mark (the chamber's arcs on a rule) and the name. The mark
+ * draws itself in once when the page opens (.brand-mark in motion.css).
+ */
+export function Wordmark({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-[0.3em]", className)}>
+      <svg
+        viewBox="4 18 56 35"
+        aria-hidden
+        className="brand-mark h-[0.8em] w-auto shrink-0 fill-current stroke-current"
+      >
+        <rect
+          className="brand-rule"
+          x="4"
+          y="49"
+          width="56"
+          height="4"
+          stroke="none"
+        />
+        <path className="brand-dome" d="M24 46a8 8 0 0 1 16 0z" stroke="none" />
+        <path
+          className="brand-arc"
+          pathLength={1}
+          d="M15 46a17 17 0 0 1 34 0"
+          fill="none"
+          strokeWidth="5"
+        />
+        <path
+          className="brand-arc"
+          pathLength={1}
+          d="M6.5 46a25.5 25.5 0 0 1 51 0"
+          fill="none"
+          strokeWidth="5"
+        />
+      </svg>
+      Politikerkollen
+    </span>
+  )
+}
 
 /* ---------- Layers ---------- */
 
@@ -56,7 +99,7 @@ export function LayerBar({
         </button>
       ) : (
         <span className="font-heading text-headline">
-          {origin ?? "RiksApp"}
+          {origin ?? <Wordmark />}
         </span>
       )}
       {trail.length > 1 && (

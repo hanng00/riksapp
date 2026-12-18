@@ -21,7 +21,7 @@ import { HouseIcon, SearchIcon, TrendingUpIcon } from "lucide-react"
 
 import { addWeeks, parseWeek, type WeekKey } from "@workspace/shared"
 
-import { LayerBar, LayerBody } from "@/components/system"
+import { LayerBar, LayerBody, Wordmark } from "@/components/system"
 
 import { NotFound } from "@/app/NotFound"
 
@@ -309,7 +309,6 @@ export function V2Frame({ s }: { s: Screen }) {
         back={parent ? BACK[parent.kind] : undefined}
         onBack={() => back(parent)}
         trail={trailOf(s)}
-        origin="RiksApp"
         end={<BarEnd s={s} />}
       />
       <LayerBody key={key} direction={slide()} name="v2-layer">
@@ -364,7 +363,7 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
             onClick={() => nav.push({ kind: "hem", week: null })}
             className="font-heading text-[34px] leading-none font-semibold tracking-tight"
           >
-            RiksApp
+            <Wordmark />
           </button>
           <p className="pb-0.5 text-footnote text-muted-foreground">
             Vad riksdagen beslutade, och vem som ville vad.

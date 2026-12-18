@@ -30,7 +30,7 @@ beforeAll(() => {
     ASSETS: {
       fetch: async () =>
         new Response(
-          '<!doctype html><html><head><title>RiksApp</title><meta property="og:title" content="RiksApp"></head><body><div id="root"></div></body></html>',
+          '<!doctype html><html><head><title>Politikerkollen</title><meta property="og:title" content="Politikerkollen"></head><body><div id="root"></div></body></html>',
           { headers: { "Content-Type": "text/html" } }
         ),
     },
@@ -168,7 +168,7 @@ describe("cases", () => {
     const res = await get("/arende/HC01SoU24")
     const html = await res.text()
     expect(html).toContain(
-      "<title>Småskalig gårdsförsäljning av alkoholdrycker tillåts · RiksApp</title>"
+      "<title>Småskalig gårdsförsäljning av alkoholdrycker tillåts · Politikerkollen</title>"
     )
     expect(html).toContain(
       '<meta property="og:title" content="2–1. Vad hade du röstat?">'
@@ -182,7 +182,7 @@ describe("cases", () => {
       '<meta property="og:image" content="https://riksapp.test/api/og/HC01SoU24?punkt=1">'
     )
     expect(html).toContain('<div id="root">')
-    expect(html).not.toContain('og:title" content="RiksApp"')
+    expect(html).not.toContain('og:title" content="Politikerkollen"')
   })
 
   it("draws the share card as a PNG", async () => {
@@ -195,7 +195,7 @@ describe("cases", () => {
   it("serves an unknown case's page as it is", async () => {
     const html = await (await get("/arende/nope")).text()
     expect(html).toContain('<div id="root">')
-    expect(html).toContain('og:title" content="RiksApp"')
+    expect(html).toContain('og:title" content="Politikerkollen"')
   })
 
   it("answers 404 for a document the model does not hold", async () => {

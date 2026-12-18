@@ -1,5 +1,5 @@
 /**
- * RiksApp's Worker. It serves the web app's static files and owns every /api
+ * Politikerkollen's Worker. It serves the web app's static files and owns every /api
  * route, each assembled live from data.riksdagen.se and edge-cached, or read
  * from what apps/pipeline stores nightly (debates in R2; the model, its vote
  * facts and the search index in D1). It also sees /arende/… pages first, to
