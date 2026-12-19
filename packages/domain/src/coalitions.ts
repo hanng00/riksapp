@@ -4,7 +4,8 @@
  * the app states these as facts, computed from each party's votes when read.
  */
 import type { PartyVoteRow } from "./model.ts"
-import { partyLine, type VoteChoice, type VoteTotals } from "./votes.ts"
+import type { VoteChoice } from "./choice.ts"
+import { partyLine, type VoteTotals } from "./votes.ts"
 
 /** The two sides a vote is decided between. Abstaining is on neither. */
 export type Side = "Ja" | "Nej"

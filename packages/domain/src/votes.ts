@@ -9,9 +9,7 @@ import type {
   RostRow,
   VoteFactRow,
 } from "./model.ts"
-
-export const VoteChoice = z.enum(["Ja", "Nej", "Avstår", "Frånvarande"])
-export type VoteChoice = z.infer<typeof VoteChoice>
+import { VoteChoice } from "./choice.ts"
 
 export const VoteTotals = z.partialRecord(VoteChoice, z.number())
 export type VoteTotals = z.infer<typeof VoteTotals>

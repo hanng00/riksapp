@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import type { VoteChoice } from "./choice.ts"
 import type { RostRow } from "./model.ts"
 import {
   isRebel,
@@ -8,7 +9,6 @@ import {
   voteMargin,
   fullChamber,
   voteringId,
-  type VoteChoice,
 } from "./votes.ts"
 
 const member = (id: string, parti: string, rost: VoteChoice): RostRow => ({
