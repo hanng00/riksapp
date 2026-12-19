@@ -1,3 +1,4 @@
+export * from "./choice.ts"
 export * from "./model.ts"
 export * from "./text.ts"
 export * from "./votes.ts"

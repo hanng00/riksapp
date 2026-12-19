@@ -4,7 +4,7 @@
  * own (`dok_id`, `intressent_id`), so a row can be traced to its source.
  * Facts (below) are what our rules conclude from it.
  */
-import type { VoteChoice } from "./votes.ts"
+import type { VoteChoice } from "./choice.ts"
 
 /** A document: betänkande, proposition, interpellation, question, answer. */
 export type DokumentRow = {
