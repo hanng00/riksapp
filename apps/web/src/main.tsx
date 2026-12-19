@@ -2,6 +2,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider } from "@tanstack/react-router"
+import posthog from "posthog-js"
 
 import "@workspace/ui/globals.css"
 import "@/motion.css"
@@ -30,6 +31,20 @@ if (beacon) {
   s.src = "https://static.cloudflareinsights.com/beacon.min.js"
   s.dataset.cfBeacon = JSON.stringify({ token: beacon, spa: true })
   document.head.append(s)
+}
+
+// PostHog: page views, clicks and funnels. Kept in memory only (no cookies,
+// no localStorage), so like the beacon it needs no consent banner; a reload
+// counts as a new visitor. Production builds only, so local dev stays out.
+// The project key is public by design.
+if (import.meta.env.PROD) {
+  posthog.init("phc_ArrF2C7o56abTFnKbwx3GL7qGhAB1YQuGuv0JsMQcKz", {
+    api_host: "https://eu.i.posthog.com",
+    persistence: "memory",
+    person_profiles: "identified_only",
+    capture_pageview: "history_change",
+    capture_pageleave: true,
+  })
 }
 
 createRoot(document.getElementById("root")!).render(
