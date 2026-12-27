@@ -10,6 +10,7 @@
     "test": "vitest run",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "preview:reel": "vite build -c reel-preview/vite.config.ts",
     "deploy": "cf deploy"
   },
   "dependencies": {

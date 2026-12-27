@@ -95,6 +95,12 @@ The Worker writes every page before the app takes over (`apps/web/worker/page.ts
 
 **Share cards:** `/arende/…` pages carry the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote.
 
+### The reel tool (prototype)
+
+`/reel/HE01SoU3/2` is a prototype of a tool for reporters: a finished 20-second reel about one vote, which they make their own, film a comment for, and check against its sources. Nothing links to it, and it can't export a video yet. The template, the words and what each claim rests on are in `apps/web/src/features/reel/model.ts`; `Frame.tsx` draws any second of the reel from those and the time alone, so a video renderer can use the same scenes.
+
+To look at it without deploying, `pnpm --filter web preview:reel` builds it as static files in `apps/web/dist/reel-preview`, with the vote's data saved in the page. Filming needs https or localhost.
+
 ### AI apps (MCP)
 
 `/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: people add `https://politikerkollen.org/mcp` as a custom connector in Claude, ChatGPT or another AI app, with no sign-in (step by step for readers at `/ai`), and can then ask about votes in their own words. It only reads, keeps nothing between requests, and answers from the same code as `/api`. The tools are in `apps/web/worker/mcp/server.ts`: `search`, `get_case`, `get_debate`, `get_questions` and `get_week`. To try it locally, with `pnpm dev` running:
