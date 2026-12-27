@@ -35,6 +35,7 @@ import {
 } from "lucide-react"
 import {
   Case,
+  caseAnswer,
   closeCall,
   type CasePoint,
   committeeName,
@@ -68,6 +69,7 @@ import {
   BarAction,
   ShowMore,
   Fold,
+  Go,
   LayerHeader,
   OpenItem,
   OpenList,
@@ -89,6 +91,8 @@ import {
 } from "@/lib/riksdag"
 
 import { Hemicycle } from "./Hemicycle"
+import { hrefOf } from "./address"
+import { Ai, Om } from "./about"
 import { Pulsen, Tidslinje } from "./trender"
 
 /* ---------- Data: the same endpoints the app uses ---------- */
@@ -104,9 +108,16 @@ async function get<T>(path: string, parse: (x: unknown) => T): Promise<T> {
   if (!res.ok) throw new Error(`Kunde inte hämta ${path} (${res.status}).`)
   return parse(await res.json())
 }
-const caseQuery = (id: string) => ({
+export const caseQuery = (id: string) => ({
   queryKey: ["flow", "case", id],
   queryFn: () => get(`/cases/${id}`, (x) => Case.parse(x)),
+  staleTime: Infinity,
+})
+
+export type RelatedCase = { id: string; title: string; done: string }
+const relatedQueryOf = (id: string) => ({
+  queryKey: ["flow", "related", id],
+  queryFn: () => get(`/cases/${id}/related`, (x) => x as RelatedCase[]),
   staleTime: Infinity,
 })
 
@@ -129,6 +140,8 @@ export type Screen =
   | { kind: "sok"; q?: string }
   | { kind: "trender" }
   | { kind: "trend"; id: string }
+  | { kind: "om" }
+  | { kind: "ai" }
 
 export const LAYER: Record<Screen["kind"], string> = {
   hem: "Hem",
@@ -139,6 +152,8 @@ export const LAYER: Record<Screen["kind"], string> = {
   sok: "Sök",
   trender: "Trender",
   trend: "Trend",
+  om: "Om",
+  ai: "I din AI-app",
 }
 export const BACK: Record<Screen["kind"], string> = {
   hem: "Hem",
@@ -149,6 +164,8 @@ export const BACK: Record<Screen["kind"], string> = {
   sok: "Sökningen",
   trender: "Trender",
   trend: "Trenden",
+  om: "Om",
+  ai: "I din AI-app",
 }
 
 export type Nav = {
@@ -181,6 +198,8 @@ export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
         onOpen={(id) => nav.push({ kind: "arende", id })}
       />
     )
+  if (s.kind === "om") return <Om nav={nav} />
+  if (s.kind === "ai") return <Ai />
   return <Parti s={s} nav={nav} />
 }
 
@@ -558,6 +577,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         >
           <OpenItem
             current={openCase === top.i.id || openCase === LEAD}
+            href={hrefOf({ kind: "arende", id: top.i.id })}
             onOpen={() => open(top.i.id)}
             action="Vem ville vad, och varför"
           >
@@ -593,6 +613,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
             <OpenItem
               key={i.id}
               current={openCase === i.id}
+              href={hrefOf({ kind: "arende", id: i.id })}
               onOpen={() => open(i.id)}
               action="Vem ville vad"
             >
@@ -621,6 +642,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
                   <OpenRow
                     key={i.id}
                     current={openCase === i.id}
+                    href={hrefOf({ kind: "arende", id: i.id })}
                     onOpen={() => open(i.id)}
                   >
                     <span className="block text-subhead">
@@ -644,6 +666,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
               <OpenRow
                 key={i.id}
                 current={openCase === i.id}
+                href={hrefOf({ kind: "arende", id: i.id })}
                 onOpen={() => open(i.id)}
               >
                 <span className="block text-subhead">
@@ -1073,11 +1096,9 @@ function EarlierWeek({ week, nav }: { week: WeekKey; nav: Nav }) {
   if (!target) return null
   const skipped = before.indexOf(target)
   return (
-    <button
-      type="button"
-      onClick={() => {
-        nav.push({ kind: "hem", week: target.week })
-      }}
+    <Go
+      href={hrefOf({ kind: "hem", week: target.week })}
+      onOpen={() => nav.push({ kind: "hem", week: target.week })}
       className="group mx-auto mt-4 flex max-w-[400px] items-center gap-3 border-y border-hairline py-3 text-left"
     >
       <ChevronLeftIcon className="size-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
@@ -1093,7 +1114,7 @@ function EarlierWeek({ week, nav }: { week: WeekKey; nav: Nav }) {
           .
         </span>
       </span>
-    </button>
+    </Go>
   )
 }
 
@@ -1191,20 +1212,33 @@ function Sok({ q0, nav }: { q0: string; nav: Nav }) {
         </label>
       </LayerHeader>
       {term.length < 3 ? (
-        <div className="mx-5 mt-6 flex flex-wrap gap-2 text-subhead">
-          {["abort", "a-kassa", "bostadsrätt", "snatteri", "filmpolitik"].map(
-            (t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setQ(t)}
-                className="min-h-9 rounded-sm border border-border px-2.5 hover:border-foreground"
-              >
-                {t}
-              </button>
-            )
-          )}
-        </div>
+        <>
+          <div className="mx-5 mt-6 flex flex-wrap gap-2 text-subhead">
+            {["abort", "a-kassa", "bostadsrätt", "snatteri", "filmpolitik"].map(
+              (t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setQ(t)}
+                  className="min-h-9 rounded-sm border border-border px-2.5 hover:border-foreground"
+                >
+                  {t}
+                </button>
+              )
+            )}
+          </div>
+          <Section title="Hellre fråga med egna ord?">
+            <OpenItem
+              href="/ai"
+              onOpen={() => nav.push({ kind: "ai" })}
+              action="Så kopplar du Claude eller ChatGPT"
+            >
+              <p className="text-subhead text-muted-foreground">
+                Din AI-app kan söka här åt dig och länka till källan.
+              </p>
+            </OpenItem>
+          </Section>
+        </>
       ) : hits.isError ? (
         <Oops error={hits.error} />
       ) : (
@@ -1242,6 +1276,7 @@ function Sok({ q0, nav }: { q0: string; nav: Nav }) {
               return DECIDES.has(h.kind) ? (
                 <OpenRow
                   key={h.id}
+                  href={hrefOf({ kind: "arende", id: h.id })}
                   onOpen={() => nav.push({ kind: "arende", id: h.id })}
                 >
                   {body}
@@ -1512,6 +1547,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
         question={`${c.decided ? `Beslutat ${formatDate(c.decided)}` : "Inte beslutat än"} · ${c.committee}`}
         title={c.headline ?? c.title}
       >
+        <p className="mt-3 text-reading font-semibold">{caseAnswer(c)}</p>
         <Changes c={c} />
         {c.summary.length > 0 && (
           <Fold
@@ -1578,6 +1614,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
 
       <Section title="Källor">
         <OpenItem
+          href={hrefOf({ kind: "kallor", id: c.id })}
           onOpen={() => nav.push({ kind: "kallor", id: c.id })}
           action="Läs dokumenten hos Riksdagen"
         >
@@ -1587,7 +1624,32 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
           </p>
         </OpenItem>
       </Section>
+      <Related id={c.id} nav={nav} />
     </div>
+  )
+}
+
+/** More on the subject, so a reader who came from a search has a next step. */
+function Related({ id, nav }: { id: string; nav: Nav }) {
+  const related = useQuery(relatedQueryOf(id))
+  if (!related.data?.length) return null
+  return (
+    <Section title="Fler beslut på samma område">
+      <OpenList>
+        {related.data.map((r) => (
+          <OpenRow
+            key={r.id}
+            href={hrefOf({ kind: "arende", id: r.id })}
+            onOpen={() => nav.push({ kind: "arende", id: r.id })}
+          >
+            <span className="block text-subhead">{r.title}</span>
+            <span className="block text-caption text-muted-foreground">
+              {dated(r.done)}
+            </span>
+          </OpenRow>
+        ))}
+      </OpenList>
+    </Section>
   )
 }
 
@@ -1605,7 +1667,11 @@ function DemandItem({
   const why = c.why.filter((w) => w.punkt === d.point.punkt)[0]
   const broke = saidVsDid(d)[0]
   return (
-    <OpenItem onOpen={onOpen} action="Hur röstade varje parti och ledamot">
+    <OpenItem
+      href={hrefOf({ kind: "omrostning", id: c.id, punkt: d.point.punkt })}
+      onOpen={onOpen}
+      action="Hur röstade varje parti och ledamot"
+    >
       <h3 className="font-heading text-title3 font-semibold">
         {d.point.title}
       </h3>

@@ -260,16 +260,58 @@ function Marker({ className }: { className: string }) {
 /* ---------- Things you can open ---------- */
 
 /**
+ * Something that goes to another layer: a real link when it has an address,
+ * so it can open in a new tab and search engines can follow it. A plain
+ * click is still the app's own move, with its transition.
+ */
+export function Go({
+  href,
+  onOpen,
+  children,
+  ...rest
+}: {
+  href?: string
+  onOpen: () => void
+  children: ReactNode
+  className?: string
+  "aria-current"?: "page" | boolean
+  "aria-label"?: string
+}) {
+  if (!href)
+    return (
+      <button type="button" onClick={onOpen} {...rest}>
+        {children}
+      </button>
+    )
+  return (
+    <a
+      href={href}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        onOpen()
+      }}
+      {...rest}
+    >
+      {children}
+    </a>
+  )
+}
+
+/**
  * An item that opens the next layer. Its last line says what is there, →.
  * The whole item is the target (a stretched link), and tags inside it can
  * still be tapped on their own: give them `relative z-10`.
  */
 export function OpenItem({
+  href,
   onOpen,
   action,
   current = false,
   children,
 }: {
+  /** The next layer's address. */
+  href?: string
   onOpen: () => void
   /** Open beside the list right now (a wide screen): marked in the margin. */
   current?: boolean
@@ -284,16 +326,16 @@ export function OpenItem({
     >
       {current && <Marker className="inset-y-4" />}
       {children}
-      <button
-        type="button"
-        onClick={onOpen}
+      <Go
+        href={href}
+        onOpen={onOpen}
         className="mt-3 flex items-center gap-1.5 text-left text-subhead font-medium after:absolute after:inset-0 after:content-['']"
       >
         <span className="underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
           {action}
         </span>
         <ArrowRightIcon className="size-4 transition duration-fast group-hover:translate-x-0.5 group-active:translate-x-1" />
-      </button>
+      </Go>
     </div>
   )
 }
@@ -304,25 +346,27 @@ export function OpenList({ children }: { children: ReactNode }) {
 }
 
 export function OpenRow({
+  href,
   onOpen,
   current = false,
   children,
 }: {
+  href?: string
   onOpen: () => void
   current?: boolean
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <Go
+      href={href}
+      onOpen={onOpen}
       aria-current={current || undefined}
       className="group relative flex min-h-11 w-full items-center gap-3 border-b border-hairline py-2.5 text-left last:border-0"
     >
       {current && <Marker className="inset-y-2.5" />}
       <span className="min-w-0 flex-1">{children}</span>
       <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition duration-fast group-hover:translate-x-0.5 group-hover:text-foreground" />
-    </button>
+    </Go>
   )
 }
 

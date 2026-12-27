@@ -498,3 +498,66 @@ export async function pointLines(
   }
   return out
 }
+
+/** A decided report, as a list of links needs it. */
+export type DecidedReport = { id: string; title: string; done: string }
+
+/** Reports the chamber decided between two days, newest first. */
+export async function decidedReports(
+  db: Database,
+  from: string,
+  to: string,
+  limit = 45_000
+): Promise<DecidedReport[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, coalesce(nullif(preview, ''), title) AS title, done FROM docs
+       WHERE kind = 'bet' AND done BETWEEN ? AND ?
+       ORDER BY done DESC, id LIMIT ?`
+    )
+    .bind(from, to, limit)
+    .all<DecidedReport>()
+  return results
+}
+
+/** A document's title and headline in the search index, for relatedQueries. */
+export async function indexedText(
+  db: Database,
+  id: string
+): Promise<string | null> {
+  const { results } = await db
+    .prepare(`SELECT title || ' ' || preview AS text FROM docs WHERE id = ?`)
+    .bind(id)
+    .all<{ text: string }>()
+  return results[0]?.text ?? null
+}
+
+/**
+ * Decided reports by one committee that match a search query, best first:
+ * `fts` as relatedQueries writes it, from the report's own title and headline.
+ */
+export async function relatedReports(
+  db: Database,
+  report: { id: string; fts: string; utskott: string },
+  today: string,
+  limit: number
+): Promise<DecidedReport[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT d.id, coalesce(nullif(d.preview, ''), d.title) AS title, d.done
+       FROM docs_fts JOIN docs d ON d.rowid = docs_fts.rowid
+       WHERE docs_fts MATCH ?1 AND d.kind = 'bet' AND d.id != ?2
+         AND d.id GLOB ?3 AND d.done <= ?4
+       ORDER BY bm25(docs_fts, 10, 5, 0, 0) LIMIT ?5`
+    )
+    .bind(
+      report.fts,
+      report.id,
+      // Riksmöte and type, the committee, then its number: not "SoUxx".
+      `????${report.utskott}[0-9]*`,
+      today,
+      limit
+    )
+    .all<DecidedReport>()
+  return results
+}

@@ -10,13 +10,26 @@ export default defineConfig({
     // Custom domains. Both are attached in the dashboard too; declaring them
     // here keeps a config-managed deploy from dropping them.
     domains: ["politikerkollen.org", "www.politikerkollen.org"],
-    // The built web app. /api/* goes to the Worker, and so does /arende/*,
-    // to add the case's share card to the page, and /mcp, for AI apps; every
-    // other path that is not a file gets index.html, so client-side routes
-    // work on reload.
+    // The built web app. /api/* goes to the Worker, and so do the
+    // pages, to get their own title, text and share card (worker/page.ts),
+    // the sitemap, and /mcp, for AI apps; every other path that is not a file
+    // gets index.html, so client-side routes work on reload.
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*", "/arende/*", "/mcp"],
+      runWorkerFirst: [
+        "/api/*",
+        "/mcp",
+        "/sitemap.xml",
+        "/",
+        "/arende/*",
+        "/vecka/*",
+        "/parti/*",
+        "/trender",
+        "/trender/*",
+        "/sok",
+        "/om",
+        "/ai",
+      ],
     },
     env: {
       ASSETS: bindings.assets(),

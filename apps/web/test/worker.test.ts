@@ -174,13 +174,13 @@ describe("cases", () => {
     const res = await get("/arende/HC01SoU24")
     const html = await res.text()
     expect(html).toContain(
-      "<title>Småskalig gårdsförsäljning av alkoholdrycker tillåts · Politikerkollen</title>"
+      "<title>Småskalig gårdsförsäljning av alkoholdrycker tillåts: så röstade partierna · Politikerkollen</title>"
     )
     expect(html).toContain(
       '<meta property="og:title" content="2–1. Vad hade du röstat?">'
     )
     expect(html).toContain("Regeringen fick igenom sitt förslag")
-    // The link opens the vote itself, where the poll waits.
+    // The link opens the vote itself.
     expect(html).toContain(
       '<meta property="og:url" content="https://riksapp.test/arende/HC01SoU24/punkt/1">'
     )
@@ -198,14 +198,77 @@ describe("cases", () => {
     expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(5000)
   })
 
-  it("serves an unknown case's page as it is", async () => {
-    const html = await (await get("/arende/nope")).text()
+  it("answers 404 for an unknown case, with the app still in the page", async () => {
+    const res = await get("/arende/nope")
+    expect(res.status).toBe(404)
+    const html = await res.text()
+    expect(html).toContain('<meta name="robots" content="noindex">')
     expect(html).toContain('<div id="root">')
-    expect(html).toContain('og:title" content="Politikerkollen"')
+    expect(html).toContain("<title>Sidan finns inte · Politikerkollen</title>")
   })
 
   it("answers 404 for a document the model does not hold", async () => {
     expect((await get("/api/cases/nope")).status).toBe(404)
+  })
+})
+
+describe("pages", () => {
+  it("writes an ärende's answer, votes, sources and data into its page", async () => {
+    const html = await (await get("/arende/HC01SoU24/punkt/1")).text()
+    // A vote's page stands behind the ärende's.
+    expect(html).toContain(
+      '<link rel="canonical" href="https://politikerkollen.org/arende/HC01SoU24">'
+    )
+    expect(html).toContain("motförslaget vann med 2 röster mot 1")
+    expect(html).toContain("Hur röstade partierna?")
+    expect(html).toContain("För motförslaget: S.")
+    expect(html).toContain("Betänkande 2024/25:SoU24")
+    const data = html.match(
+      /<script type="application\/json" id="page-data">(.*?)<\/script>/s
+    )![1]!
+    const page = JSON.parse(data) as { id: string; case: unknown }
+    expect(page.id).toBe("HC01SoU24")
+    expect(Case.parse(page.case).id).toBe("HC01SoU24")
+  })
+
+  it("lists the week's decisions as links", async () => {
+    const html = await (await get("/vecka/2025-17")).text()
+    expect(html).toContain("<title>Riksdagens beslut vecka 17 2025")
+    expect(html).toContain('href="/arende/HC01SoU24"')
+    expect(html).toContain('href="/vecka/2025-16"')
+    expect((await get("/vecka/2025-99")).status).toBe(404)
+  })
+
+  it("gives the fixed pages their own title, address and text", async () => {
+    for (const [path, title, text] of [
+      ["/", "så röstade partierna i riksdagen", "Vad riksdagen beslutade"],
+      ["/om", "Om oss", "86 av 785"],
+      ["/ai", "Claude eller ChatGPT", "https://politikerkollen.org/mcp"],
+      ["/parti/S", "Socialdemokraterna i riksdagen", "Socialdemokraterna"],
+      ["/sok", "Sök bland riksdagens beslut", "motioner"],
+      ["/trender", "Trender", "oftare"],
+    ]) {
+      const html = await (await get(path!)).text()
+      expect(html.match(/<title>(.*?)<\/title>/)![1]).toContain(title)
+      expect(html).toContain(
+        `<link rel="canonical" href="https://politikerkollen.org${path}">`
+      )
+      expect(html).toContain(text)
+    }
+    expect((await get("/parti/X")).status).toBe(404)
+  })
+
+  it("lists decided ärenden and their weeks in the sitemap", async () => {
+    const res = await get("/sitemap.xml")
+    expect(res.headers.get("Content-Type")).toContain("application/xml")
+    const xml = await res.text()
+    expect(xml).toContain(
+      "<loc>https://politikerkollen.org/arende/HC01SoU24</loc><lastmod>2025-04-23</lastmod>"
+    )
+    expect(xml).toContain(
+      "<loc>https://politikerkollen.org/vecka/2025-17</loc>"
+    )
+    expect(xml).not.toContain("HE01AU90") // not decided
   })
 })
 

@@ -11,6 +11,8 @@
  * /parti/$parti             Parti: who it votes with
  * /trender                  Trender: what the Riksdag talks about
  * /trender/$id              One trend over time, and its decisions
+ * /om                       Om: why the site exists, and what is in it
+ * /ai                       AI-app: how to ask from Claude or ChatGPT
  *
  * Three places, always reachable: Hem, Trender, Sök. A tab bar at the
  * bottom of a phone; the masthead's nav on a wide screen.
@@ -21,10 +23,12 @@ import { HouseIcon, SearchIcon, TrendingUpIcon } from "lucide-react"
 
 import { addWeeks, parseWeek, type WeekKey } from "@workspace/shared"
 
-import { LayerBar, LayerBody, Wordmark } from "@/components/system"
+import { Go, LayerBar, LayerBody, Wordmark } from "@/components/system"
 
 import { NotFound } from "@/app/NotFound"
 
+import { hrefOf } from "./address"
+import { usePageTitle } from "./title"
 import {
   BACK,
   HemLead,
@@ -39,35 +43,6 @@ import {
 } from "./screens"
 import { Pulsen, TrendLead } from "./trender"
 
-export function hrefOf(s: Screen): string {
-  const q = (o: Record<string, string | number | null | undefined>) => {
-    const p = new URLSearchParams()
-    for (const [k, v] of Object.entries(o))
-      if (v !== null && v !== undefined && v !== "") p.set(k, String(v))
-    const t = p.toString()
-    return t ? `?${t}` : ""
-  }
-  const id = (x: string) => encodeURIComponent(x)
-  switch (s.kind) {
-    case "hem":
-      return s.week ? `/vecka/${s.week}` : "/"
-    case "sok":
-      return `/sok${q({ q: s.q })}`
-    case "trender":
-      return "/trender"
-    case "trend":
-      return `/trender/${id(s.id)}`
-    case "arende":
-      return `/arende/${id(s.id)}`
-    case "omrostning":
-      return `/arende/${id(s.id)}/punkt/${id(s.punkt)}`
-    case "kallor":
-      return `/arende/${id(s.id)}/kallor`
-    case "parti":
-      return `/parti/${id(s.parti)}${q({ utskott: s.utskott, med: s.med, from: s.from })}`
-  }
-}
-
 /** The layer above this one: where back goes when there is no history. */
 function parentOf(s: Screen): Screen | null {
   switch (s.kind) {
@@ -77,6 +52,10 @@ function parentOf(s: Screen): Screen | null {
       return null
     case "trend":
       return { kind: "trender" }
+    case "om":
+      return { kind: "hem", week: null }
+    case "ai":
+      return { kind: "om" }
     case "arende":
       return { kind: "hem", week: null }
     case "omrostning":
@@ -104,10 +83,7 @@ const trailOf = (s: Screen): string[] => {
 /** The screen an address shows: hrefOf, backwards. */
 export function screenOf(pathname: string, search: string): Screen | null {
   const q = new URLSearchParams(search)
-  const parts = pathname
-    .split("/")
-    .filter(Boolean)
-    .map(decodeURIComponent)
+  const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent)
   const [a, b, c, d] = parts
   if (!a) {
     // Links from before weeks had addresses counted back from the day they
@@ -122,6 +98,7 @@ export function screenOf(pathname: string, search: string): Screen | null {
   }
   if (a === "vecka" && b && !c && parseWeek(b))
     return { kind: "hem", week: b === thisWeek() ? null : b }
+  if ((a === "om" || a === "ai") && !b) return { kind: a }
   if (a === "sok" && !b) return { kind: "sok", q: q.get("q") ?? "" }
   if (a === "trender" && !c)
     return b ? { kind: "trend", id: b } : { kind: "trender" }
@@ -213,18 +190,30 @@ function useNav() {
   return { nav, back, router }
 }
 
-/** Dela on a decision: Sök lives in the tabs. */
-function BarEnd({ s }: { s: Screen }) {
-  return s.kind === "arende" || s.kind === "omrostning" ? <Share s={s} /> : null
+/** Dela on a decision; Om on the three places, where nothing else is. */
+function BarEnd({ s, nav }: { s: Screen; nav: Nav }) {
+  if (s.kind === "arende" || s.kind === "omrostning") return <Share s={s} />
+  return parentOf(s) ? null : (
+    <Go
+      href="/om"
+      onOpen={() => nav.push({ kind: "om" })}
+      className="-mr-2 flex min-h-11 items-center px-2 text-subhead font-medium"
+    >
+      Om
+    </Go>
+  )
 }
 
 type Tab = "hem" | "trender" | "sok"
-const tabOf = (s: Screen): Tab =>
-  s.kind === "trender" || s.kind === "trend"
-    ? "trender"
-    : s.kind === "sok"
-      ? "sok"
-      : "hem"
+/** The place a screen belongs to; Om and AI-app stand outside all three. */
+const tabOf = (s: Screen): Tab | null =>
+  s.kind === "om" || s.kind === "ai"
+    ? null
+    : s.kind === "trender" || s.kind === "trend"
+      ? "trender"
+      : s.kind === "sok"
+        ? "sok"
+        : "hem"
 const TABS: { tab: Tab; label: string; Icon: typeof HouseIcon; to: Screen }[] =
   [
     {
@@ -251,11 +240,11 @@ function TabBar({ s, nav }: { s: Screen; nav: Nav }) {
       className="flex shrink-0 border-t border-foreground bg-background pb-[env(safe-area-inset-bottom)]"
     >
       {TABS.map(({ tab, label, Icon, to }) => (
-        <button
+        <Go
           key={tab}
-          type="button"
+          href={hrefOf(to)}
           aria-current={current === tab ? "page" : undefined}
-          onClick={() =>
+          onOpen={() =>
             current === tab && s.kind === to.kind ? undefined : nav.push(to)
           }
           className="group relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-caption2 text-muted-foreground transition-colors aria-[current=page]:text-foreground"
@@ -266,7 +255,7 @@ function TabBar({ s, nav }: { s: Screen; nav: Nav }) {
           />
           <Icon className="size-[22px] transition-transform duration-150 group-active:scale-90" />
           {label}
-        </button>
+        </Go>
       ))}
     </nav>
   )
@@ -293,6 +282,7 @@ export function V2Shell() {
   useEffect(() => {
     if (s?.kind === "hem") remembered.week = s.week
   }, [s])
+  usePageTitle(s)
   const wide = useWide()
   if (!s) return <NotFound />
   return wide ? <Wide s={s} nav={nav} /> : <V2Frame s={s} />
@@ -309,7 +299,7 @@ export function V2Frame({ s }: { s: Screen }) {
         back={parent ? BACK[parent.kind] : undefined}
         onBack={() => back(parent)}
         trail={trailOf(s)}
-        end={<BarEnd s={s} />}
+        end={<BarEnd s={s} nav={nav} />}
       />
       <LayerBody key={key} direction={slide()} name="v2-layer">
         <ScreenView s={s} nav={nav} />
@@ -327,6 +317,9 @@ const today = () =>
     year: "numeric",
     timeZone: "Europe/Stockholm",
   }).format(new Date())
+
+const MASTHEAD_LINK =
+  "flex min-h-9 items-center gap-1.5 border-b-2 border-transparent text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
 
 /**
  * A wide screen: a masthead, the week down the left like a front page's
@@ -370,15 +363,26 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
           </p>
           <nav className="ml-auto flex items-center gap-5 pb-0.5 text-subhead font-medium">
             {TABS.map(({ tab: t, label, Icon, to }) => (
-              <button
+              <Go
                 key={t}
-                type="button"
+                href={hrefOf(to)}
                 aria-current={tab === t ? "page" : undefined}
-                onClick={() => nav.push(to)}
-                className="flex min-h-9 items-center gap-1.5 border-b-2 border-transparent text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+                onOpen={() => nav.push(to)}
+                className={MASTHEAD_LINK}
               >
                 <Icon className="size-4" /> {label}
-              </button>
+              </Go>
+            ))}
+            {(["ai", "om"] as const).map((kind) => (
+              <Go
+                key={kind}
+                href={hrefOf({ kind })}
+                aria-current={s.kind === kind ? "page" : undefined}
+                onOpen={() => nav.push({ kind })}
+                className={MASTHEAD_LINK}
+              >
+                {LAYER[kind]}
+              </Go>
             ))}
           </nav>
         </div>
@@ -413,15 +417,11 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
                 onBack={() => back(up)}
                 trail={trailOf(s).slice(1)}
                 origin={LAYER[s.kind]}
-                end={<BarEnd s={s} />}
+                end={<BarEnd s={s} nav={nav} />}
               />
             </div>
           )}
-          <LayerBody
-            key={key}
-            direction={slide()}
-            name="v2-layer"
-          >
+          <LayerBody key={key} direction={slide()} name="v2-layer">
             <div className="mx-auto max-w-[720px] px-3">
               {s.kind === "hem" ? (
                 <HemLead week={s.week ?? thisWeek()} nav={nav} />

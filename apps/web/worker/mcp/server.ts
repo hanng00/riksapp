@@ -18,7 +18,8 @@ import type { AppContext } from "../env.ts"
 import { loadQuestions } from "../questions.ts"
 import { loadCase } from "../routes/cases.ts"
 import { feed } from "../routes/feed.ts"
-import { stockholmDay, v1 } from "../routes/v1.ts"
+import { stockholmDay } from "../clock.ts"
+import { v1 } from "../routes/v1.ts"
 import { UpstreamError } from "../upstream.ts"
 import {
   caseView,

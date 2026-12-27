@@ -2,22 +2,26 @@
  * A shared ärende link that previews as the vote, the way the hook brief has
  * it: the score first, one plain line, the parties on each side, then "Vad
  * hade du röstat?". The page gets og: tags, `/api/og/:dokId` draws the card
- * (`voteCard`), and the link opens that vote's page, where the poll waits.
+ * (`voteCard`), and the link opens that vote's page.
  */
 import { ImageResponse, type VNode } from "@cf-wasm/og"
 import { Hono } from "hono"
 import {
+  caseHead,
   shareLine,
   shortDay,
   voteCard,
   type CardSide,
+  type Case,
   type VoteCard,
 } from "@workspace/shared"
 import type { AppContext, AppEnv } from "../env.ts"
 import { TTL } from "../upstream.ts"
-import { loadCase } from "./cases.ts"
+import { appPage, notFoundPage, writePage } from "../page.ts"
+import { caseHtml } from "../text.ts"
+import { loadCase, loadRelated } from "./cases.ts"
 
-type Card = { title: string; text: string; vote: VoteCard | null }
+type Card = { title: string; text: string; vote: VoteCard | null; case: Case }
 
 /** The card for a case, kept a while in the edge cache: building a case is heavy. */
 async function cardOf(
@@ -26,7 +30,7 @@ async function cardOf(
   punkt?: string
 ): Promise<Card | null> {
   const key = new Request(
-    `https://card.riksapp/${encodeURIComponent(id)}?punkt=${encodeURIComponent(punkt ?? "")}`
+    `https://card-2.riksapp/${encodeURIComponent(id)}?punkt=${encodeURIComponent(punkt ?? "")}`
   )
   const hit = await caches.default.match(key)
   if (hit) return hit.json()
@@ -35,6 +39,7 @@ async function cardOf(
   const card: Card = {
     ...shareLine(found, punkt),
     vote: voteCard(found, punkt),
+    case: found,
   }
   c.executionCtx.waitUntil(
     caches.default.put(
@@ -47,68 +52,50 @@ async function cardOf(
   return card
 }
 
-const escape = (s: string) =>
-  s.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)
-
 /**
- * The app's page for /arende/…, with the case's og: tags in its head. When
- * the case cannot be read, the page as it is: the app shows the error.
+ * The app's page for /arende/…: the case's own title, its share card, and
+ * the case itself as text and as the data the app opens with. When the case
+ * cannot be read, the page as it is: the app shows the error.
  */
 export async function casePage(c: AppContext): Promise<Response> {
-  const url = new URL(c.req.url)
-  const page = await c.env.ASSETS.fetch(new Request(new URL("/", url)))
   const id = c.req.param("dokId")!
-  const punkt = c.req.param("punkt")
-  const card = await cardOf(c, id, punkt).catch((e: unknown) => {
-    console.warn("No share card for", id, e)
-    return null
-  })
-  if (!card || !page.ok) return page
+  let card: Card | null
+  try {
+    card = await cardOf(c, id, c.req.param("punkt"))
+  } catch (e) {
+    console.warn("No page for", id, e)
+    return appPage(c)
+  }
+  // Not a document we know, or one no committee has handled yet.
+  if (!card) return notFoundPage(c)
 
   const v = card.vote
+  const { origin } = new URL(c.req.url)
   const id64 = encodeURIComponent(id)
-  const at = v
-    ? `/arende/${id64}/punkt/${encodeURIComponent(v.punkt)}`
-    : `/arende/${id64}`
-  const pairs = [
-    ["og:type", "article"],
-    ["og:site_name", "Politikerkollen"],
-    [
-      "og:title",
-      v ? `${v.won.votes}–${v.lost.votes}. Vad hade du röstat?` : card.title,
-    ],
-    ["og:description", v ? `${v.line}. ${card.text}` : card.text],
-    ["og:url", url.origin + at],
-  ]
-  if (v)
-    pairs.push(
-      [
-        "og:image",
-        `${url.origin}/api/og/${id64}?punkt=${encodeURIComponent(v.punkt)}`,
-      ],
-      ["og:image:width", "1200"],
-      ["og:image:height", "630"]
-    )
-  const tags = pairs
-    .map(([k, val]) => `<meta property="${k}" content="${escape(val!)}">`)
-    .concat(
-      `<meta name="twitter:card" content="${v ? "summary_large_image" : "summary"}">`,
-      `<meta name="description" content="${escape(card.text)}">`
-    )
-    .join("")
-  const out = new HTMLRewriter()
-    // The app's own tags say "Politikerkollen"; this page's say the vote.
-    .on('meta[property^="og:"], meta[name="description"]', {
-      element: (e) => void e.remove(),
-    })
-    .on("title", {
-      element: (e) => void e.setInnerContent(`${card.title} · Politikerkollen`),
-    })
-    .on("head", { element: (e) => void e.append(tags, { html: true }) })
-    .transform(page)
-  const res = new Response(out.body, out)
-  res.headers.delete("ETag") // not the asset's bytes any more
-  return res
+  const related = await loadRelated(c, card.case.id).catch(() => [])
+  return writePage(c, {
+    ...caseHead(card.case),
+    // A vote's and the sources' pages repeat the ärende: it stands for them.
+    path: `/arende/${encodeURIComponent(card.case.id)}`,
+    html: caseHtml(card.case, related),
+    data: { id, case: card.case, related },
+    og: {
+      type: "article",
+      title: v
+        ? `${v.won.votes}–${v.lost.votes}. Vad hade du röstat?`
+        : card.title,
+      description: v ? `${v.line}. ${card.text}` : card.text,
+      // A shared link opens the vote itself.
+      url:
+        origin +
+        (v
+          ? `/arende/${id64}/punkt/${encodeURIComponent(v.punkt)}`
+          : `/arende/${id64}`),
+      image: v
+        ? `${origin}/api/og/${id64}?punkt=${encodeURIComponent(v.punkt)}`
+        : undefined,
+    },
+  })
 }
 
 /** satori's element shape, without JSX in the Worker. */

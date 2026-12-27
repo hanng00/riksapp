@@ -8,6 +8,7 @@ import "@workspace/ui/globals.css"
 import "@/motion.css"
 import { ApiError } from "@/lib/api"
 import { createAppRouter } from "@/app/router"
+import { seedPage } from "@/lib/seed"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
   },
 })
 
+seedPage(queryClient)
 const router = createAppRouter(queryClient)
 
 // Cloudflare Web Analytics: no cookies, no personal data, page views per

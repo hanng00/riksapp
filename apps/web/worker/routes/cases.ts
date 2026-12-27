@@ -10,12 +10,22 @@ import {
   agreementRows,
   caseSources,
   committeeName,
+  committeeOfId,
   handledIn,
   issueMotionIds,
+  relatedQueries,
   toCase,
   utskottOf,
 } from "@workspace/shared"
-import { partyLines, readDocuments, voteFacts } from "@workspace/store"
+import {
+  indexedText,
+  partyLines,
+  readDocuments,
+  relatedReports,
+  voteFacts,
+  type DecidedReport,
+} from "@workspace/store"
+import { stockholmDay } from "../clock.ts"
 import type { AppContext, AppEnv } from "../env.ts"
 import { debateAbout } from "../debates.ts"
 import { riksdagen } from "../riksdagen.ts"
@@ -32,6 +42,27 @@ cases.get("/:dokId", async (c) => {
   c.header("Cache-Control", `public, max-age=${TTL.minutes}`)
   return c.json(found)
 })
+
+/** Other decisions by the same committee on the same subject, best match first. */
+cases.get("/:dokId/related", async (c) => {
+  c.header("Cache-Control", `public, max-age=${TTL.hour}`)
+  return c.json(await loadRelated(c, c.req.param("dokId")))
+})
+
+export async function loadRelated(
+  c: AppContext,
+  id: string
+): Promise<DecidedReport[]> {
+  const utskott = committeeOfId(id)
+  if (!utskott) return []
+  const text = await indexedText(c.env.DB, id)
+  for (const fts of relatedQueries(text ?? "")) {
+    const report = { id, fts, utskott }
+    const found = await relatedReports(c.env.DB, report, stockholmDay(), 4)
+    if (found.length) return found
+  }
+  return []
+}
 
 /** The case for a dok_id, or null when no committee has handled it yet. */
 export async function loadCase(
@@ -84,9 +115,7 @@ export async function loadCase(
     committee: committeeName(report.dokument.organ),
     reportHtml,
     issueMotions: issueIds.flatMap((id) => issueDocs.get(id) ?? []),
-    today: new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "Europe/Stockholm",
-    }).format(new Date()),
+    today: stockholmDay(),
     baseline: agreementRows(
       lines.filter((l) => utskottOf(l.beteckning) === utskott)
     ),

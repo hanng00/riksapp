@@ -1,5 +1,5 @@
 /** Presentation facts about the Riksdag: parties, committees, votes, dates. */
-import { committeeName, type VoteChoice } from "@workspace/shared"
+import { committeeName, PARTY_NAMES, type VoteChoice } from "@workspace/shared"
 
 export interface PartyMeta {
   name: string
@@ -11,42 +11,42 @@ export interface PartyMeta {
 
 const PARTIES: Record<string, PartyMeta> = {
   V: {
-    name: "Vänsterpartiet",
+    name: PARTY_NAMES.V!,
     color: "var(--party-v)",
     ink: "var(--party-v-ink)",
   },
   S: {
-    name: "Socialdemokraterna",
+    name: PARTY_NAMES.S!,
     color: "var(--party-s)",
     ink: "var(--party-s-ink)",
   },
   MP: {
-    name: "Miljöpartiet",
+    name: PARTY_NAMES.MP!,
     color: "var(--party-mp)",
     ink: "var(--party-mp-ink)",
   },
   C: {
-    name: "Centerpartiet",
+    name: PARTY_NAMES.C!,
     color: "var(--party-c)",
     ink: "var(--party-c-ink)",
   },
   L: {
-    name: "Liberalerna",
+    name: PARTY_NAMES.L!,
     color: "var(--party-l)",
     ink: "var(--party-l-ink)",
   },
   KD: {
-    name: "Kristdemokraterna",
+    name: PARTY_NAMES.KD!,
     color: "var(--party-kd)",
     ink: "var(--party-kd-ink)",
   },
   M: {
-    name: "Moderaterna",
+    name: PARTY_NAMES.M!,
     color: "var(--party-m)",
     ink: "var(--party-m-ink)",
   },
   SD: {
-    name: "Sverigedemokraterna",
+    name: PARTY_NAMES.SD!,
     color: "var(--party-sd)",
     ink: "var(--party-sd-ink)",
   },
