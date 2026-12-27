@@ -455,7 +455,8 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
 
   const making = saving.kind === "making"
   return (
-    <div className="relative mx-auto h-full w-full max-w-[calc(100svh*9/16)] min-w-0 overflow-hidden bg-[#160620] text-white select-none">
+    // An unpublished script is nobody else's business: PostHog skips it.
+    <div className="ph-no-capture relative mx-auto h-full w-full max-w-[calc(100svh*9/16)] min-w-0 overflow-hidden bg-[#160620] text-white select-none">
       <canvas
         ref={canvas}
         width={W}
