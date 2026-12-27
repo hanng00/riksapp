@@ -57,6 +57,9 @@ importers:
       '@cf-wasm/og':
         specifier: 0.8.1
         version: 0.8.1(react@19.3.1)
+      '@fontsource-variable/schibsted-grotesk':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@modelcontextprotocol/server':
         specifier: 2.6.0
         version: 2.6.0
@@ -770,6 +773,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/schibsted-grotesk@6.0.0':
+    resolution: {integrity: sha512-T95wOvhqQ7mWtPRVwMGatXC+76OEEqo3iYUDdftXa/GTsUo85ybDHL5MtzfmKxnEyFtU076nkB+ZKFWp53zYUw==}
 
   '@hedgedoc/html-to-react@2.1.1':
     resolution: {integrity: sha512-jZQYG8XWi7CmhUo5F3YcnDjwlTIaY3PwuCSRgcP01CXEVHz8+dYKtHwaP7Fpu9qMRMoMQSWLgHXIKaGgbch/bA==}
@@ -4414,6 +4420,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/schibsted-grotesk@6.0.0': {}
 
   '@hedgedoc/html-to-react@2.1.1(react@19.3.1)':
     dependencies:

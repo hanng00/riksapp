@@ -61,7 +61,6 @@ const routeTree = rootRoute.addChildren(
     "om",
     "ai",
     "reel/$dokId/$punkt",
-    "reel/$dokId/$punkt/$steg",
     "$",
   ].map(child)
 )

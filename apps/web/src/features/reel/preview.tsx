@@ -21,27 +21,11 @@ import saved from "../../../test/fixtures/HE01SoU3.json"
 import { REEL, REEL_PATH } from "./model"
 import ReelTool from "./ReelTool"
 
-// The page can't have addresses of its own there, so the step is remembered.
-const KEY = "reel-step"
-const remembered = () => {
-  try {
-    return sessionStorage.getItem(KEY) ?? REEL_PATH
-  } catch {
-    return REEL_PATH
-  }
-}
-const history = createMemoryHistory({ initialEntries: [remembered()] })
-history.subscribe(({ location }) => {
-  try {
-    sessionStorage.setItem(KEY, location.pathname)
-  } catch {
-    // Storage is off: a reload starts from the draft.
-  }
-})
+const history = createMemoryHistory({ initialEntries: [REEL_PATH] })
 
 function Page() {
   return (
-    <div className="h-svh bg-background">
+    <div className="h-svh bg-[#160620]">
       <ReelTool />
     </div>
   )
@@ -51,7 +35,7 @@ const router = createRouter({
   history,
   routeTree: createRootRoute({
     component: Page,
-    // Every step is drawn by the page itself.
+    // The one screen is drawn by the page itself.
     notFoundComponent: () => null,
   }),
 })

@@ -2,100 +2,135 @@
  * The reporter's reel tool, a prototype on one real vote. Not linked from
  * anywhere in the app, and it asks search engines to stay away.
  *
- * /reel/$id/$punkt          Utkastet: the finished draft, playing
- * /reel/$id/$punkt/anpassa  Gör den till din: hook, script, film, sender
- * /reel/$id/$punkt/filma    Filma: the camera, with the script on screen
- * /reel/$id/$punkt/kolla    Kolla: what every claim rests on, then export
+ * The reel fills the screen and plays from the start. Under it, the guide
+ * holds one next thing to do, and the reel's moments with the one that is
+ * missing: the reporter. Tapping the picture tells what it rests on.
  */
-import { useEffect, useState, type ReactNode } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { useRouter, useRouterState } from "@tanstack/react-router"
 import {
-  ArrowRightIcon,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useRouterState } from "@tanstack/react-router"
+import {
   CheckIcon,
-  CopyIcon,
-  ListChecksIcon,
-  PencilIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleIcon,
+  PauseIcon,
   PlayIcon,
-  VideoIcon,
+  Volume2Icon,
+  VolumeXIcon,
+  XIcon,
 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
+import "@fontsource-variable/schibsted-grotesk/wght.css"
 
 import { NotFound } from "@/app/NotFound"
-import {
-  Fold,
-  Go,
-  LayerBar,
-  LayerBody,
-  LayerHeader,
-  Section,
-  Unfold,
-} from "@/components/system"
 import { caseQuery } from "@/features/v2/screens"
 
-import { FilmScreen } from "./FilmScreen"
-import { ReelFrame, type Film } from "./Frame"
+import { H, W, stageOf, type Stage } from "./dots"
+import {
+  dropClip,
+  openCamera,
+  pickedClip,
+  type Camera,
+  type Clip,
+} from "./film"
 import {
   claimsOf,
-  COLORS,
-  COMMENT,
   factsOf,
   FIRST_DRAFT,
-  HOOKS,
-  lengthOf,
+  hookOf,
   postText,
   REEL,
   REEL_PATH,
-  scenesOf,
   SCRIPTS,
   secondsToSay,
-  words,
+  shotIndex,
+  shotsOf,
+  speak,
+  TAKES,
+  takeOf,
   type Claim,
   type Draft,
   type Facts,
-  type HookId,
-  type Scene,
+  type Shot,
+  type ShotKind,
+  type TakeId,
 } from "./model"
-import { ReelPlayer } from "./Player"
+import { paint, REEL_FONT, type Reel } from "./paint"
+import { Show, type Range } from "./show"
 
-type Step = "utkast" | "anpassa" | "filma" | "kolla"
-const hrefOf = (s: Step) => (s === "utkast" ? REEL_PATH : `${REEL_PATH}/${s}`)
-const stepOf = (pathname: string): Step | null =>
-  (["utkast", "anpassa", "filma", "kolla"] as const).find(
-    (s) => hrefOf(s) === pathname.replace(/\/$/, "")
-  ) ?? null
+type Step = "take" | "script" | "film" | "review" | "name" | "done"
 
-const NAME: Record<Step, string> = {
-  utkast: "Utkastet",
-  anpassa: "Gör den till din",
-  filma: "Filma",
-  kolla: "Kolla källorna",
+const MOMENT: Record<ShotKind, string> = {
+  race: "Rösterna",
+  ask: "Frågan",
+  seats: "De fyra",
+  about: "Saken",
+  parties: "Partierna",
+  flip: "Utfallet",
+  comment: "Du",
+  end: "Slutet",
 }
-const PARENT: Record<Step, Step | null> = {
-  utkast: null,
-  anpassa: "utkast",
-  filma: "anpassa",
-  kolla: "anpassa",
-}
+
+/* ---------- What is remembered ---------- */
 
 // The words survive a reload (a phone drops tabs, and allowing the camera
 // can reload the page); the film does not. Gone when the tab is closed.
-const KEY = "reel-draft"
-function savedDraft(): Draft {
+const DRAFT = "reel-draft-2"
+// Who the reporter is stays on their phone, so they give it once.
+const SENDER = "reel-sender"
+const read = <T,>(store: () => Storage, key: string): Partial<T> => {
   try {
-    const d = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Draft | null
-    return d && d.hook in HOOKS ? { ...FIRST_DRAFT, ...d } : FIRST_DRAFT
+    return (JSON.parse(store().getItem(key) ?? "{}") ?? {}) as Partial<T>
   } catch {
-    return FIRST_DRAFT
+    return {}
+  }
+}
+const keep = (store: () => Storage, key: string, value: unknown) => {
+  try {
+    store().setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage is off: it lasts as long as the page does.
+  }
+}
+interface Saved {
+  draft: Draft
+  step: Step
+}
+function savedWork(): Saved {
+  const s = read<Saved>(() => sessionStorage, DRAFT)
+  const sender = read<Pick<Draft, "reporter" | "newsroom">>(
+    () => localStorage,
+    SENDER
+  )
+  const known = TAKES.some((t) => t.id === s.draft?.take)
+  return {
+    draft: { ...FIRST_DRAFT, ...sender, ...(known ? s.draft : {}) },
+    // The film is gone, so back to where it is made.
+    step: known && s.step && s.step !== "take" ? "script" : "take",
   }
 }
 
+/* ---------- The screen ---------- */
+
 export default function ReelTool() {
-  const pathname = useRouterState({ select: (r) => r.location.pathname })
-  const step = stepOf(pathname)
+  const path = useRouterState({ select: (r) => r.location.pathname })
+  return path.replace(/\/$/, "") === REEL_PATH ? <Loaded /> : <NotFound />
+}
+
+function Loaded() {
   useEffect(() => {
     document.title = "Reel om abortlagen, prototyp"
     const robots = document.createElement("meta")
@@ -104,564 +139,1177 @@ export default function ReelTool() {
     document.head.append(robots)
     return () => robots.remove()
   }, [])
-  return step ? <Tool step={step} /> : <NotFound />
-}
-
-function Tool({ step }: { step: Step }) {
-  const router = useRouter()
   const found = useQuery(caseQuery(REEL.dokId))
-  const [draft, setDraft] = useState(savedDraft)
-  const [film, setFilm] = useState<Film | null>(null)
-  const go = (s: Step) => router.history.push(hrefOf(s))
-  const change = (part: Partial<Draft>) => setDraft((d) => ({ ...d, ...part }))
+  const facts = useMemo(() => found.data && factsOf(found.data), [found.data])
+  const [stage, setStage] = useState<Stage | null>(null)
   useEffect(() => {
-    try {
-      sessionStorage.setItem(KEY, JSON.stringify(draft))
-    } catch {
-      // Storage is off: the draft lives as long as the page does.
+    if (!facts) return
+    let here = true
+    // The dots spell in the reel's own letters, so those come first.
+    void document.fonts
+      .load(`900 100px ${REEL_FONT}`)
+      .catch(() => null)
+      .then(() => here && setStage(stageOf(facts, REEL_FONT)))
+    return () => {
+      here = false
     }
-  }, [draft])
-
-  const parent = PARENT[step]
-  const facts = found.data && factsOf(found.data)
-  const screen = { draft, change, film, go, scenes: scenesOf(film?.seconds) }
+  }, [facts])
+  if (facts && stage) return <Tool facts={facts} stage={stage} />
   return (
-    <div className="mx-auto flex h-full w-full max-w-[560px] min-w-0 flex-col bg-background sm:border-x sm:border-hairline">
-      <LayerBar
-        origin="Reel, prototyp"
-        back={parent ? NAME[parent] : undefined}
-        onBack={() => parent && go(parent)}
-        trail={parent ? [NAME[step]] : []}
-        end={
-          parent && (
-            <span className="text-caption text-muted-foreground">
-              {NAME[step]}
-            </span>
-          )
-        }
-      />
-      <LayerBody key={step} direction={null} name="v2-layer">
-        {found.isPending ? (
-          <Note>Hämtar omröstningen …</Note>
-        ) : found.isError ? (
-          <Note>
-            Omröstningen gick inte att hämta. Ladda om sidan för att försöka
-            igen.
-          </Note>
-        ) : !facts ? (
-          <Note>
-            Riksdagens uppgifter om omröstningen har ändrats sedan utkastet
-            skrevs, så det visas inte.
-          </Note>
-        ) : step === "utkast" ? (
-          <DraftScreen {...screen} facts={facts} />
-        ) : step === "anpassa" ? (
-          <EditScreen {...screen} facts={facts} />
-        ) : step === "filma" ? (
-          <FilmScreen
-            script={draft.script}
-            onUse={(next) => {
-              if (film) URL.revokeObjectURL(film.url)
-              setFilm(next)
-              go("anpassa")
-            }}
-          />
-        ) : (
-          <CheckScreen {...screen} facts={facts} />
-        )}
-      </LayerBody>
-      {step !== "filma" && <StepBar step={step} go={go} />}
-    </div>
-  )
-}
-
-const Note = ({ children }: { children: ReactNode }) => (
-  <p className="p-5 text-subhead">{children}</p>
-)
-
-interface ScreenProps {
-  draft: Draft
-  change: (part: Partial<Draft>) => void
-  film: Film | null
-  facts: Facts
-  scenes: Scene[]
-  go: (s: Step) => void
-}
-
-/** The three steps, in order and always reachable, like the app's tab bar. */
-const STEPS = [
-  { step: "utkast", label: "1. Se utkastet", Icon: PlayIcon },
-  { step: "anpassa", label: "2. Gör den till din", Icon: PencilIcon },
-  { step: "kolla", label: "3. Kolla källorna", Icon: ListChecksIcon },
-] as const
-
-function StepBar({ step, go }: { step: Step; go: (s: Step) => void }) {
-  return (
-    <nav
-      aria-label="Stegen"
-      className="flex shrink-0 border-t border-foreground bg-background pb-[env(safe-area-inset-bottom)]"
-    >
-      {STEPS.map(({ step: s, label, Icon }) => (
-        <Go
-          key={s}
-          href={hrefOf(s)}
-          aria-current={s === step ? "page" : undefined}
-          onOpen={() => (s === step ? undefined : go(s))}
-          className="group relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-caption text-muted-foreground aria-[current=page]:text-foreground"
-        >
-          <span
-            aria-hidden
-            className="absolute inset-x-6 top-0 h-0.5 scale-x-0 bg-foreground group-aria-[current=page]:scale-x-100"
-          />
-          <Icon className="size-5" />
-          {label}
-        </Go>
-      ))}
-    </nav>
-  )
-}
-
-function Next({
-  onClick,
-  children,
-}: {
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <Button className="h-12 w-full text-base" onClick={onClick}>
-      {children} <ArrowRightIcon />
-    </Button>
-  )
-}
-
-/* ---------- 1. The draft ---------- */
-
-function DraftScreen({ draft, film, facts, scenes, go }: ScreenProps) {
-  return (
-    <div className="px-5 pt-4 pb-6">
-      <h1 className="font-heading text-title2 font-semibold text-balance">
-        Ditt utkast om abortlagen är klart
-      </h1>
-      <p className="mt-1 mb-4 text-subhead text-muted-foreground">
-        Omröstningen {facts.ja}–{facts.nej} den 25 november.
-        {!film && " Bara din kommentar saknas."}
-      </p>
-      <ReelPlayer
-        scenes={scenes}
-        draft={draft}
-        facts={facts}
-        film={film}
-        autoPlay
-      />
-      <div className="mt-4">
-        <Next onClick={() => go("anpassa")}>Gör den till din</Next>
-      </div>
-    </div>
-  )
-}
-
-/* ---------- 2. Make it yours ---------- */
-
-/** A still of the scene being changed, beside what changes it. */
-function Beside({
-  at,
-  children,
-  ...reel
-}: Pick<ScreenProps, "draft" | "facts" | "film" | "scenes"> & {
-  at: number
-  children: ReactNode
-}) {
-  return (
-    <div className="mt-3 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-4">
-      <div aria-hidden>
-        <ReelFrame t={at} {...reel} />
-      </div>
-      <div>{children}</div>
-    </div>
-  )
-}
-
-const FIELD = "h-11 rounded-sm border-foreground/50 text-body md:text-body"
-const AREA =
-  "mt-1 block w-full resize-none rounded-sm border border-foreground/50 bg-transparent p-3 text-body field-sizing-content"
-
-function EditScreen(p: ScreenProps) {
-  const { draft, change, film, scenes, go } = p
-  const start = (id: Scene["id"]) => scenes.find((s) => s.id === id)!.start
-  const hookWords = words(draft.hookText).length
-  const seconds = secondsToSay(draft.script)
-  return (
-    <div className="pb-6">
-      <LayerHeader
-        question="Fakta är låsta, orden är dina"
-        title="Gör reelen till din"
-      />
-      <Section title="Krok" note="de första 2 sekunderna">
-        <Beside {...p} at={1}>
-          <div role="radiogroup" aria-label="Välj krok">
-            {(Object.keys(HOOKS) as HookId[]).map((id) => (
-              <Choice
-                key={id}
-                name="hook"
-                checked={draft.hook === id}
-                onChange={() => change({ hook: id, hookText: HOOKS[id].text })}
-                label={HOOKS[id].label}
-                text={HOOKS[id].text}
-              />
-            ))}
-          </div>
-        </Beside>
-        <label className="mt-3 block text-footnote" htmlFor="reel-hook">
-          Ändra orden
-        </label>
-        <textarea
-          id="reel-hook"
-          rows={1}
-          maxLength={60}
-          value={draft.hookText}
-          onChange={(e) => change({ hookText: e.target.value })}
-          className={AREA}
-        />
-        {hookWords > 8 && (
-          <Hint>{hookWords} ord hinner få läsa på 2 sekunder. Sikta på 8.</Hint>
-        )}
-      </Section>
-
-      <Section title="Din kommentar" note={`${COMMENT.default} sekunder`}>
-        <Beside {...p} at={start("comment") + 0.1}>
-          <p className="text-footnote text-muted-foreground">
-            Förslag på manus
+    <div className="grid h-full place-items-center bg-[#220b2e] px-8 text-center text-white">
+      {found.isError || (found.data && !facts) ? (
+        <div>
+          <p>
+            {found.isError
+              ? "Omröstningen gick inte att hämta."
+              : "Uppgifterna om omröstningen har ändrats, så reelen stämmer inte längre."}
           </p>
-          <div role="radiogroup" aria-label="Välj manus">
-            {SCRIPTS.map((s) => (
-              <Choice
-                key={s.label}
-                name="script"
-                checked={draft.script === s.text}
-                onChange={() => change({ script: s.text })}
-                label={s.label}
-              />
-            ))}
-          </div>
-        </Beside>
-        <label className="mt-3 block text-footnote" htmlFor="reel-script">
-          Ditt manus, tar ungefär {seconds} sekunder att säga
-        </label>
-        <textarea
-          id="reel-script"
-          rows={3}
-          maxLength={240}
-          value={draft.script}
-          onChange={(e) => change({ script: e.target.value })}
-          className={AREA}
-        />
-        {seconds > COMMENT.max && (
-          <Hint>
-            Kommentaren får vara högst {COMMENT.max} sekunder. Korta texten.
-          </Hint>
-        )}
-        <Button
-          variant={film ? "outline" : "default"}
-          className="mt-3 h-12 w-full text-base"
-          disabled={!draft.script.trim()}
-          onClick={() => go("filma")}
-        >
-          <VideoIcon />
-          {film ? "Filma om" : "Filma med manuset på skärmen"}
-        </Button>
-      </Section>
-
-      <Section title="Avsändare" note="syns i kommentaren och på slutet">
-        <Beside {...p} at={start("next") + 1}>
-          <label className="text-footnote" htmlFor="reel-reporter">
-            Ditt namn
-          </label>
-          <Input
-            id="reel-reporter"
-            autoComplete="name"
-            maxLength={30}
-            value={draft.reporter}
-            onChange={(e) => change({ reporter: e.target.value })}
-            className={FIELD}
-          />
-          <label className="mt-3 block text-footnote" htmlFor="reel-newsroom">
-            Redaktion
-          </label>
-          <Input
-            id="reel-newsroom"
-            autoComplete="organization"
-            maxLength={30}
-            value={draft.newsroom}
-            onChange={(e) => change({ newsroom: e.target.value })}
-            className={FIELD}
-          />
-        </Beside>
-        <div className="mt-3 flex flex-wrap items-center gap-x-1">
-          <span className="mr-2 text-footnote">Färg</span>
-          {COLORS.map((c) => (
-            <label
-              key={c.value}
-              title={c.name}
-              className="grid size-11 cursor-pointer place-items-center"
-            >
-              <input
-                type="radio"
-                name="color"
-                aria-label={c.name}
-                checked={draft.color === c.value}
-                onChange={() => change({ color: c.value })}
-                className="peer sr-only"
-              />
-              <span
-                className="grid size-8 place-items-center rounded-full text-white outline-offset-2 outline-foreground peer-focus-visible:outline-2 [&_svg]:opacity-0 peer-checked:[&_svg]:opacity-100"
-                style={{ backgroundColor: c.value }}
-              >
-                <CheckIcon className="size-4" />
-              </span>
-            </label>
-          ))}
-        </div>
-        <p className="text-footnote text-muted-foreground">
-          Inga partifärger, så att ingen tror att ni tagit ställning.
-        </p>
-      </Section>
-
-      <div className="mt-8 px-5">
-        <Next onClick={() => go("kolla")}>Kolla källorna</Next>
-      </div>
-    </div>
-  )
-}
-
-const Hint = ({ children }: { children: ReactNode }) => (
-  <p role="status" className="mt-1.5 text-footnote font-medium text-vote-nej">
-    {children}
-  </p>
-)
-
-function Choice({
-  name,
-  checked,
-  onChange,
-  label,
-  text,
-}: {
-  name: string
-  checked: boolean
-  onChange: () => void
-  label: string
-  text?: string
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-hairline py-2 last:border-0">
-      <input
-        type="radio"
-        name={name}
-        checked={checked}
-        onChange={onChange}
-        className="size-5 shrink-0 accent-foreground"
-      />
-      <span className="min-w-0">
-        <span className={cn("block text-subhead", checked && "font-semibold")}>
-          {label}
-        </span>
-        {text && (
-          <span className="block text-footnote text-muted-foreground">
-            {text}
-          </span>
-        )}
-      </span>
-    </label>
-  )
-}
-
-/* ---------- 3. Check, then export ---------- */
-
-function CheckScreen({ draft, film, facts, scenes, go }: ScreenProps) {
-  const claims = claimsOf(draft, facts)
-  const own = claims.filter((c) => !c.source)
-  const [vouched, setVouched] = useState<string[]>([])
-  const left = own.filter((c) => !vouched.includes(c.text)).length
-  const missing = [
-    !film && { text: "Din kommentar är inte filmad", to: "filma" as const },
-    !(draft.reporter && draft.newsroom) && {
-      text: "Namn eller redaktion saknas",
-      to: "anpassa" as const,
-    },
-  ].filter((x) => x !== false)
-  return (
-    <div className="pb-8">
-      <LayerHeader
-        question="Innan du publicerar"
-        title={
-          left === 0
-            ? "Varje påstående har en källa"
-            : left === 1
-              ? "En mening är din egen"
-              : `${left} meningar är dina egna`
-        }
-      >
-        <p className="mt-2 text-subhead text-muted-foreground">
-          {left === 0
-            ? "Fäll ut för att se vad det står där."
-            : "Den har ingen källa hos oss. Läs den en gång till och godkänn."}
-        </p>
-      </LayerHeader>
-
-      <Section title="Det reelen säger">
-        <ol>
-          {claims.map((c) => (
-            <ClaimRow
-              key={`${c.scene}:${c.text}`}
-              claim={c}
-              scene={scenes.find((s) => s.id === c.scene)!}
-              vouched={vouched.includes(c.text)}
-              onVouch={() =>
-                setVouched((v) =>
-                  v.includes(c.text)
-                    ? v.filter((x) => x !== c.text)
-                    : [...v, c.text]
-                )
-              }
-            />
-          ))}
-        </ol>
-      </Section>
-
-      <Section title="Lätt att få fel">
-        <ul className="list-disc space-y-2 py-2 pl-5 text-subhead">
-          <li>
-            Omröstningen gällde inte abortlagen i sig, utan en uppmaning om att
-            förtydliga den.
-          </li>
-          <li>
-            Ett nej var ett nej till uppmaningen, inte till rätten till abort.
-          </li>
-          <li>
-            {facts.ja}–{facts.nej} är det officiella resultatet.{" "}
-            {facts.meant.ja}–{facts.meant.nej} är hur ledamöterna säger att de
-            avsåg att rösta.
-          </li>
-        </ul>
-      </Section>
-
-      <Section title="Reelen" note={`${Math.round(lengthOf(scenes))} sekunder`}>
-        <div className="pt-3">
-          <ReelPlayer scenes={scenes} draft={draft} facts={facts} film={film} />
-        </div>
-        {missing.map((m) => (
-          <Go
-            key={m.text}
-            href={hrefOf(m.to)}
-            onOpen={() => go(m.to)}
-            className="flex min-h-11 w-full items-center justify-between border-b border-hairline text-left text-subhead"
-          >
-            {m.text} <ArrowRightIcon className="size-4" />
-          </Go>
-        ))}
-      </Section>
-
-      <Section title="Exportera">
-        <p className="py-2 text-subhead">
-          Prototypen kan inte spara videon än. Tanken är att du här får en
-          stående MP4 i 1080 × 1920, klar för TikTok, Reels och Shorts.
-        </p>
-        <PostText text={postText(draft, facts)} />
-      </Section>
-    </div>
-  )
-}
-
-function ClaimRow({
-  claim: c,
-  scene,
-  vouched,
-  onVouch,
-}: {
-  claim: Claim
-  scene: Scene
-  vouched: boolean
-  onVouch: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <li className="border-b border-hairline py-3 last:border-0">
-      <p className="text-caption text-muted-foreground">{scene.label}</p>
-      <p className="mt-0.5 text-body font-medium">{c.text || "Tom text"}</p>
-      {c.source ? (
-        <>
-          <Fold
-            label={c.source.label}
-            open={open}
-            onToggle={() => setOpen(!open)}
-          />
-          {open && (
-            <Unfold className="pb-1 pl-6 text-subhead">
-              <p>{c.evidence}</p>
-              <a
-                className="mt-1 inline-flex min-h-11 items-center link"
-                href={c.source.href}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Öppna källan ↗
-              </a>
-            </Unfold>
+          {found.isError && (
+            <Button className="mt-4" onClick={() => found.refetch()}>
+              Försök igen
+            </Button>
           )}
-        </>
+        </div>
       ) : (
-        <>
-          {c.unknown!.length > 0 && (
-            <Hint>
-              {c.unknown!.join(", ")} finns inte i omröstningens siffror.
-            </Hint>
-          )}
-          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-subhead">
-            <input
-              type="checkbox"
-              checked={vouched}
-              onChange={onVouch}
-              className="size-5 accent-foreground"
-            />
-            Mina egna ord, jag har kollat dem
-          </label>
-        </>
+        <p>Räknar rösterna …</p>
       )}
-    </li>
+    </div>
   )
 }
 
-function PostText({ text }: { text: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
-  const copy = async () => {
+/** The part of the reel that shows what a step is about, and where to start. */
+function stretch(s: Step, shots: Shot[]): [Range | null, number] {
+  const { start, end } = shots.find((x) => x.kind === "comment")!
+  if (s === "script" || s === "name") return [{ start, end }, start]
+  if (s === "review")
+    return [{ start: start - 0.8, end: end + 1.8 }, start - 0.8]
+  return [null, 0]
+}
+
+type Saving =
+  | { kind: "no" }
+  | { kind: "making" }
+  | { kind: "failed" }
+  | { kind: "made"; file: File; mp4: boolean; saved: boolean | null }
+
+function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
+  const [first] = useState(savedWork)
+  const [draft, setDraft] = useState(first.draft)
+  const [step, setStep] = useState<Step>(first.step)
+  const [clip, setClip] = useState<Clip | null>(null)
+  const [alone, setAlone] = useState(false)
+  const [sheet, setSheet] = useState<ShotKind | "list" | null>(null)
+  // Someone who asked for less motion starts it themself.
+  const [playing, setPlaying] = useState(
+    () => !matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+  const [sound, setSound] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const [saving, setSaving] = useState<Saving>({ kind: "no" })
+  const [copied, setCopied] = useState(false)
+
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const show = useRef<Show | null>(null)
+  const strip = useRef<HTMLOListElement>(null)
+
+  const change = (part: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...part }))
+    // A finished file no longer says what the reel says.
+    setSaving({ kind: "no" })
+    if ("script" in part || "hooks" in part) setChecked(false)
+  }
+  useEffect(() => {
+    keep(() => sessionStorage, DRAFT, { draft, step })
+  }, [draft, step])
+
+  const reel = useMemo<Reel>(
+    () => ({ draft, facts, stage, shots: shotsOf(draft, clip?.seconds) }),
+    [draft, facts, stage, clip]
+  )
+  const { shots } = reel
+  const claims = useMemo(() => claimsOf(draft, facts), [draft, facts])
+  const own = claims.filter((c) => !c.source)
+
+  useLayoutEffect(() => {
+    const s = new Show(canvas.current!)
+    show.current = s
+    const fit = new ResizeObserver(() => s.fit())
+    fit.observe(canvas.current!)
+    return () => {
+      fit.disconnect()
+      s.destroy()
+    }
+  }, [])
+  useEffect(() => show.current!.load(reel, clip), [reel, clip])
+  useEffect(() => {
+    // The playhead runs through the moments without redrawing the page.
+    show.current!.onTick = (t) => {
+      if (step === "film") return
+      const at = shotIndex(shots, t)
+      shots.forEach((s, i) => {
+        const el = strip.current?.children[i] as HTMLElement | undefined
+        const k = (t - s.start) / (s.end - s.start)
+        el?.style.setProperty("--k", String(Math.min(1, Math.max(0, k))))
+        if (el) el.dataset.on = String(i === at)
+      })
+    }
+  }, [shots, step])
+
+  /** What the reel shows while the guide asks for each thing. */
+  const play = (s: Step, all: Shot[]) => {
+    show.current!.play(...stretch(s, all))
+    setPlaying(true)
+  }
+  const go = (s: Step, all = shots) => {
+    setSheet(null)
+    setStep(s)
+    if (s !== "film") play(s, all)
+  }
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+      show.current!.seek(4.2)
+    else show.current!.play(...stretch(first.step, shotsOf(first.draft)))
+  }, [first])
+
+  const toggle = () => {
+    if (playing) show.current!.pause()
+    else show.current!.play()
+    setPlaying(!playing)
+  }
+  const hear = (on: boolean) => {
+    setSound(on)
+    void show.current!.setSound(on)
+  }
+  const open = (kind: ShotKind | "list") => {
+    if (kind !== "list") {
+      const s = shots.find((x) => x.kind === kind)!
+      const inside = show.current!.t >= s.start && show.current!.t < s.end
+      show.current!.pause()
+      setPlaying(false)
+      if (!inside) show.current!.seek(s.start + (s.end - s.start) * 0.7)
+    }
+    setSheet(kind)
+  }
+  const close = () => {
+    setSheet(null)
+    play(step, shots)
+  }
+
+  /** Another thing to say, from the ones that are ready. */
+  const line = (by: number) => {
+    const at = SCRIPTS.findIndex((x) => x.text === draft.script)
+    const to = at < 0 ? 0 : (at + by + SCRIPTS.length) % SCRIPTS.length
+    const script = SCRIPTS[to]!.text
+    change({ script })
+    const all = shotsOf({ ...draft, script })
+    show.current!.load(
+      { ...reel, draft: { ...draft, script }, shots: all },
+      clip
+    )
+    play("script", all)
+  }
+
+  /* Swiping between the takes, with the next one already moving. */
+  const finger = useRef<{ x: number; dx: number } | null>(null)
+  const others = useMemo(
+    () =>
+      TAKES.map((t): Reel => {
+        const d = { ...draft, take: t.id }
+        return { draft: d, facts, stage, shots: shotsOf(d) }
+      }),
+    [draft, facts, stage]
+  )
+  const next = (by: number) => {
+    const at = TAKES.findIndex((t) => t.id === draft.take)
+    return (at + by + TAKES.length) % TAKES.length
+  }
+  const choose = (id: TakeId, from = 0) => {
+    const chosen = { ...draft, take: id }
+    change({ take: id })
+    show.current!.load({ ...reel, draft: chosen, shots: shotsOf(chosen) }, null)
+    show.current!.drag(null, 0)
+    show.current!.play(null, from)
+    setPlaying(true)
+  }
+  const down = (e: PointerEvent) => {
+    if (step === "film") return
+    finger.current = { x: e.clientX, dx: 0 }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const move = (e: PointerEvent) => {
+    const f = finger.current
+    if (!f || step !== "take" || sheet) return
+    f.dx = ((e.clientX - f.x) / canvas.current!.clientWidth) * W
+    if (Math.abs(f.dx) > 24)
+      show.current!.drag(others[next(f.dx < 0 ? 1 : -1)]!, f.dx)
+  }
+  const up = async () => {
+    const f = finger.current
+    finger.current = null
+    if (!f || step === "film") return
+    if (Math.abs(f.dx) <= 24) {
+      if (sheet) return close()
+      return open(shots[shotIndex(shots, show.current!.t)]!.kind)
+    }
+    const on = Math.abs(f.dx) > 170
+    await show.current!.settle(on)
+    if (on) choose(TAKES[next(f.dx < 0 ? 1 : -1)]!.id, 0.9)
+    else show.current!.drag(null, 0)
+  }
+
+  /* The film */
+  const [camera, setCamera] = useState<Camera | null>(null)
+  const [asking, setAsking] = useState<"no" | "yes" | "refused" | "unreadable">(
+    "no"
+  )
+  useEffect(() => () => camera?.close(), [camera])
+  const startCamera = async () => {
+    setAsking("yes")
     try {
-      await navigator.clipboard.writeText(text)
-      setState("copied")
-      setTimeout(() => setState("idle"), 1800)
+      const c = await openCamera()
+      setAsking("no")
+      setCamera(c)
+      setStep("film")
+      setPlaying(false)
+      show.current!.film(c)
     } catch {
-      setState("failed")
+      setAsking("refused")
     }
   }
+  const roll = useCallback((tick: (u: number) => void) => {
+    show.current!.onTick = tick
+    show.current!.roll()
+  }, [])
+  const stopCamera = () => {
+    show.current!.film(null)
+    setCamera(null)
+  }
+  const adopt = (c: Clip) => {
+    dropClip(clip)
+    setClip(c)
+    setAlone(false)
+    setSaving({ kind: "no" })
+    const all = shotsOf(draft, c.seconds)
+    show.current!.load({ ...reel, shots: all }, c)
+    // They pressed record a moment ago and want to hear how it went.
+    hear(true)
+    go("review", all)
+  }
+  const pick = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      adopt(await pickedClip(file))
+      setAsking("no")
+    } catch {
+      setAsking("unreadable")
+    }
+  }
+  const redo = () => {
+    dropClip(clip)
+    setClip(null)
+    void startCamera()
+  }
+
+  /* The file */
+  const make = async () => {
+    setSheet(null)
+    setSaving({ kind: "making" })
+    setSound(true)
+    try {
+      const { blob, mp4 } = await show.current!.save()
+      const end = blob.type.includes("mp4") ? "mp4" : "webm"
+      const file = new File([blob], `abortlagen-${draft.take}.${end}`, {
+        type: blob.type,
+      })
+      setSaving({ kind: "made", file, mp4, saved: null })
+    } catch {
+      setSaving({ kind: "failed" })
+    }
+    play("done", shots)
+  }
+  const store = async () => {
+    if (saving.kind === "made")
+      setSaving({ ...saving, saved: await saveFile(saving.file) })
+  }
+
+  const tasks = [
+    { label: "Välj variant", done: step !== "take", to: "take" as Step },
+    {
+      label: "Säg din kommentar",
+      done: !!clip || alone,
+      to: "script" as Step,
+    },
+    {
+      label: "Namn och redaktion",
+      done: step === "done",
+      to: "name" as Step,
+    },
+    {
+      label: "Spara videon",
+      done: saving.kind === "made" && !!saving.saved,
+      to: "done" as Step,
+    },
+  ]
+  const filled = OURS.length + tasks.filter((t) => t.done).length
+  const all = OURS.length + tasks.length
+
+  const making = saving.kind === "making"
+  return (
+    <div className="relative mx-auto h-full w-full max-w-[calc(100svh*9/16)] min-w-0 overflow-hidden bg-[#160620] text-white select-none">
+      <canvas
+        ref={canvas}
+        width={W}
+        height={H}
+        role="img"
+        aria-label={`Reelen: ${hookOf(draft)}`}
+        className={cn(
+          "block aspect-9/16 w-full transition-transform duration-300 motion-reduce:transition-none",
+          // The panel is taller here: keep the words in sight above it.
+          step === "script" && "-translate-y-[6.5%]",
+          step === "take" ? "touch-pan-y" : "touch-manipulation"
+        )}
+        onPointerDown={making ? undefined : down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={() => {
+          finger.current = null
+          show.current!.drag(null, 0)
+        }}
+      />
+
+      {step === "film" && camera ? (
+        <Filming
+          camera={camera}
+          script={draft.script}
+          onRoll={roll}
+          onDone={(c) => {
+            stopCamera()
+            adopt(c)
+          }}
+          onFailed={() => {
+            stopCamera()
+            setAsking("refused")
+            go("script")
+          }}
+          onLeave={() => {
+            stopCamera()
+            go("script")
+          }}
+        />
+      ) : (
+        <>
+          <div className="absolute inset-x-0 top-0 flex items-center gap-2 p-2">
+            <button
+              type="button"
+              disabled={making}
+              onClick={() => open("list")}
+              className="flex h-11 min-w-0 flex-1 items-center gap-3 bg-[#160620] px-3 text-left text-footnote font-semibold"
+            >
+              <span className="flex flex-1 gap-1" aria-hidden>
+                {Array.from({ length: all }, (_, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      "h-1.5 flex-1",
+                      i < filled ? "bg-[#ff7026]" : "bg-white/25"
+                    )}
+                  />
+                ))}
+              </span>
+              {filled} av {all} klart
+            </button>
+            <Round
+              label={sound ? "Stäng av ljudet" : "Sätt på ljudet"}
+              disabled={making}
+              onClick={() => hear(!sound)}
+            >
+              {sound ? <Volume2Icon /> : <VolumeXIcon />}
+            </Round>
+          </div>
+
+          <section
+            aria-label="Nästa steg"
+            className="absolute inset-x-0 bottom-0 max-h-[72%] overflow-y-auto overscroll-contain bg-[#160620] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
+            {sheet === "list" ? (
+              <List tasks={tasks} onClose={close} onGo={(s) => go(s)} />
+            ) : sheet ? (
+              <Moment
+                kind={sheet}
+                claims={claims.filter((c) => c.shot === sheet)}
+                draft={draft}
+                opening={shots[0]!.kind === sheet}
+                filmed={!!clip}
+                change={change}
+                onClose={close}
+              />
+            ) : making ? (
+              <div className="py-3 text-center" role="status">
+                <p className="text-title3 font-bold">Spelar in din reel</p>
+                <p className="mt-1 text-subhead text-white/75">
+                  Den spelas upp en gång och blir en fil. Lämna inte sidan.
+                </p>
+                <Playhead show={show} length={shots.at(-1)!.end} />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start gap-2">
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-label={playing ? "Pausa" : "Spela"}
+                    className="grid h-14 w-9 shrink-0 place-items-center [&_svg]:size-5 [&_svg]:fill-current"
+                  >
+                    {playing ? <PauseIcon /> : <PlayIcon />}
+                  </button>
+                  <Strip
+                    ref={strip}
+                    reel={reel}
+                    clip={clip}
+                    missing={!clip && !alone}
+                    onOpen={open}
+                  />
+                </div>
+                <div
+                  key={step}
+                  className="mt-3 animate-in duration-200 fade-in"
+                >
+                  {step === "take" && (
+                    <>
+                      <div className="flex items-center gap-1">
+                        <div className="min-w-0 flex-1" aria-live="polite">
+                          <Say title="Avgjort med en röst">
+                            {takeOf(draft.take).name}, {next(0) + 1} av{" "}
+                            {TAKES.length}. Svep för fler.
+                          </Say>
+                        </div>
+                        <Round
+                          label="Förra varianten"
+                          onClick={() => choose(TAKES[next(-1)]!.id)}
+                        >
+                          <ChevronLeftIcon />
+                        </Round>
+                        <Round
+                          label="Nästa variant"
+                          onClick={() => choose(TAKES[next(1)]!.id)}
+                        >
+                          <ChevronRightIcon />
+                        </Round>
+                      </div>
+                      <Next onClick={() => go("script")}>Ta den här</Next>
+                    </>
+                  )}
+                  {step === "script" && (
+                    <>
+                      <div className="flex items-center gap-1">
+                        <div className="min-w-0 flex-1" aria-live="polite">
+                          <Say title="Nu fattas bara du">”{draft.script}”</Say>
+                        </div>
+                        <Round label="Förra repliken" onClick={() => line(-1)}>
+                          <ChevronLeftIcon />
+                        </Round>
+                        <Round label="Nästa replik" onClick={() => line(1)}>
+                          <ChevronRightIcon />
+                        </Round>
+                      </div>
+                      {(asking === "refused" || asking === "unreadable") && (
+                        <p role="alert" className="mt-3 text-subhead">
+                          {asking === "refused"
+                            ? "Kameran gick inte att öppna. Tillåt kamera och mikrofon för sidan, eller välj en film du redan har."
+                            : "Filmen gick inte att läsa. Prova en annan."}
+                        </p>
+                      )}
+                      <Next disabled={asking === "yes"} onClick={startCamera}>
+                        {asking === "yes"
+                          ? "Tillåt kameran …"
+                          : `Filma dig, ${Math.round(secondsToSay(draft.script))} sekunder`}
+                      </Next>
+                      <div className="mt-1 flex justify-between">
+                        <Quiet onClick={() => open("comment")}>
+                          Ändra orden
+                        </Quiet>
+                        <label className="flex min-h-11 cursor-pointer items-center text-subhead underline underline-offset-4 focus-within:outline-2">
+                          Välj en film
+                          <input
+                            id="reel-film"
+                            type="file"
+                            accept="video/*"
+                            className="sr-only"
+                            onChange={(e) => pick(e.target.files?.[0])}
+                          />
+                        </label>
+                        <Quiet
+                          onClick={() => {
+                            setAlone(true)
+                            go("name")
+                          }}
+                        >
+                          Utan mig
+                        </Quiet>
+                      </div>
+                    </>
+                  )}
+                  {step === "review" && (
+                    <>
+                      <Say title="Så här blev du">
+                        Grafiken och texten följer det du säger.
+                      </Say>
+                      <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
+                        <Button
+                          variant="outline"
+                          className="h-14 rounded-sm border-white/50 bg-transparent text-base text-white hover:bg-white/10 hover:text-white"
+                          onClick={redo}
+                        >
+                          Ta om
+                        </Button>
+                        <Next
+                          flush
+                          onClick={() =>
+                            // Someone it already knows has nothing to fill in.
+                            go(
+                              draft.reporter && draft.newsroom ? "done" : "name"
+                            )
+                          }
+                        >
+                          Den tar vi
+                        </Next>
+                      </div>
+                    </>
+                  )}
+                  {step === "name" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        keep(() => localStorage, SENDER, {
+                          reporter: draft.reporter,
+                          newsroom: draft.newsroom,
+                        })
+                        go("done")
+                      }}
+                    >
+                      <Say title="Vem är du?">
+                        Syns i bild. Vi minns det till nästa gång.
+                      </Say>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <Field
+                          label="Ditt namn"
+                          autoComplete="name"
+                          value={draft.reporter}
+                          onChange={(reporter) => change({ reporter })}
+                        />
+                        <Field
+                          label="Redaktion"
+                          autoComplete="organization"
+                          value={draft.newsroom}
+                          onChange={(newsroom) => change({ newsroom })}
+                        />
+                      </div>
+                      <Next type="submit">
+                        {draft.reporter || draft.newsroom
+                          ? "Klart"
+                          : "Hoppa över"}
+                      </Next>
+                    </form>
+                  )}
+                  {step === "done" && (
+                    <Done
+                      saving={saving}
+                      own={own}
+                      checked={checked}
+                      setChecked={setChecked}
+                      onMake={make}
+                      onStore={store}
+                      copied={copied}
+                      onCopy={async () => {
+                        await navigator.clipboard
+                          .writeText(postText(draft, facts))
+                          .then(() => setCopied(true))
+                          .catch(() => setCopied(false))
+                      }}
+                      onSources={() => open("list")}
+                    />
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ---------- Pieces ---------- */
+
+const Say = ({ title, children }: { title: string; children: ReactNode }) => (
+  <>
+    <h1 className="text-title2 leading-tight font-bold">{title}</h1>
+    <p className="mt-1 text-subhead text-white/80">{children}</p>
+  </>
+)
+function Next({
+  flush,
+  ...props
+}: React.ComponentProps<typeof Button> & { flush?: boolean }) {
+  return (
+    <Button
+      {...props}
+      className={cn(
+        "h-14 w-full rounded-sm bg-[#ff7026] text-lg font-bold text-[#220b2e] hover:bg-[#ff8747]",
+        !flush && "mt-3"
+      )}
+    />
+  )
+}
+const Quiet = (p: { onClick: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    onClick={p.onClick}
+    className="min-h-11 text-subhead underline underline-offset-4"
+  >
+    {p.children}
+  </button>
+)
+const Round = (p: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}) => (
+  <button
+    type="button"
+    aria-label={p.label}
+    disabled={p.disabled}
+    onClick={p.onClick}
+    className="grid size-11 shrink-0 place-items-center bg-[#160620] [&_svg]:size-5"
+  >
+    {p.children}
+  </button>
+)
+const Field = (p: {
+  label: string
+  value: string
+  autoComplete: string
+  onChange: (v: string) => void
+}) => (
+  <label className="block text-footnote font-semibold">
+    {p.label}
+    <Input
+      value={p.value}
+      maxLength={28}
+      autoComplete={p.autoComplete}
+      onChange={(e) => p.onChange(e.target.value)}
+      className="mt-1 h-12 rounded-sm border-white/40 bg-white/10 text-base text-white"
+    />
+  </label>
+)
+
+/** The reel's moments, drawn from the reel itself. The empty one is theirs. */
+function Strip({
+  ref,
+  reel,
+  clip,
+  missing,
+  onOpen,
+}: {
+  ref: React.Ref<HTMLOListElement>
+  reel: Reel
+  clip: Clip | null
+  missing: boolean
+  onOpen: (kind: ShotKind) => void
+}) {
+  return (
+    <ol ref={ref} className="flex min-w-0 flex-1 gap-1.5">
+      {reel.shots.map((s) => {
+        const empty = s.kind === "comment" && missing
+        return (
+          <li key={s.kind} className="group min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => onOpen(s.kind)}
+              className="block w-full text-center"
+            >
+              <span
+                className={cn(
+                  "relative block h-14 overflow-hidden",
+                  empty && "border-2 border-dashed border-[#ff7026]"
+                )}
+              >
+                {empty ? (
+                  <span className="grid h-full place-items-center">
+                    <CircleIcon className="size-5 fill-[#ff7026] stroke-none motion-safe:animate-pulse" />
+                  </span>
+                ) : (
+                  <Still reel={reel} shot={s} clip={clip} />
+                )}
+                <span className="absolute inset-x-0 bottom-0 h-1 origin-left scale-x-[var(--k,0)] bg-[#ff7026]" />
+              </span>
+              <span className="mt-1 block truncate text-[11px] text-white/70 group-data-[on=true]:font-bold group-data-[on=true]:text-white">
+                {MOMENT[s.kind]}
+                <span className="sr-only">
+                  {empty ? ", fattas" : ", klar. Visa källan"}
+                </span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+function Still({
+  reel,
+  shot,
+  clip,
+}: {
+  reel: Reel
+  shot: Shot
+  clip: Clip | null
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const c = ref.current?.getContext("2d")
+      if (!c) return
+      c.setTransform(0.15, 0, 0, 0.15, 0, -60)
+      paint(
+        c,
+        clip
+          ? {
+              ...reel,
+              film: {
+                image: clip.video,
+                width: clip.video.videoWidth,
+                height: clip.video.videoHeight,
+              },
+            }
+          : reel,
+        shot.start + (shot.end - shot.start) * 0.8
+      )
+    }, 120)
+    return () => clearTimeout(id)
+  }, [reel, shot, clip])
+  return (
+    <canvas
+      ref={ref}
+      width={162}
+      height={160}
+      aria-hidden
+      className="block size-full object-cover"
+    />
+  )
+}
+
+/** What one moment says, what it rests on, and the words that are theirs. */
+function Moment({
+  kind,
+  claims,
+  draft,
+  opening,
+  filmed,
+  change,
+  onClose,
+}: {
+  kind: ShotKind
+  claims: Claim[]
+  draft: Draft
+  opening: boolean
+  filmed: boolean
+  change: (d: Partial<Draft>) => void
+  onClose: () => void
+}) {
+  const take = takeOf(draft.take)
   return (
     <>
-      <h3 className="mt-3 text-subhead font-semibold">Text till inlägget</h3>
-      <p className="mt-1 text-subhead whitespace-pre-line select-text">
-        {text}
-      </p>
-      <Button
-        variant="outline"
-        className="mt-4 h-12 w-full border-foreground text-base"
-        onClick={copy}
-      >
-        {state === "copied" ? <CheckIcon /> : <CopyIcon />}
-        {state === "copied" ? "Kopierad" : "Kopiera texten"}
-      </Button>
-      {state === "failed" && (
-        <Hint>
-          Det gick inte att kopiera. Markera texten och kopiera själv.
-        </Hint>
+      <SheetHead title={MOMENT[kind]} onClose={onClose} />
+      {opening && (
+        <Words
+          label="Kroken"
+          value={draft.hooks[draft.take] ?? take.hook.text}
+          max={60}
+          onChange={(v) =>
+            change({ hooks: { ...draft.hooks, [draft.take]: v } })
+          }
+        />
       )}
+      {kind === "comment" && (
+        <Words
+          label="Det du säger"
+          value={draft.script}
+          max={170}
+          onChange={(script) => change({ script })}
+        />
+      )}
+      {kind === "comment" && filmed && (
+        <p className="mt-2 text-footnote text-white/75">
+          Ändrar du orden efter att du filmat stämmer texten inte med det du
+          säger.
+        </p>
+      )}
+      <ul className="mt-2">
+        {claims.map((c) => (
+          <li
+            key={c.text}
+            className="border-t border-white/20 py-3 text-subhead"
+          >
+            <Basis claim={c} />
+          </li>
+        ))}
+      </ul>
+      <Next flush onClick={onClose}>
+        Klart
+      </Next>
     </>
   )
+}
+const SheetHead = (p: { title: string; onClose: () => void }) => (
+  <div className="flex items-center justify-between">
+    <h1 className="text-title2 font-bold">{p.title}</h1>
+    <button
+      type="button"
+      aria-label="Stäng"
+      onClick={p.onClose}
+      className="-mr-2 grid size-11 place-items-center"
+    >
+      <XIcon className="size-5" />
+    </button>
+  </div>
+)
+const Words = (p: {
+  label: string
+  value: string
+  max: number
+  onChange: (v: string) => void
+}) => (
+  <label className="mb-3 block text-footnote font-semibold">
+    {p.label}
+    <textarea
+      rows={p.max > 100 ? 3 : 2}
+      maxLength={p.max}
+      value={p.value}
+      onChange={(e) => p.onChange(e.target.value)}
+      className="mt-1 block w-full resize-none rounded-sm border border-white/40 bg-white/10 p-3 text-base font-normal"
+    />
+  </label>
+)
+const Basis = ({ claim: c }: { claim: Claim }) => (
+  <>
+    <p className="font-semibold">{c.text}</p>
+    {c.source ? (
+      <>
+        <p className="mt-1 text-white/75">{c.evidence}</p>
+        <a
+          href={c.source.href}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 inline-flex min-h-11 items-center underline underline-offset-4"
+        >
+          {c.source.label}
+        </a>
+      </>
+    ) : (
+      <p className="mt-1 text-[#ffb48a]">
+        Dina egna ord, så du behöver kolla dem själv.
+        {!!c.unknown?.length &&
+          ` ${c.unknown.join(", ")} finns inte i omröstningen.`}
+      </p>
+    )}
+  </>
+)
+
+/** Done before they came: most of the work, and it is worth seeing. */
+const OURS = [
+  "Alla 349 ledamöter räknade",
+  "Fyra rättade röster medräknade",
+  "Källa till varje påstående",
+  "Text till inlägget",
+]
+function List({
+  tasks,
+  onGo,
+  onClose,
+}: {
+  tasks: { label: string; done: boolean; to: Step }[]
+  onGo: (s: Step) => void
+  onClose: () => void
+}) {
+  const now = tasks.findIndex((t) => !t.done)
+  return (
+    <>
+      <SheetHead title="Din reel" onClose={onClose} />
+      <h2 className="mt-1 text-footnote text-white/70">Gjort åt dig</h2>
+      <ul className="mt-1">
+        {OURS.map((label) => (
+          <li
+            key={label}
+            className="flex min-h-9 items-center gap-3 text-subhead"
+          >
+            <CheckIcon className="size-5 text-[#ff7026]" /> {label}
+          </li>
+        ))}
+      </ul>
+      <h2 className="mt-3 text-footnote text-white/70">Ditt</h2>
+      <ol className="mt-1">
+        {tasks.map((t, i) => (
+          <li key={t.label}>
+            <button
+              type="button"
+              disabled={!t.done && i !== now}
+              onClick={() => onGo(t.to)}
+              className="flex min-h-11 w-full items-center gap-3 text-left text-body disabled:text-white/50"
+            >
+              {t.done ? (
+                <CheckIcon className="size-5 text-[#ff7026]" />
+              ) : (
+                <span
+                  className={cn(
+                    "m-0.5 size-4 rounded-full border-2",
+                    i === now ? "border-[#ff7026]" : "border-white/40"
+                  )}
+                />
+              )}
+              <span className={cn(i === now && "font-bold")}>{t.label}</span>
+              {i === now && (
+                <span className="ml-auto text-subhead font-bold text-[#ff7026]">
+                  Nu
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
+function Done(p: {
+  saving: Saving
+  own: Claim[]
+  checked: boolean
+  setChecked: (on: boolean) => void
+  onMake: () => void
+  onStore: () => void
+  copied: boolean
+  onCopy: () => void
+  onSources: () => void
+}) {
+  const { saving, own } = p
+  const made = saving.kind === "made" ? saving : null
+  return (
+    <>
+      <Say
+        title={made?.saved ? "Sparad. Dags att lägga ut." : "Din reel är klar"}
+      >
+        {made
+          ? made.mp4
+            ? "En MP4 i full storlek, 1080 × 1920."
+            : "Den här webbläsaren gör en filtyp som Instagram och TikTok kanske inte tar emot. Prova en annan webbläsare om det inte går."
+          : "Titta en gång till. Tryck på bilden om du vill se en källa."}
+      </Say>
+      {!!own.length && !made && (
+        <label className="mt-3 flex min-h-11 items-start gap-3 text-subhead">
+          <input
+            type="checkbox"
+            checked={p.checked}
+            onChange={(e) => p.setChecked(e.target.checked)}
+            className="mt-0.5 size-5 shrink-0 accent-[#ff7026]"
+          />
+          <span>
+            Jag har kollat det jag skrivit själv: ”
+            {own.map((c) => c.text).join("” och ”")}”
+          </span>
+        </label>
+      )}
+      {saving.kind === "failed" && (
+        <p role="alert" className="mt-3 text-subhead">
+          Videon blev inte klar. Håll sidan öppen och försök igen, eller prova i
+          Chrome.
+        </p>
+      )}
+      {made?.saved === false && (
+        <p role="alert" className="mt-3 text-subhead">
+          Videon sparades inte. Försök igen och godkänn att den sparas.
+        </p>
+      )}
+      {made ? (
+        <Next onClick={p.onStore}>
+          {made.saved ? "Spara igen" : "Spara i telefonen"}
+        </Next>
+      ) : (
+        <Next disabled={!!own.length && !p.checked} onClick={p.onMake}>
+          Gör videofilen
+        </Next>
+      )}
+      <div className="mt-1 text-center">
+        <Quiet onClick={p.onCopy}>
+          {p.copied ? "Texten är kopierad" : "Kopiera text till inlägget"}
+        </Quiet>
+      </div>
+    </>
+  )
+}
+
+function Playhead({
+  show,
+  length,
+}: {
+  show: React.RefObject<Show | null>
+  length: number
+}) {
+  const [k, setK] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setK((show.current?.t ?? 0) / length), 100)
+    return () => clearInterval(id)
+  }, [show, length])
+  return (
+    <div className="mt-4 h-1.5 bg-white/25">
+      <div
+        className="h-full origin-left bg-[#ff7026]"
+        style={{ transform: `scaleX(${k})` }}
+      />
+    </div>
+  )
+}
+
+/** On air: the words near the lens, and the reel already around them. */
+function Filming({
+  camera,
+  script,
+  onRoll,
+  onDone,
+  onFailed,
+  onLeave,
+}: {
+  camera: Camera
+  script: string
+  onRoll: (tick: (u: number) => void) => void
+  onDone: (c: Clip) => void
+  onFailed: () => void
+  onLeave: () => void
+}) {
+  const [left, setLeft] = useState<number | null>(null)
+  const [said, setSaid] = useState(-1)
+  const stop = useRef<(() => Promise<Clip>) | null>(null)
+  const words = useMemo(() => speak(script), [script])
+  const rolling = said >= 0
+  const now = useRef<HTMLSpanElement>(null)
+
+  const finish = useCallback(() => {
+    const end = stop.current
+    stop.current = null
+    end?.().then(onDone, onFailed)
+  }, [onDone, onFailed])
+  const roll = useCallback(() => {
+    stop.current = camera.record()
+    setSaid(0)
+    const long = secondsToSay(script) + 0.6
+    onRoll((u) => {
+      setSaid(
+        Math.max(
+          0,
+          words.findLastIndex((w) => u >= w.start)
+        )
+      )
+      if (u >= long) finish()
+    })
+  }, [camera, script, onRoll, words, finish])
+
+  useEffect(() => {
+    if (left === null) return
+    const id = setTimeout(() => {
+      if (left > 1) return setLeft(left - 1)
+      setLeft(null)
+      roll()
+    }, 800)
+    return () => clearTimeout(id)
+  }, [left, roll])
+  useEffect(() => now.current?.scrollIntoView({ block: "center" }), [said])
+
+  return (
+    <>
+      <div className="absolute inset-x-0 top-0 bg-[#160620]/80 px-4 pt-3 pb-4">
+        <p className="max-h-[7.5rem] overflow-hidden text-title2 leading-snug font-bold">
+          {words.map((w, i) => (
+            <span
+              key={i}
+              ref={i === said ? now : undefined}
+              className={cn(
+                rolling && (i <= said ? "text-[#ff7026]" : "text-white")
+              )}
+            >
+              {w.word}{" "}
+            </span>
+          ))}
+        </p>
+      </div>
+      {left !== null && (
+        <p
+          key={left}
+          aria-live="assertive"
+          className="pointer-events-none absolute inset-0 grid animate-in place-items-center text-[11rem] font-black duration-200 zoom-in-150"
+        >
+          {left}
+        </p>
+      )}
+      <div className="absolute inset-x-0 bottom-0 bg-[#160620] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
+        <button
+          type="button"
+          disabled={left !== null}
+          onClick={() => (rolling ? finish() : setLeft(3))}
+          aria-label={rolling ? "Stoppa" : "Spela in"}
+          className="mx-auto grid size-20 place-items-center rounded-full border-4 border-white"
+        >
+          <span
+            className={cn(
+              "bg-[#ff7026] transition-[width,height,border-radius] duration-200",
+              rolling ? "size-8 rounded-sm" : "size-15 rounded-full"
+            )}
+          />
+        </button>
+        <p className="mt-2 text-subhead">
+          {rolling
+            ? "Stannar själv när du läst klart"
+            : "Läs högt. Grafiken följer med."}
+        </p>
+        {!rolling && left === null && <Quiet onClick={onLeave}>Tillbaka</Quiet>}
+      </div>
+    </>
+  )
+}
+
+/* ---------- Saving to the phone ---------- */
+
+interface Downloads {
+  save: (f: { filename: string; data: Blob }) => Promise<unknown>
+}
+/** True once the file has left the page: shared, or in the downloads. */
+async function saveFile(file: File): Promise<boolean> {
+  // The prototype's own page isn't allowed to download without asking.
+  const host = (
+    window as { claude?: { use?: (n: string) => Promise<unknown> } }
+  ).claude
+  if (host?.use) {
+    const d = (await host
+      .use("downloads")
+      .catch(() => null)) as Downloads | null
+    if (!d) return false
+    return d.save({ filename: file.name, data: file }).then(
+      () => true,
+      () => false
+    )
+  }
+  if (
+    matchMedia("(pointer: coarse)").matches &&
+    navigator.canShare?.({ files: [file] })
+  )
+    return navigator.share({ files: [file] }).then(
+      () => true,
+      () => false
+    )
+  const a = document.createElement("a")
+  a.href = URL.createObjectURL(file)
+  a.download = file.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+  return true
 }

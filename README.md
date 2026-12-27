@@ -97,7 +97,9 @@ The Worker writes every page before the app takes over (`apps/web/worker/page.ts
 
 ### The reel tool (prototype)
 
-`/reel/HE01SoU3/2` is a prototype of a tool for reporters: a finished 20-second reel about one vote, which they make their own, film a comment for, and check against its sources. Nothing links to it, and it can't export a video yet. The template, the words and what each claim rests on are in `apps/web/src/features/reel/model.ts`; `Frame.tsx` draws any second of the reel from those and the time alone, so a video renderer can use the same scenes.
+`/reel/HE01SoU3/2` is a prototype of a tool for reporters: one vote as a reel of about 20 seconds, ready to play, which leads them through the parts only they can add (which take, their comment on film, their name) and makes a video file in the browser. Nothing links to it. It covers this one vote: the takes, the words and what each claim rests on are written by hand in `apps/web/src/features/reel/model.ts`, and the reel refuses to load if the vote's record no longer backs them.
+
+Every member is a dot. `dots.ts` says where all 349 are at any second, `paint.ts` draws a frame from the draft and the time alone, `sound.ts` synthesises the sound from the same shots, and `show.ts` plays it all on one clock and records it. Films stay in the browser; nothing is uploaded.
 
 To look at it without deploying, `pnpm --filter web preview:reel` builds it as static files in `apps/web/dist/reel-preview`, with the vote's data saved in the page. Filming needs https or localhost.
 
