@@ -9,6 +9,7 @@ import {
   protocolVotes,
   toCase,
   outcomeSentence,
+  dmPair,
   toDmQuestion,
   type VoteFacts,
 } from "./cases.ts"
@@ -228,6 +229,26 @@ test("toDmQuestion pairs a written question with its answer and the wait", () =>
   assert.match(
     q.answer!.text.at(-1)!,
     /Ärendet bereds för närvarande inom Regeringskansliet\./
+  )
+})
+
+test("dmPair names the minister who answered, not the one first asked", () => {
+  const q = status("HD11811")
+  const answered = q.intressent.find((p) => p.roll === "besvaradav")!
+  q.intressent = [
+    { ...answered, roll: "stalldtill", intressent_id: "x", namn: "Annan" },
+    ...q.intressent,
+  ]
+  assert.equal(dmPair(q).minister.id, answered.intressent_id)
+})
+
+test("toDmQuestion leaves out a stylesheet stored before the answer", () => {
+  const answer = status("HD12811")
+  const clean = toDmQuestion(status("HD11811"), answer, null).answer!.text
+  answer.dokument.text = `div.dok {max-width: 520px;}\nli.wdlist, p {\nfont-family:verdana;\n}\n${answer.dokument.text}`
+  assert.deepEqual(
+    toDmQuestion(status("HD11811"), answer, null).answer!.text,
+    clean
   )
 })
 

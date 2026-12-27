@@ -11,7 +11,7 @@ time; and Sök finds any report. Everything comes from
 ```
 apps/web            Vite + React + shadcn client, and the Worker that serves it
   src/              screens, components, TanStack Router + Query
-  worker/           Hono API under /api: live from Riksdagen (edge-cached) + R2 + D1
+  worker/           Hono API under /api and the MCP server at /mcp: live from Riksdagen (edge-cached) + R2 + D1
   cloudflare.config.ts
 apps/pipeline       nightly Workflows: Riksdagen's bulk zips → R2 and the D1 model; speech zip → debates
 packages/domain     pure rules and row types: votes, margins, rebels, search rows (no I/O)
@@ -88,6 +88,14 @@ Optional repository variable (not a secret): `CF_BEACON_TOKEN`, a [Cloudflare We
 ### Share cards
 
 `/arende/…` pages go through the Worker, which adds the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote, where the poll asks before it shows the result.
+
+### AI apps (MCP)
+
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: people add `https://politikerkollen.org/mcp` as a custom connector in Claude, ChatGPT or another AI app, with no sign-in, and can then ask about votes in their own words. It only reads, keeps nothing between requests, and answers from the same code as `/api`. The tools are in `apps/web/worker/mcp/server.ts`: `search`, `get_case`, `get_debate`, `get_questions` and `get_week`. To try it locally, with `pnpm dev` running:
+
+```bash
+curl http://localhost:5173/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"gårdsförsäljning"}}}'
+```
 
 ### Backfill
 

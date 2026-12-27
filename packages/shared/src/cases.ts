@@ -580,10 +580,15 @@ export function caseTimeline(c: {
 
 // ---- DMs -------------------------------------------------------------------
 
-/** Who asked whom: the pair a DM is about. */
+/**
+ * Who asked whom: the pair a DM is about. Another minister than the one
+ * asked may answer; the search index pairs on who answered, and so does this.
+ */
 export function dmPair(q: DocumentRows): { asker: Person; minister: Person } {
   const asker = byRole(q.intressent, "undertecknare", "fragestallare")[0]
-  const minister = byRole(q.intressent, "besvaradav", "stalldtill")[0]
+  const minister =
+    byRole(q.intressent, "besvaradav")[0] ??
+    byRole(q.intressent, "stalldtill")[0]
   return {
     asker: asker
       ? personOf(asker)
@@ -598,8 +603,15 @@ export function dmPair(q: DocumentRows): { asker: Person; minister: Person } {
   }
 }
 
+/**
+ * Answers from before 2024 were stored with their page's stylesheet first:
+ * "div.dok {max-width: 520px;} …". The rules at the start, and only there.
+ */
+const STYLES = /^(?:[^{}]{1,200}\{[^{}]*\}\s*)+/
+
 /** A short document's text, as the model keeps it: one paragraph a line. */
-const paragraphs = (text: string | null) => (text ? text.split("\n") : [])
+const paragraphs = (text: string | null) =>
+  text ? text.replace(STYLES, "").split("\n") : []
 
 /** The question's own words: what follows its "till <minister>" line. */
 function questionText(text: string | null) {

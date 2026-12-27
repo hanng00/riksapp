@@ -5,6 +5,12 @@ import { voteFacts, type IndexRow, type RostRow } from "@workspace/domain"
 import { documentRows, DocumentFile } from "@workspace/riksdagen"
 import { Case, FeedItem, V1Home, VoteDetail, weekOf } from "@workspace/shared"
 import { migrate, runBatched, writeDocument, writeVote } from "@workspace/store"
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client"
+import question from "../../../packages/riksdagen/src/fixtures/fr-HA111.json"
+import answer from "../../../packages/riksdagen/src/fixtures/frs-HA121.json"
 import sou24 from "../../../packages/riksdagen/src/fixtures/bet-hc01sou24.json"
 
 const get = (path: string) =>
@@ -276,5 +282,127 @@ describe("data health", () => {
     const res = await get("/api/health/data")
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, behind: [] })
+  })
+})
+
+describe("mcp", () => {
+  const withClient = async <T>(run: (c: Client) => Promise<T>): Promise<T> => {
+    const client = new Client({ name: "test", version: "1" })
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("https://riksapp.test/mcp"), {
+        fetch: (url, init) =>
+          exports.default.fetch(
+            new Request(url as string, init as RequestInit)
+          ),
+      })
+    )
+    try {
+      return await run(client)
+    } finally {
+      await client.close()
+    }
+  }
+  const call = (name: string, args: Record<string, unknown> = {}) =>
+    withClient(async (c) => {
+      const r = await c.callTool({ name, arguments: args })
+      const text = (r.content as { text: string }[])[0]!.text
+      return { isError: r.isError ?? false, text }
+    })
+  const data = async (name: string, args?: Record<string, unknown>) => {
+    const r = await call(name, args)
+    expect(r.isError, r.text).toBe(false)
+    return JSON.parse(r.text)
+  }
+
+  // An answer as the model holds those from before 2024: stylesheet first.
+  beforeAll(async () => {
+    for (const file of [question, answer]) {
+      const rows = documentRows(DocumentFile.parse(file).dokumentstatus)
+      await runBatched(env.DB, writeDocument(env.DB, rows, null))
+    }
+    await env.DB.prepare(
+      `UPDATE dokument SET text = 'div.dok {max-width: 520px;}' || char(10) ||
+         'li.wdlist, p {' || char(10) || 'font-family:verdana;' || char(10) || '}' ||
+         char(10) || text WHERE dok_id = 'HA121'`
+    ).run()
+  })
+
+  it("lists read-only tools", async () => {
+    const { tools } = await withClient((c) => c.listTools())
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "get_case",
+      "get_debate",
+      "get_questions",
+      "get_week",
+      "search",
+    ])
+    expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true)
+  })
+
+  it("answers a client that speaks the 2025 protocol", async () => {
+    const res = await exports.default.fetch("https://riksapp.test/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Origin: "https://ai.example",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "old", version: "1" },
+        },
+      }),
+    })
+    expect(res.status).toBe(200)
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*")
+    expect(await res.text()).toContain("politikerkollen")
+  })
+
+  it("searches, with a link to the page here, and keeps to one kind", async () => {
+    const found = await data("search", { query: "försäljning" })
+    expect(found).toMatchObject({
+      more: false,
+      hits: [{ id: "HC01SoU24", url: "https://riksapp.test/arende/HC01SoU24" }],
+    })
+    const bills = await data("search", { query: "försäljning", kind: "prop" })
+    expect(bills.hits).toEqual([])
+  })
+
+  it("opens an ärende with each party's votes", async () => {
+    const c = await data("get_case", { id: "HC01SoU24" })
+    expect(c.points[0]).toMatchObject({
+      url: "https://riksapp.test/arende/HC01SoU24/punkt/1",
+      totals: { Ja: 1, Nej: 2 },
+      parties: { S: { line: "Nej", Ja: 1, Nej: 2 } },
+    })
+    expect(c.points[1].votes).toBe("not loaded here yet")
+  })
+
+  it("reads a question with its answer, without the page's stylesheet", async () => {
+    const dm = await data("get_questions", { id: "HA111" })
+    expect(dm.asker).toBe("Rickard Nordin (C)")
+    expect(dm.questions[0].answer.text).toMatch(
+      /^Rickard Nordin har frågat mig/
+    )
+  })
+
+  it("tells the week with its results", async () => {
+    const w = await data("get_week", { week: "2025-17" })
+    expect(w).toMatchObject({
+      from: "2025-04-21",
+      url: "https://riksapp.test/vecka/2025-17",
+    })
+    expect(w.items.map((i: { id: string }) => i.id)).toContain("HC01SoU24")
+  })
+
+  it("says what to do about an id it does not know", async () => {
+    const r = await call("get_case", { id: "nope" })
+    expect(r).toMatchObject({ isError: true })
+    expect(r.text).toContain("Use search")
   })
 })

@@ -36,7 +36,7 @@ import { cases } from "./cases.ts"
 export const v1 = new Hono<AppEnv>()
 
 /** YYYY-MM-DD in Stockholm, the Riksdag's clock. */
-const stockholmDay = (d = new Date()) =>
+export const stockholmDay = (d = new Date()) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(d)
 const addDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000)
