@@ -11,8 +11,14 @@
  * So: find which side wanted to say yes to something, find the motions that
  * side would grant, and quote the first of their demands.
  */
-import { fullChamber, voteMargin, type DocumentRows } from "@workspace/domain"
+import {
+  fullChamber,
+  voteMargin,
+  type DocumentRows,
+  type VoteChoice,
+} from "@workspace/domain"
 
+import { readCorrections } from "./corrections.ts"
 import { reportParagraphs } from "./insights.ts"
 
 /** A motion a proposal grants or rejects: "2025/26:3590 … yrkande 12". */
@@ -239,38 +245,13 @@ export function issueMotionIds(
 
 /* ---------- How close it really was ---------- */
 
-type Choice = "Ja" | "Nej" | "Avstår" | "Frånvarande"
-
-/** "avsett att rösta nej men markerats ha röstat ja" → {meant: Nej, counted: Ja}. */
-export function wrongButton(
-  note: string
-): { who: string; meant: Choice; counted: Choice } | null {
-  const m = note.match(
-    /^(.+?) anmälde att (?:hon|han|hen) avsett att (.+?) men markerats (.+?)\.?$/
-  )
-  if (!m) return null
-  const choice = (s: string): Choice | null =>
-    /rösta ja|röstat ja/.test(s)
-      ? "Ja"
-      : /rösta nej|röstat nej/.test(s)
-        ? "Nej"
-        : /avst/.test(s)
-          ? "Avstår"
-          : /frånvarande/.test(s)
-            ? "Frånvarande"
-            : null
-  const meant = choice(m[2]!)
-  const counted = choice(m[3]!)
-  return meant && counted ? { who: m[1]!, meant, counted } : null
-}
-
 /**
- * The facts that make a close vote a story: the totals had everyone pressed
- * the button they meant, whether that would have flipped it, and whether
- * those away were more than the margin.
+ * The facts that make a close vote a story: the totals had everyone been
+ * counted as they meant, what that would have changed, and whether those
+ * away were more than the margin.
  */
 export function closeCall(p: {
-  totals: Partial<Record<Choice, number>>
+  totals: Partial<Record<VoteChoice, number>>
   notes: string[]
   winner: string | null
   byParty?: {
@@ -283,13 +264,15 @@ export function closeCall(p: {
 }) {
   const ja = p.totals.Ja ?? 0
   const nej = p.totals.Nej ?? 0
-  const wrong = p.notes.flatMap((n) => wrongButton(n) ?? [])
+  const { corrections: wrong, complete } = readCorrections(p.notes)
   const meant = { Ja: ja, Nej: nej }
   for (const w of wrong) {
     if (w.counted === "Ja" || w.counted === "Nej") meant[w.counted]--
     if (w.meant === "Ja" || w.meant === "Nej") meant[w.meant]++
   }
   const side = (a: number, b: number) => (a > b ? "Ja" : b > a ? "Nej" : "lika")
+  const was = side(ja, nej)
+  const would = side(meant.Ja, meant.Nej)
   const away = p.totals.Frånvarande ?? 0
   const parties = (p.byParty ?? []).map((b) => ({ parti: b.party, ...b }))
   // With everyone in their seat, absentees voting with their party: the
@@ -304,8 +287,21 @@ export function closeCall(p: {
     paired:
       !!full && away > 0 && Math.abs(full.Ja - full.Nej - (ja - nej)) <= 1,
     wrong,
-    meant,
-    /** Had everyone pressed what they meant, would the other side have won? */
-    flipped: wrong.length > 0 && side(meant.Ja, meant.Nej) !== side(ja, nej),
+    /** The totals as meant; null when a correction couldn't be read. */
+    meant: complete ? meant : null,
+    /**
+     * What the meant totals would have given. A tie is nobody's win: the
+     * chamber votes again at its next decision time (riksdagsordningen
+     * 11 kap. 12 §). Null: no correction to count, one that couldn't be
+     * read, or a vote that was itself a tie.
+     */
+    asMeant:
+      !wrong.length || !complete || was === "lika"
+        ? null
+        : would === "lika"
+          ? ("tie" as const)
+          : would === was
+            ? ("same" as const)
+            : ("other" as const),
   }
 }

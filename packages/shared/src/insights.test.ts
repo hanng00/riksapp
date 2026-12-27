@@ -117,6 +117,19 @@ test("whyLines: members who broke with their party, when that decided it", () =>
   )
 })
 
+test("whyLines: members recorded wrong did not break with their party", () => {
+  const recordedWrong = point({
+    byParty: [party("M", 50, 3), party("S", 0, 52)],
+    outcome: { coalition: ["S"], deciding: ["S"], abstentionDeciding: [] },
+    notes: [
+      "Tony Ring, Caroline Högström och Johan Hultberg (alla M) anmälde att de avsett att rösta ja men markerats ha röstat nej.",
+    ],
+  })
+  assert.ok(
+    !whyLines([recordedWrong], []).some((l) => /än sitt parti/.test(l.text))
+  )
+})
+
 test("whyLines: an unusual line-up, with its basis in the committee", () => {
   const baseline = [
     { scope: "JuU", a: "S", b: "SD", votes: 200, same: 60 },

@@ -11,6 +11,7 @@ import {
   winningSide,
   type AgreementRow,
 } from "@workspace/domain"
+import { readCorrections } from "./corrections.ts"
 import type { CasePoint } from "./schemas.ts"
 
 // ---- reservations' own words --------------------------------------------------
@@ -106,8 +107,14 @@ const andList = (xs: string[]) =>
 type Party = CasePoint["byParty"][number]
 const NO_PARTY = "-"
 
-/** Had every present member voted with their party, would the other side have won? */
-function deviationsDecided(byParty: Party[]): number {
+/**
+ * How many voted against their party, when following it would have made the
+ * other side win; else 0. Members who reported that they were recorded
+ * wrong didn't choose to break with it: they keep the vote they got.
+ */
+function deviationsDecided(byParty: Party[], notes: string[]): number {
+  const { corrections, complete } = readCorrections(notes)
+  if (!complete) return 0
   let ja = 0
   let nej = 0
   let followJa = 0
@@ -118,10 +125,14 @@ function deviationsDecided(byParty: Party[]): number {
     nej += p.Nej
     const line = p.party === NO_PARTY ? null : partyLine(p)
     if (line === "Ja" || line === "Nej") {
-      const present = p.Ja + p.Nej + p.Avstår
-      if (line === "Ja") followJa += present
-      else followNej += present
-      broke += present - p[line]
+      const mistaken = { Ja: 0, Nej: 0, Avstår: 0, Frånvarande: 0 }
+      for (const c of corrections)
+        if (c.party === p.party && c.counted !== line) mistaken[c.counted]++
+      const free =
+        p.Ja + p.Nej + p.Avstår - mistaken.Ja - mistaken.Nej - mistaken.Avstår
+      followJa += mistaken.Ja + (line === "Ja" ? free : 0)
+      followNej += mistaken.Nej + (line === "Nej" ? free : 0)
+      broke += free - p[line]
     } else {
       followJa += p.Ja
       followNej += p.Nej
@@ -212,7 +223,7 @@ export function whyLines(
             : `${andList(who)} lade ned sina röster. Hade något av partierna röstat med förlorarna hade utfallet blivit det motsatta.`,
       })
     }
-    const broke = deviationsDecided(p.byParty)
+    const broke = deviationsDecided(p.byParty, p.notes)
     if (broke)
       found.push({
         ...at,
