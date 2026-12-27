@@ -83,7 +83,7 @@ Optional repository variable (not a secret): `CF_BEACON_TOKEN`, a [Cloudflare We
 
 ### Is the data keeping up?
 
-`/api/health/data` answers 200 while the model holds every build of Riksdagen's files, and 503 with the files that are behind when one was rebuilt over 36 hours ago and the nightly load hasn't picked it up. Point any uptime monitor at it to hear when the load stalls. Hem shows the newest vote it has under its title.
+`/api/health/data` answers 200 while the model holds every build of Riksdagen's files, and 503 with the files that are behind when one was rebuilt over 36 hours ago and the nightly load hasn't picked it up. Point any uptime monitor at it to hear when the load stalls. Hem shows the newest vote it has at its end.
 
 ### Pages for search engines and shared links
 
