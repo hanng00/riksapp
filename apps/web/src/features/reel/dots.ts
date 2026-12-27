@@ -8,6 +8,15 @@ import type { Facts, Shot, ShotKind, Vote } from "./model"
 
 export const W = 1080
 export const H = 1920
+/**
+ * Where words can stand: inside the margins TikTok, Reels and Shorts lay
+ * their buttons and texts over. The apps only give numbers for ads, so this
+ * is the strictest of those: 288 px at the top, 672 at the bottom and 192
+ * on the right. Dots may run under the buttons; words may not.
+ */
+export const SAFE = { left: 60, right: 888, top: 240, bottom: 1248 }
+/** The middle of that, which is what the pictures are centred on. */
+export const CX = 474
 
 export type RGB = readonly [number, number, number]
 export interface Palette {
@@ -86,7 +95,7 @@ interface XY {
   y: number
 }
 
-const spiral = (n: number, step = 15.6): XY => {
+const spiral = (n: number, step = 14): XY => {
   const a = n * 2.39996
   return {
     x: Math.cos(a) * step * Math.sqrt(n),
@@ -94,21 +103,21 @@ const spiral = (n: number, step = 15.6): XY => {
   }
 }
 export const CLUSTERS: Record<string, XY & { side: "Ja" | "Nej" }> = {
-  S: { x: 340, y: 800, side: "Ja" },
-  V: { x: 340, y: 1050, side: "Ja" },
-  C: { x: 340, y: 1225, side: "Ja" },
-  MP: { x: 340, y: 1390, side: "Ja" },
-  M: { x: 740, y: 780, side: "Nej" },
-  SD: { x: 740, y: 1034, side: "Nej" },
-  KD: { x: 740, y: 1236, side: "Nej" },
-  L: { x: 740, y: 1390, side: "Nej" },
+  S: { x: 290, y: 690, side: "Ja" },
+  V: { x: 290, y: 910, side: "Ja" },
+  C: { x: 290, y: 1065, side: "Ja" },
+  MP: { x: 290, y: 1210, side: "Ja" },
+  M: { x: 620, y: 680, side: "Nej" },
+  SD: { x: 620, y: 905, side: "Nej" },
+  KD: { x: 620, y: 1085, side: "Nej" },
+  L: { x: 620, y: 1215, side: "Nej" },
 }
 /** Where the four stand before they go home: among the other side. */
 const ASTRAY: Record<string, XY> = {
-  "SD:Ja": { x: 500, y: 930 },
-  "V:Nej": { x: 590, y: 905 },
-  "MP:Nej": { x: 590, y: 1140 },
-  "MP:Avstår": { x: 540, y: 1300 },
+  "SD:Ja": { x: 440, y: 820 },
+  "V:Nej": { x: 505, y: 800 },
+  "MP:Nej": { x: 500, y: 1010 },
+  "MP:Avstår": { x: 455, y: 1140 },
 }
 
 /** Dots spread evenly over a drawn shape, read off a small canvas. */
@@ -191,11 +200,12 @@ export function stageOf(facts: Facts, font: string): Stage {
   chairs.sort((a, b) => b.angle - a.angle || b.r - a.r)
 
   const question = shape(n, (c) => {
-    c.font = `900 1060px ${font}`
+    c.font = `900 940px ${font}`
     c.textAlign = "center"
-    c.fillText("?", W / 2, 1530)
+    c.fillText("?", CX, 1440)
   })
   const person = shape(n, (c) => {
+    c.translate(CX - W / 2, 0)
     c.beginPath()
     c.ellipse(W / 2, 800, 172, 218, 0, 0, 7)
     c.fill()
@@ -279,9 +289,9 @@ function raceCamera(u: number) {
   const close = inOut(ramp(u, RACE.level - 0.35, 0.8))
   const back = out(ramp(u, RACE.hit, 0.7))
   // Close on the climb, wide when the towers stand level, then in on the gap.
-  const wide = lerp(2.3, 1.9, inOut(ramp(u, 0.2, 1.7)))
+  const wide = lerp(1.95, 1.8, inOut(ramp(u, 0.2, 1.7)))
   return {
-    z: lerp(lerp(wide, 2.3, close), 1.5, back),
+    z: lerp(lerp(wide, 1.95, close), 1.5, back),
     x: 540,
     y: lerp(top, TOP, close) + lerp(0, 150, back),
     sy: 1130,
@@ -315,7 +325,7 @@ const race: Formation = (i, u, { stage, palette }) => {
     return { ...f, r: 5, a: 0.25, c: palette.ink }
   const cam = raceCamera(u)
   const place = (p: XY) => ({
-    x: W / 2 + (p.x - cam.x) * cam.z,
+    x: CX + (p.x - cam.x) * cam.z,
     y: cam.sy + (p.y - cam.y) * cam.z,
   })
   const c = colorOf(me.side, palette)
@@ -372,18 +382,18 @@ const ask: Formation = (i, u, { stage, palette }) => {
   const k = spring(ramp(u, -0.35 + 0.35 * noise(i, 8), 0.9))
   const turn = Math.sin(u * 1.1 - 0.5) * 0.09
   const z = 1 + u * 0.05
-  const x = (q.x - 540) * z
-  const y = (q.y - 1130) * z
+  const x = (q.x - CX) * z
+  const y = (q.y - 1080) * z
   const wave = Math.sin(u * 5 - q.y / 90) * 7
   return {
     x: lerp(
       540 + (noise(i, 9) - 0.5) * 1900,
-      540 + x * Math.cos(turn) - y * Math.sin(turn) + wave,
+      CX + x * Math.cos(turn) - y * Math.sin(turn) + wave,
       k
     ),
     y: lerp(
-      1130 + (noise(i, 10) - 0.5) * 2400,
-      1130 + x * Math.sin(turn) + y * Math.cos(turn),
+      1080 + (noise(i, 10) - 0.5) * 2400,
+      1080 + x * Math.sin(turn) + y * Math.cos(turn),
       k
     ),
     r: 13 + 3 * Math.sin(u * 5 - q.y / 90),
@@ -430,8 +440,10 @@ const seats: Formation = (i, u, { stage, palette }) => {
   const k = 900 / Math.max(120, 900 + depth)
   const wrong = me.fix >= 0 && (me.fix <= at.j || back > 0)
   return {
-    x: W / 2 + x * k * zoom,
-    y: 1010 - (dh * Math.cos(tilt) + z * Math.sin(tilt)) * k * zoom,
+    x: CX + x * k * zoom,
+    y:
+      lerp(860, 1010, back) -
+      (dh * Math.cos(tilt) + z * Math.sin(tilt)) * k * zoom,
     r: 17 * k * zoom * (wrong ? 1.25 + 0.2 * Math.sin(u * 12) : 1),
     a: wrong ? 1 : colorAlpha(stage, i) * lerp(0.3, 0.9, back),
     c: colorOf(stage.facts.members[i]!.counted, palette),
@@ -461,14 +473,14 @@ export function flipCount(facts: Facts, u: number, at: number) {
 /** Where the tops of the two towers are on screen, for their numbers. */
 export function towerTops(kind: "race" | "flip", u: number) {
   if (kind === "flip") {
-    const z = 2.0 + 0.07 * u
-    return { ja: 540 - 128 * z, nej: 540 + 128 * z, y: 1060 - 40 * z, z }
+    const z = 1.8 + 0.05 * u
+    return { ja: CX - 128 * z, nej: CX + 128 * z, y: 1060 - 40 * z, z }
   }
   const cam = raceCamera(u)
   const top = Math.max(TOP, BASE - (climbed(u) / 10) * PITCH)
   return {
-    ja: 540 - 128 * cam.z,
-    nej: 540 + 128 * cam.z,
+    ja: CX - 128 * cam.z,
+    nej: CX + 128 * cam.z,
     y: cam.sy + (top - cam.y) * cam.z,
     z: cam.z,
   }
@@ -480,9 +492,9 @@ const crossing = (fix: number, u: number, at: number) =>
 const flip: Formation = (i, u, { stage, palette }) => {
   const m = stage.facts.members[i]!
   const me = stage.seat[i]!
-  const z = 2.0 + 0.07 * u
+  const z = 1.8 + 0.05 * u
   const place = (p: XY) => ({
-    x: W / 2 + (p.x - 540) * z,
+    x: CX + (p.x - 540) * z,
     y: 1060 + (p.y - TOP - 40) * z,
   })
   if (me.fix < 0) {
@@ -519,8 +531,8 @@ const parties: Formation = (i, u, { stage, palette }) => {
   const me = stage.seat[i]!
   const z = 1 + 0.012 * u
   const breathe = (p: XY): XY => ({
-    x: W / 2 + (p.x - W / 2) * z + Math.sin(u * 2.2 + p.y / 80) * 4,
-    y: 1050 + (p.y - 1050) * z + Math.cos(u * 1.9 + p.x / 90) * 4,
+    x: CX + (p.x - CX) * z + Math.sin(u * 2.2 + p.y / 80) * 4,
+    y: 950 + (p.y - 950) * z + Math.cos(u * 1.9 + p.x / 90) * 4,
   })
   if (me.fix >= 0) {
     const k = crossing(me.fix, u, PARTIES.home)
@@ -529,7 +541,7 @@ const parties: Formation = (i, u, { stage, palette }) => {
     return {
       x: lerp(a.x, b.x, k),
       y: lerp(a.y, b.y, k) - Math.sin(Math.PI * k) * 130,
-      r: lerp(19 + 3 * Math.sin(u * 8), 11.5, k) + 10 * Math.sin(Math.PI * k),
+      r: lerp(19 + 3 * Math.sin(u * 8), 10.4, k) + 10 * Math.sin(Math.PI * k),
       a: 1,
       c: mix(colorOf(m.counted, palette), colorOf(m.meant, palette), k),
     }
@@ -537,7 +549,7 @@ const parties: Formation = (i, u, { stage, palette }) => {
   const voted = m.counted === "Ja" || m.counted === "Nej"
   return {
     ...(voted ? breathe(me.party.to) : floating(i, u)),
-    r: voted ? 11.5 : 5,
+    r: voted ? 10.4 : 5,
     a: m.counted === "Avstår" ? 0.5 : voted ? 1 : 0.18,
     c: colorOf(m.counted, palette),
   }
@@ -547,17 +559,17 @@ const parties: Formation = (i, u, { stage, palette }) => {
  * Everyone inside one circle whose edge is blurred, until it is drawn sharp.
  * That is the question: not who gets in, but how clearly the line is drawn.
  */
-export const ABOUT = { x: 540, y: 1160, r: 275, sharp: 1.75 }
+export const ABOUT = { x: CX, y: 1235, r: 255, sharp: 1.75 }
 const about: Formation = (i, u, { palette }) => {
   const k = spring(ramp(u, ABOUT.sharp, 0.7))
   const ring = Math.sqrt((i + 0.5) / 349)
   const a = i * 2.39996 + u * lerp(0.35, 0.2, k)
-  const loose = ring * ABOUT.r * 1.12 + (noise(i, 12) - 0.5) * 190
-  const d = lerp(loose + Math.sin(u * 3 + i) * 18, ring * (ABOUT.r - 26), k)
+  const loose = ring * ABOUT.r * 1.12 + (noise(i, 12) - 0.5) * 165
+  const d = lerp(loose + Math.sin(u * 3 + i) * 18, ring * (ABOUT.r - 23), k)
   return {
     x: ABOUT.x + Math.cos(a) * d,
     y: ABOUT.y + Math.sin(a) * d,
-    r: lerp(5 + 8 * noise(i, 13), 10, k),
+    r: lerp(5 + 7 * noise(i, 13), 9.3, k),
     a: lerp(0.35 + 0.5 * noise(i, 21), 1, k),
     c: palette.onJa,
   }
@@ -614,9 +626,9 @@ const end: Formation = (i, u, { stage, palette }) => {
   const d = (1 - k) * (260 + 500 * noise(i, 17))
   const last = stage.seat[i]!.race.last
   return {
-    x: 540 + Math.cos(a) * d,
-    y: 470 + Math.sin(a) * d,
-    r: last ? lerp(12, 74 + 9 * Math.sin(u * 7), k) : lerp(12, 6, k),
+    x: CX + Math.cos(a) * d,
+    y: 370 + Math.sin(a) * d,
+    r: last ? lerp(12, 66 + 8 * Math.sin(u * 7), k) : lerp(12, 6, k),
     a: last ? 1 : 1 - ramp(k, 0.9, 0.1),
     c: last ? palette.ja : colorOf(stage.facts.members[i]!.counted, palette),
   }

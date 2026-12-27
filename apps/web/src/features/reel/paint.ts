@@ -16,10 +16,12 @@ import {
 import {
   ABOUT,
   CLUSTERS,
+  CX,
   FLIP,
   H,
   PARTIES,
   RACE,
+  SAFE,
   SEATS,
   W,
   chamberFocus,
@@ -97,8 +99,8 @@ type Ctx = CanvasRenderingContext2D
 /* ---------- Words ---------- */
 
 /** Text stays clear of the buttons and captions the apps lay on top. */
-const LEFT = 84
-const WIDTH = 880
+const LEFT = SAFE.left
+const WIDTH = SAFE.right - SAFE.left - 14
 
 const font = (c: Ctx, size: number, weight = 850) => {
   c.font = `${weight} ${size}px ${FONT}`
@@ -106,7 +108,7 @@ const font = (c: Ctx, size: number, weight = 850) => {
 }
 
 /** Breaks a sentence into the lines that fill a poster best. */
-export function poster(c: Ctx, text: string, max: number, tall = 430) {
+export function poster(c: Ctx, text: string, max: number, tall = 370) {
   const words = text.split(/\s+/).filter(Boolean)
   const width = (line: string[]) => {
     font(c, 100)
@@ -255,13 +257,7 @@ export function phrases(words: Spoken[]) {
   return all.filter((p) => p.length)
 }
 
-function captions(
-  c: Ctx,
-  words: Spoken[],
-  u: number,
-  p: Palette,
-  filmed: boolean
-) {
+function captions(c: Ctx, words: Spoken[], u: number, p: Palette) {
   const all = phrases(words)
   const now = all.findLast((x) => u >= x[0]!.start - 0.06)
   if (!now || u < now[0]!.start - 0.06 || u > words.at(-1)!.end + 0.5) return
@@ -273,10 +269,10 @@ function captions(
     (WIDTH / c.measureText(text).width) * 100
   )
   const pop = lerp(1.18, 1, spring(ramp(u, now[0]!.start - 0.06, 0.28)))
-  const ground = filmed ? PLUM : p.bg
-  const idle = filmed ? CREAM : p.ink
+  const ground = p.bg
+  const idle = p.ink
   c.save()
-  c.translate(LEFT + WIDTH / 2, 1240)
+  c.translate(LEFT + WIDTH / 2, 1205)
   c.scale(pop, pop)
   font(c, size)
   c.lineJoin = "round"
@@ -372,8 +368,8 @@ function words(
   const opening = at === 0
   // What it is about, for whoever scrolls in halfway.
   if (["race", "seats", "flip"].includes(shot.kind))
-    line(c, LOCKED.topic, LEFT, 212, {
-      size: 44,
+    line(c, LOCKED.topic, LEFT, 290, {
+      size: 42,
       color: p.ink,
       weight: 750,
       halo: p.bg,
@@ -383,14 +379,14 @@ function words(
       towers(c, "race", u, raceCount(u), p)
       if (opening)
         slam(c, hook, {
-          y: 250,
+          y: 320,
           u: u + 0.4,
           color: p.ink,
           gone: RACE.level + 0.1,
           halo: p.bg,
         })
       slam(c, ["En röst."], {
-        y: 270,
+        y: 325,
         u,
         at: RACE.hit + 0.08,
         color: p.ink,
@@ -399,7 +395,7 @@ function words(
       break
     }
     case "ask":
-      slam(c, hook, { y: 250, u: u + 0.4, color: p.ink })
+      slam(c, hook, { y: 320, u: u + 0.4, color: p.ink })
       break
     case "seats": {
       const f = chamberFocus(r.stage, u)
@@ -409,7 +405,7 @@ function words(
         ramp(u, k + (f.j ? 0.2 : -0.3), 0.15) *
         (1 - ramp(u, SEATS.wide - 0.05, 0.2))
       slam(c, hook, {
-        y: 250,
+        y: 320,
         u: u + 0.4,
         color: p.ink,
         gone: SEATS.wide - 0.05,
@@ -425,15 +421,15 @@ function words(
         m.counted === "Avstår"
           ? "Räknad som avstår"
           : `Räknad som ${m.counted.toLowerCase()}`
-      line(c, m.party, 540, 1290, { ...label, size: 150, weight: 900 })
-      line(c, verb, 540, 1372, { ...label, size: 62 })
-      line(c, `Menade ${m.meant.toLowerCase()}`, 540, 1446, {
+      line(c, m.party, CX, 1090, { ...label, size: 140, weight: 900 })
+      line(c, verb, CX, 1165, { ...label, size: 62 })
+      line(c, `Menade ${m.meant.toLowerCase()}`, CX, 1235, {
         ...label,
         size: 62,
         weight: 850,
       })
       slam(c, "Vände det beslutet?", {
-        y: 250,
+        y: 320,
         u,
         at: SEATS.wide + 0.1,
         color: p.ink,
@@ -444,7 +440,7 @@ function words(
     case "flip": {
       towers(c, "flip", u, flipCount(facts, u, FLIP.at), p)
       slam(c, ["Nej.", "Samma utfall."], {
-        y: 250,
+        y: 320,
         u,
         at: FLIP.at + 1.35,
         color: p.ink,
@@ -453,28 +449,32 @@ function words(
     }
     case "about": {
       const y = slam(c, LOCKED.about, {
-        y: 235,
+        y: 285,
         u,
         at: 0.28,
         step: 0.2,
         color: p.onJa,
-        max: 140,
+        max: 118,
       })!
       const later = (s: number) => out(ramp(u, s, 0.3))
-      small(c, LOCKED.aboutNote, y + 62, {
-        size: 58,
+      small(c, LOCKED.aboutNote, y + 56, {
+        size: 54,
         color: p.onJa,
         weight: 750,
         alpha: later(1.3),
       })
-      small(c, LOCKED.law, 1508, { size: 40, color: p.onJa, alpha: later(2.1) })
+      small(c, LOCKED.law, y + 116, {
+        size: 40,
+        color: p.onJa,
+        alpha: later(2.1),
+      })
       break
     }
     case "parties": {
       const n = flipCount(facts, u, PARTIES.home)
       const fixing = u > PARTIES.home - 0.5
       slam(c, ["Så röstade partierna"], {
-        y: 290,
+        y: 275,
         u,
         at: 0.15,
         color: p.ink,
@@ -483,7 +483,7 @@ function words(
       })
       if (fixing)
         slam(c, ["Fyra röster blev fel"], {
-          y: 290,
+          y: 275,
           u,
           at: PARTIES.home - 0.45,
           color: p.ink,
@@ -491,7 +491,7 @@ function words(
           gone: PARTIES.home + 1.25,
         })
       slam(c, ["Samma utfall ändå"], {
-        y: 290,
+        y: 275,
         u,
         at: PARTIES.home + 1.5,
         color: p.ink,
@@ -499,15 +499,15 @@ function words(
       })
       const k = out(ramp(u, 0.35, 0.3))
       const count = {
-        size: 130,
+        size: 104,
         weight: 900,
         alpha: k,
         align: "center" as const,
       }
-      line(c, `Ja ${n.ja}`, 340, 575, { ...count, color: p.ja, size: 118 })
-      line(c, `Nej ${n.nej}`, 740, 575, { ...count, color: p.nej, size: 118 })
+      line(c, `Ja ${n.ja}`, 290, 510, { ...count, color: p.ja })
+      line(c, `Nej ${n.nej}`, 640, 510, { ...count, color: p.nej })
       for (const [party, at] of Object.entries(CLUSTERS))
-        line(c, party, at.side === "Ja" ? 112 : 948, at.y + 20, {
+        line(c, party, at.side === "Ja" ? 104 : 806, at.y + 20, {
           size: 58,
           color: p.ink,
           weight: 800,
@@ -517,38 +517,38 @@ function words(
       break
     }
     case "comment": {
-      if (!r.quiet) captions(c, spoken, u, p, !!r.film)
+      if (!r.quiet) captions(c, spoken, u, p)
       const k = out(ramp(u, 0.3, 0.35)) * (1 - ramp(u, long - 0.2, 0.2))
       const by = [draft.reporter.trim(), draft.newsroom.trim()].filter(Boolean)
       if (by[0])
-        line(c, by[0], LEFT, 270, {
+        line(c, by[0], LEFT, 318, {
           size: 58,
           weight: 850,
-          color: r.film ? CREAM : p.ink,
-          halo: r.film ? PLUM : p.bg,
+          color: p.ink,
+          halo: p.bg,
           alpha: k,
         })
       if (by[1])
-        line(c, by[1], LEFT, 332, {
+        line(c, by[1], LEFT, 376, {
           size: 44,
-          color: r.film ? CREAM : p.ink,
-          halo: r.film ? PLUM : p.bg,
+          color: p.ink,
+          halo: p.bg,
           alpha: k,
         })
       break
     }
     case "end": {
       const y = slam(c, LOCKED.end, {
-        y: 570,
+        y: 470,
         u,
         at: 0.3,
         step: 0.12,
         color: p.ink,
-        max: 215,
+        max: 185,
       })!
       const k = out(ramp(u, 0.75, 0.3))
-      const next = small(c, LOCKED.endNote, y + 80, {
-        size: 46,
+      const next = small(c, LOCKED.endNote, y + 66, {
+        size: 42,
         color: p.ink,
         weight: 700,
         alpha: k,
@@ -556,8 +556,8 @@ function words(
       small(
         c,
         `Källa: Riksdagen, 2026/27:SoU3${draft.newsroom.trim() ? `. ${draft.newsroom.trim()}` : ""}`,
-        next + 16,
-        { size: 38, color: p.ink, alpha: k * 0.8 }
+        next + 12,
+        { size: 36, color: p.ink, alpha: k * 0.8 }
       )
       break
     }
@@ -655,6 +655,14 @@ export function paint(c: Ctx, r: Reel, t: number) {
     c.fill()
   }
   c.globalAlpha = 1
+  // The towers sink into the ground where the apps write the post's text.
+  if (shot.kind === "race" || shot.kind === "flip") {
+    const g = c.createLinearGradient(0, 1380, 0, 1640)
+    g.addColorStop(0, css(palette.bg, 0))
+    g.addColorStop(1, css(palette.bg, 0.85 * (before ? ramp(u, 0, 0.5) : 1)))
+    c.fillStyle = g
+    c.fillRect(0, 1380, W, H - 1380)
+  }
   rings(c, r, at, u, dots, palette, last)
   words(c, r, at, u, palette, spoken)
 }

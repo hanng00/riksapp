@@ -101,6 +101,8 @@ The Worker writes every page before the app takes over (`apps/web/worker/page.ts
 
 Every member is a dot. `dots.ts` says where all 349 are at any second, `paint.ts` draws a frame from the draft and the time alone, `sound.ts` synthesises the sound from the same shots, and `show.ts` plays it all on one clock and records it. Films stay in the browser; nothing is uploaded.
 
+The preview is a phone with TikTok's, Reels' or Shorts' buttons on top (`AppOverlay.tsx`), which are never in the saved video. Words stay inside `SAFE` in `dots.ts`, the strictest of the margins the three apps give for ads.
+
 To look at it without deploying, `pnpm --filter web preview:reel` builds it as static files in `apps/web/dist/reel-preview`, with the vote's data saved in the page. Filming needs https or localhost.
 
 ### AI apps (MCP)

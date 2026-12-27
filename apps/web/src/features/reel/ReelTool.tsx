@@ -23,6 +23,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleIcon,
+  MaximizeIcon,
   PauseIcon,
   PlayIcon,
   Volume2Icon,
@@ -38,6 +39,7 @@ import "@fontsource-variable/schibsted-grotesk/wght.css"
 import { NotFound } from "@/app/NotFound"
 import { caseQuery } from "@/features/v2/screens"
 
+import { AppOverlay, APPS, type App } from "./AppOverlay"
 import { H, W, stageOf, type Stage } from "./dots"
 import {
   dropClip,
@@ -104,6 +106,12 @@ const keep = (store: () => Storage, key: string, value: unknown) => {
   } catch {
     // Storage is off: it lasts as long as the page does.
   }
+}
+// Where they post is the same from one reel to the next.
+const PLACE = "reel-app"
+const savedPlace = (): App | null => {
+  const { app } = read<{ app: App | null }>(() => localStorage, PLACE)
+  return app === null ? null : (APPS.find((a) => a.id === app)?.id ?? "tiktok")
 }
 interface Saved {
   draft: Draft
@@ -207,6 +215,8 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
   const [checked, setChecked] = useState(false)
   const [saving, setSaving] = useState<Saving>({ kind: "no" })
   const [copied, setCopied] = useState(false)
+  const [app, setApp] = useState<App | null>(savedPlace)
+  const [big, setBig] = useState(false)
 
   const canvas = useRef<HTMLCanvasElement>(null)
   const show = useRef<Show | null>(null)
@@ -310,7 +320,7 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
   }
 
   /* Swiping between the takes, with the next one already moving. */
-  const finger = useRef<{ x: number; dx: number } | null>(null)
+  const finger = useRef<{ x: number; dx: number; on: boolean } | null>(null)
   const others = useMemo(
     () =>
       TAKES.map((t): Reel => {
@@ -333,7 +343,11 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
   }
   const down = (e: PointerEvent) => {
     if (step === "film") return
-    finger.current = { x: e.clientX, dx: 0 }
+    finger.current = {
+      x: e.clientX,
+      dx: 0,
+      on: e.target === canvas.current,
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const move = (e: PointerEvent) => {
@@ -348,6 +362,8 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
     finger.current = null
     if (!f || step === "film") return
     if (Math.abs(f.dx) <= 24) {
+      if (big) return setBig(false)
+      if (!f.on) return
       if (sheet) return close()
       return open(shots[shotIndex(shots, show.current!.t)]!.kind)
     }
@@ -413,6 +429,7 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
   /* The file */
   const make = async () => {
     setSheet(null)
+    setBig(false)
     setSaving({ kind: "making" })
     setSound(true)
     try {
@@ -454,19 +471,52 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
   const all = OURS.length + tasks.length
 
   const making = saving.kind === "making"
+  const filming = step === "film" && !!camera
+  const whole = filming || big
   return (
     // An unpublished script is nobody else's business: PostHog skips it.
-    <div className="ph-no-capture relative mx-auto h-full w-full max-w-[calc(100svh*9/16)] min-w-0 overflow-hidden bg-[#160620] text-white select-none">
-      <canvas
-        ref={canvas}
-        width={W}
-        height={H}
-        role="img"
-        aria-label={`Reelen: ${hookOf(draft)}`}
+    <div className="ph-no-capture relative mx-auto flex h-full w-full max-w-[30rem] min-w-0 flex-col overflow-hidden bg-[#160620] text-white select-none">
+      {!whole && (
+        <div className="flex shrink-0 items-center gap-1 px-2 pt-1">
+          <div role="group" aria-label="Visa som i" className="flex flex-1">
+            {[...APPS, { id: null, name: "Ren" }].map((x) => (
+              <button
+                key={x.name}
+                type="button"
+                aria-pressed={app === x.id}
+                disabled={making}
+                onClick={() => {
+                  setApp(x.id)
+                  keep(() => localStorage, PLACE, { app: x.id })
+                }}
+                className="group h-11 flex-1 px-1 text-footnote font-semibold text-white/65 aria-pressed:text-white"
+              >
+                <span className="inline-block border-b-2 border-transparent py-1 group-aria-pressed:border-[#ff7026]">
+                  {x.name}
+                </span>
+              </button>
+            ))}
+          </div>
+          <Round
+            label={sound ? "Stäng av ljudet" : "Sätt på ljudet"}
+            disabled={making}
+            onClick={() => hear(!sound)}
+          >
+            {sound ? <Volume2Icon /> : <VolumeXIcon />}
+          </Round>
+          <Round
+            label="Visa i helskärm"
+            disabled={making}
+            onClick={() => setBig(true)}
+          >
+            <MaximizeIcon />
+          </Round>
+        </div>
+      )}
+      <div
         className={cn(
-          "block aspect-9/16 w-full transition-transform duration-300 motion-reduce:transition-none",
-          // The panel is taller here: keep the words in sight above it.
-          step === "script" && "-translate-y-[6.5%]",
+          "@container-size grid min-h-0 flex-1 place-items-center",
+          !whole && "my-2",
           step === "take" ? "touch-pan-y" : "touch-manipulation"
         )}
         onPointerDown={making ? undefined : down}
@@ -476,9 +526,45 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
           finger.current = null
           show.current!.drag(null, 0)
         }}
-      />
+      >
+        {/* The phone: as large as fits, and never under anything. */}
+        <div
+          className={cn(
+            "relative aspect-9/16 h-[min(100cqh,177.78cqw)] overflow-hidden",
+            !whole &&
+              "h-[min(100cqh-12px,177.78cqw-32px)] rounded-[22px] shadow-[0_0_0_4px_#05010a,0_0_0_6px_#5b4668]"
+          )}
+        >
+          <canvas
+            ref={canvas}
+            width={W}
+            height={H}
+            role="img"
+            aria-label={`Reelen: ${hookOf(draft)}`}
+            className="block size-full"
+          />
+          {app && !filming && !making && (
+            <AppOverlay
+              app={app}
+              account={draft.newsroom}
+              text={postText(draft, facts)}
+            />
+          )}
+        </div>
+      </div>
+      {big && (
+        <button
+          type="button"
+          autoFocus
+          aria-label="Stäng helskärm"
+          onClick={() => setBig(false)}
+          className="absolute top-2 left-2 grid size-11 place-items-center rounded-full bg-[#160620]/80"
+        >
+          <XIcon className="size-5" />
+        </button>
+      )}
 
-      {step === "film" && camera ? (
+      {filming && camera ? (
         <Filming
           camera={camera}
           script={draft.script}
@@ -499,38 +585,12 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
         />
       ) : (
         <>
-          <div className="absolute inset-x-0 top-0 flex items-center gap-2 p-2">
-            <button
-              type="button"
-              disabled={making}
-              onClick={() => open("list")}
-              className="flex h-11 min-w-0 flex-1 items-center gap-3 bg-[#160620] px-3 text-left text-footnote font-semibold"
-            >
-              <span className="flex flex-1 gap-1" aria-hidden>
-                {Array.from({ length: all }, (_, i) => (
-                  <span
-                    key={i}
-                    className={cn(
-                      "h-1.5 flex-1",
-                      i < filled ? "bg-[#ff7026]" : "bg-white/25"
-                    )}
-                  />
-                ))}
-              </span>
-              {filled} av {all} klart
-            </button>
-            <Round
-              label={sound ? "Stäng av ljudet" : "Sätt på ljudet"}
-              disabled={making}
-              onClick={() => hear(!sound)}
-            >
-              {sound ? <Volume2Icon /> : <VolumeXIcon />}
-            </Round>
-          </div>
-
           <section
             aria-label="Nästa steg"
-            className="absolute inset-x-0 bottom-0 max-h-[72%] overflow-y-auto overscroll-contain bg-[#160620] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className={cn(
+              "max-h-[62%] shrink-0 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]",
+              big && "hidden"
+            )}
           >
             {sheet === "list" ? (
               <List tasks={tasks} onClose={close} onGo={(s) => go(s)} />
@@ -554,12 +614,31 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
               </div>
             ) : (
               <>
-                <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => open("list")}
+                  className="-mb-1 flex h-9 w-full items-center gap-3 text-left text-footnote font-semibold"
+                >
+                  <span className="flex flex-1 gap-1" aria-hidden>
+                    {Array.from({ length: all }, (_, i) => (
+                      <span
+                        key={i}
+                        className={cn(
+                          "h-1.5 flex-1",
+                          i < filled ? "bg-[#ff7026]" : "bg-white/25"
+                        )}
+                      />
+                    ))}
+                  </span>
+                  {filled} av {all} klart
+                </button>
+                {/* On the shortest screens the phone needs the room more. */}
+                <div className="flex items-start gap-2 [@media(max-height:600px)]:hidden">
                   <button
                     type="button"
                     onClick={toggle}
                     aria-label={playing ? "Pausa" : "Spela"}
-                    className="grid h-14 w-9 shrink-0 place-items-center [&_svg]:size-5 [&_svg]:fill-current"
+                    className="grid h-11 w-9 shrink-0 place-items-center [&_svg]:size-5 [&_svg]:fill-current"
                   >
                     {playing ? <PauseIcon /> : <PlayIcon />}
                   </button>
@@ -573,7 +652,7 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
                 </div>
                 <div
                   key={step}
-                  className="mt-3 animate-in duration-200 fade-in"
+                  className="mt-2 animate-in duration-200 fade-in"
                 >
                   {step === "take" && (
                     <>
@@ -603,9 +682,9 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
                   {step === "script" && (
                     <>
                       <div className="flex items-center gap-1">
-                        <div className="min-w-0 flex-1" aria-live="polite">
-                          <Say title="Nu fattas bara du">”{draft.script}”</Say>
-                        </div>
+                        <h1 className="flex-1 text-title2 leading-tight font-bold">
+                          Nu fattas bara du
+                        </h1>
                         <Round label="Förra repliken" onClick={() => line(-1)}>
                           <ChevronLeftIcon />
                         </Round>
@@ -613,6 +692,12 @@ function Tool({ facts, stage }: { facts: Facts; stage: Stage }) {
                           <ChevronRightIcon />
                         </Round>
                       </div>
+                      <p
+                        aria-live="polite"
+                        className="-mt-1 text-subhead text-white/80"
+                      >
+                        ”{draft.script}”
+                      </p>
                       {(asking === "refused" || asking === "unreadable") && (
                         <p role="alert" className="mt-3 text-subhead">
                           {asking === "refused"
@@ -782,7 +867,7 @@ const Round = (p: {
     aria-label={p.label}
     disabled={p.disabled}
     onClick={p.onClick}
-    className="grid size-11 shrink-0 place-items-center bg-[#160620] [&_svg]:size-5"
+    className="grid size-11 shrink-0 place-items-center [&_svg]:size-5"
   >
     {p.children}
   </button>
@@ -832,7 +917,7 @@ function Strip({
             >
               <span
                 className={cn(
-                  "relative block h-14 overflow-hidden",
+                  "relative block h-11 overflow-hidden",
                   empty && "border-2 border-dashed border-[#ff7026]"
                 )}
               >
