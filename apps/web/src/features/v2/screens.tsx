@@ -18,7 +18,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import {
-  ArrowRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   BellIcon,
@@ -35,6 +34,7 @@ import {
 } from "lucide-react"
 import {
   Case,
+  caseAnswer,
   closeCall,
   type CasePoint,
   committeeName,
@@ -68,6 +68,7 @@ import {
   BarAction,
   ShowMore,
   Fold,
+  Go,
   LayerHeader,
   OpenItem,
   OpenList,
@@ -89,6 +90,8 @@ import {
 } from "@/lib/riksdag"
 
 import { Hemicycle } from "./Hemicycle"
+import { hrefOf } from "./address"
+import { Ai, Om } from "./about"
 import { Pulsen, Tidslinje } from "./trender"
 
 /* ---------- Data: the same endpoints the app uses ---------- */
@@ -104,9 +107,16 @@ async function get<T>(path: string, parse: (x: unknown) => T): Promise<T> {
   if (!res.ok) throw new Error(`Kunde inte hämta ${path} (${res.status}).`)
   return parse(await res.json())
 }
-const caseQuery = (id: string) => ({
+export const caseQuery = (id: string) => ({
   queryKey: ["flow", "case", id],
   queryFn: () => get(`/cases/${id}`, (x) => Case.parse(x)),
+  staleTime: Infinity,
+})
+
+export type RelatedCase = { id: string; title: string; done: string }
+const relatedQueryOf = (id: string) => ({
+  queryKey: ["flow", "related", id],
+  queryFn: () => get(`/cases/${id}/related`, (x) => x as RelatedCase[]),
   staleTime: Infinity,
 })
 
@@ -129,6 +139,8 @@ export type Screen =
   | { kind: "sok"; q?: string }
   | { kind: "trender" }
   | { kind: "trend"; id: string }
+  | { kind: "om" }
+  | { kind: "ai" }
 
 export const LAYER: Record<Screen["kind"], string> = {
   hem: "Hem",
@@ -139,6 +151,8 @@ export const LAYER: Record<Screen["kind"], string> = {
   sok: "Sök",
   trender: "Trender",
   trend: "Trend",
+  om: "Om",
+  ai: "I din AI-app",
 }
 export const BACK: Record<Screen["kind"], string> = {
   hem: "Hem",
@@ -149,6 +163,8 @@ export const BACK: Record<Screen["kind"], string> = {
   sok: "Sökningen",
   trender: "Trender",
   trend: "Trenden",
+  om: "Om",
+  ai: "I din AI-app",
 }
 
 export type Nav = {
@@ -181,6 +197,8 @@ export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
         onOpen={(id) => nav.push({ kind: "arende", id })}
       />
     )
+  if (s.kind === "om") return <Om nav={nav} />
+  if (s.kind === "ai") return <Ai />
   return <Parti s={s} nav={nav} />
 }
 
@@ -482,9 +500,12 @@ function weekRows(w: Week) {
 /** The case a wide screen opens beside Hem: the week's lead, else its first. */
 export function HemLead({ week: key, nav }: { week: WeekKey; nav: Nav }) {
   const week = useWeek(key)
+  const before = useVotesBefore(key)
   if (week.isPending) return <Wait />
   if (week.isError) return <Oops error={week.error} />
   const { decided, contested } = weekRows(week.data)
+  if (!contested.length && key === thisWeek() && before)
+    return <HemLead week={before.week} nav={nav} />
   const id = contested[0]?.i.id ?? decided[0]?.id
   if (!id)
     return (
@@ -500,64 +521,26 @@ export const OpenCase = createContext<string | null>(null)
 /** OpenCase's value when the week's lead is open beside Hem (HemLead). */
 export const LEAD = "lead"
 
-function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
-  const week = useWeek(key)
+/** Decisions that went to a vote: the first in full, the rest in brief. */
+function Contested({
+  rows,
+  title,
+  nav,
+}: {
+  rows: ReturnType<typeof weekRows>["contested"]
+  title: string
+  nav: Nav
+}) {
   const openCase = use(OpenCase)
-  // Another week starts at its top, wherever the last one was read to.
-  const top0 = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    top0.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 })
-  }, [key])
-  const [quietOpen, setQuietOpen] = useState(false)
-  const [soonOpen, setSoonOpen] = useState(false)
-  if (week.isPending) return <Wait />
-  if (week.isError) return <Oops error={week.error} />
-  const h = week.data.home
-  const { decided, contested, quiet, awaiting } = weekRows(week.data)
-  const [top, ...rest] = contested
-  const soon = h.items
-    .filter((i) => i.scheduled)
-    .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
+  const [top, ...rest] = rows
   const open = (id: string) => nav.push({ kind: "arende", id })
-
   return (
-    <div
-      ref={top0}
-      className={cn(
-        "pb-12 transition-opacity duration-200",
-        week.isPlaceholderData && "opacity-50"
-      )}
-    >
-      <header className="px-5 pt-4">
-        <WeekPicker week={key} nav={nav} />
-        <h1 className="mt-3 font-heading text-title1 font-semibold text-balance">
-          Vad riksdagen beslutade
-        </h1>
-        <p className="mt-1 text-callout text-muted-foreground">
-          Se hur riksdagen röstade i veckan, och om du håller med.
-        </p>
-        <FollowedNews decided={decided} onOpen={open} />
-        <p className="mt-2 text-callout text-muted-foreground">
-          {h.signal.decided === 0
-            ? "Inga beslut den här veckan."
-            : awaiting.length
-              ? `${h.signal.decided} beslut. ${contested.length} gick till omröstning, ${quiet.length} var alla överens om, och för ${awaiting.length} har röstsiffrorna inte kommit än.`
-              : `${h.signal.decided} beslut. ${contested.length} gick till omröstning, resten var alla överens om.`}
-        </p>
-        {h.updated && (
-          <p className="mt-1 text-caption text-muted-foreground">
-            Omröstningar t.o.m. {shortDay(h.updated)} · hämtas varje natt
-          </p>
-        )}
-      </header>
-
+    <>
       {top && (
-        <Section
-          title="Veckans viktigaste"
-          note="Vårt urval: regeringens förslag först, sedan jämnast omröstning"
-        >
+        <Section title={title} note="Vårt urval">
           <OpenItem
             current={openCase === top.i.id || openCase === LEAD}
+            href={hrefOf({ kind: "arende", id: top.i.id })}
             onOpen={() => open(top.i.id)}
             action="Vem ville vad, och varför"
           >
@@ -584,6 +567,9 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
               <Sides {...sides(top.d!)} onParty={partyFrom(nav, top.c!)} />
             </div>
           </OpenItem>
+          <p className="mt-3 text-caption text-muted-foreground">
+            Regeringens förslag först, sedan jämnast omröstning.
+          </p>
         </Section>
       )}
 
@@ -593,6 +579,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
             <OpenItem
               key={i.id}
               current={openCase === i.id}
+              href={hrefOf({ kind: "arende", id: i.id })}
               onOpen={() => open(i.id)}
               action="Vem ville vad"
             >
@@ -606,6 +593,83 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
           ))}
         </Section>
       )}
+    </>
+  )
+}
+
+/**
+ * Hem when this week has had no votes: the latest week that did, so the
+ * page opens on decisions and never on an empty list.
+ */
+function LatestVotes({ week, nav }: { week: WeekKey; nav: Nav }) {
+  const data = useWeek(week).data
+  if (!data || data.home.from !== weekRange(week).from) return null
+  return (
+    <Contested
+      rows={weekRows(data).contested}
+      title={`Senast, vecka ${weekNumber(week)}`}
+      nav={nav}
+    />
+  )
+}
+
+function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
+  const week = useWeek(key)
+  const openCase = use(OpenCase)
+  // Another week starts at its top, wherever the last one was read to.
+  const top0 = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    top0.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 })
+  }, [key])
+  const [quietOpen, setQuietOpen] = useState(false)
+  const [soonOpen, setSoonOpen] = useState(false)
+  const before = useVotesBefore(key)
+  if (week.isPending) return <Wait />
+  if (week.isError) return <Oops error={week.error} />
+  const h = week.data.home
+  const { decided, contested, quiet, awaiting } = weekRows(week.data)
+  const latest =
+    key === thisWeek() && !contested.length ? before?.week : undefined
+  const n = h.signal.decided
+  const summary = !n
+    ? "Inga beslut den här veckan."
+    : !contested.length && !awaiting.length
+      ? `${n} beslut, ${n === 1 ? "utan omröstning" : "alla utan omröstning"}.`
+      : [
+          contested.length
+            ? `${n} beslut, ${contested.length} efter omröstning.`
+            : `${n} beslut.`,
+          awaiting.length === n
+            ? "Röstsiffrorna har inte kommit än."
+            : awaiting.length
+              ? `För ${awaiting.length} har röstsiffrorna inte kommit än.`
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+  const soon = h.items
+    .filter((i) => i.scheduled)
+    .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
+  const open = (id: string) => nav.push({ kind: "arende", id })
+
+  return (
+    <div
+      ref={top0}
+      className={cn(
+        "pb-12 transition-opacity duration-200",
+        week.isPlaceholderData && "opacity-50"
+      )}
+    >
+      <header className="px-5 pt-5">
+        <h1 className="font-heading text-title1 font-semibold text-balance">
+          Vad riksdagen beslutade
+        </h1>
+        <WeekPicker week={key} nav={nav} />
+        <p className="mt-1 text-callout">{summary}</p>
+        <FollowedNews decided={decided} onOpen={open} />
+      </header>
+
+      <Contested rows={contested} title="Veckans viktigaste" nav={nav} />
 
       {quiet.length > 0 && (
         <Section title="Alla var överens">
@@ -621,6 +685,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
                   <OpenRow
                     key={i.id}
                     current={openCase === i.id}
+                    href={hrefOf({ kind: "arende", id: i.id })}
                     onOpen={() => open(i.id)}
                   >
                     <span className="block text-subhead">
@@ -644,6 +709,7 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
               <OpenRow
                 key={i.id}
                 current={openCase === i.id}
+                href={hrefOf({ kind: "arende", id: i.id })}
                 onOpen={() => open(i.id)}
               >
                 <span className="block text-subhead">
@@ -685,22 +751,25 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         </Section>
       )}
 
-      <div className="mx-5 mt-10 border-t-4 border-double border-foreground pt-4 text-center">
-        <p className="font-heading text-headline">Det var allt från veckan.</p>
-        <EarlierWeek week={key} nav={nav} />
-        <p className="mt-1 text-caption text-muted-foreground">
-          Källa:{" "}
-          <a
-            href="https://data.riksdagen.se"
-            target="_blank"
-            rel="noreferrer"
-            className="link"
-          >
-            Riksdagens öppna data
-          </a>
-          .
-        </p>
-      </div>
+      {latest && <LatestVotes week={latest} nav={nav} />}
+
+      <Section title="Fler veckor" note="Mörkt: omröstning">
+        <WeekStrip week={key} nav={nav} />
+        <EarlierWeek week={latest ?? key} nav={nav} />
+      </Section>
+      <p className="mx-5 mt-4 text-caption text-muted-foreground">
+        {h.updated && `Omröstningar till och med ${shortDay(h.updated)}. `}
+        Hämtas varje natt från{" "}
+        <a
+          href="https://data.riksdagen.se"
+          target="_blank"
+          rel="noreferrer"
+          className="link"
+        >
+          Riksdagens öppna data
+        </a>
+        .
+      </p>
     </div>
   )
 }
@@ -746,113 +815,53 @@ const toWeek = (nav: Nav, k: WeekKey) =>
 const STRIP = 12
 
 /**
- * The week, and the way to the others, on the label that names it: arrows
- * either side, the label itself opens the calendar of every week, and a
- * strip of the weeks around this one, each bar how much was decided (dark:
- * put to a vote), so a quiet week is visible before you step into it.
+ * Which week this is, and the way to the others: the name opens the calendar
+ * of every week, and the arrows, side by side, step one at a time.
  */
 function WeekPicker({ week, nav }: { week: WeekKey; nav: Nav }) {
   const weeks = useWeeks()
   const [calendar, setCalendar] = useState(false)
   const go = (k: WeekKey) => toWeek(nav, k)
   const all = [...(weeks.data ?? [])].reverse() // oldest first
-  const at = all.findIndex((w) => w.week === week)
-  // The strip follows the week: up to three after it, the rest before.
-  const end = at < 0 ? all.length : Math.min(all.length, at + 4)
-  const strip = all.slice(Math.max(0, end - STRIP), end)
-  const max = Math.max(1, ...strip.map((w) => w.decided))
-  const here = all[at]
   const first = all[0]?.week
-  const now = thisWeek()
-  // A quiet week points to the nearest week back with something contested,
-  // else the nearest forward: the step you would otherwise take by hand.
-  const lively =
-    [...all.slice(0, Math.max(0, at))].reverse().find((w) => w.contested > 0) ??
-    all.slice(at + 1).find((w) => w.contested > 0)
-  const quiet = here && here.contested === 0 && !here.pending && lively
   const { from, to } = weekRange(week)
   const arrow =
-    "grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-foreground/5 active:scale-95 disabled:opacity-25 disabled:hover:bg-transparent"
+    "grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-foreground/5 active:scale-95 disabled:opacity-25 disabled:hover:bg-transparent"
   return (
-    <div>
-      <div className="-mx-2 flex items-center gap-1">
-        <button
-          type="button"
-          aria-label="Veckan innan"
-          disabled={!!first && week <= first}
-          onClick={() => go(addWeeks(week, -1))}
-          className={arrow}
-        >
-          <ChevronLeftIcon className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setCalendar(true)}
-          aria-haspopup="dialog"
-          aria-label={`${weekName(week)}, ${dayMonth(from)} – ${dayMonth(to)}. Välj en annan vecka`}
-          className="group flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl px-2 transition hover:bg-foreground/5 active:scale-[0.98]"
-        >
-          <span className="min-w-0 text-center leading-tight">
-            <span className="flex items-center justify-center gap-1.5 text-caption font-semibold tracking-[0.08em] uppercase">
-              {weekName(week)}
-              <CalendarDaysIcon className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-            </span>
-            <span className="block text-caption2 text-muted-foreground tabular-nums">
-              {dayMonth(from)} – {dayMonth(to)}
-            </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-label="Veckan efter"
-          disabled={week >= now}
-          onClick={() => go(addWeeks(week, 1))}
-          className={arrow}
-        >
-          <ChevronRightIcon className="size-4" />
-        </button>
-      </div>
-      {strip.length > 0 && (
-        <div
-          className="mt-1 flex h-9 items-end gap-1"
-          role="group"
-          aria-label="Veckorna runt den här"
-        >
-          {strip.map((w) => (
-            <WeekBar
-              key={w.week}
-              w={w}
-              max={max}
-              on={w.week === week}
-              onPick={() => go(w.week)}
-            />
-          ))}
-        </div>
-      )}
-      {strip.length > 0 && (
-        <div className="mt-0.5 flex justify-between text-caption2 text-muted-foreground tabular-nums">
-          <span>v {weekNumber(strip[0]!.week)}</span>
-          <span>Mörkt: omröstning</span>
-          <span>v {weekNumber(strip.at(-1)!.week)}</span>
-        </div>
-      )}
-      {quiet && (
-        <button
-          type="button"
-          onClick={() => go(lively.week)}
-          className="mt-2 flex w-full items-center justify-between gap-2 border-y border-hairline py-2 text-left text-footnote"
-        >
-          <span>
-            Inga omröstningar den här veckan.{" "}
-            <span className="font-medium">
-              {lively.week < week ? "Närmast bakåt" : "Närmast framåt"}: vecka{" "}
-              {weekNumber(lively.week)}, {lively.contested} av {lively.decided}{" "}
-              beslut gick till omröstning.
-            </span>
-          </span>
-          <ArrowRightIcon className="size-4 shrink-0" />
-        </button>
-      )}
+    <div className="flex items-center">
+      <button
+        type="button"
+        onClick={() => setCalendar(true)}
+        aria-haspopup="dialog"
+        aria-label={`${weekName(week)}, ${dayMonth(from)} – ${dayMonth(to)}. Välj en annan vecka`}
+        className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-subhead"
+      >
+        <CalendarDaysIcon className="size-4 shrink-0" />
+        <span className="font-semibold underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
+          {weekName(week)}
+        </span>
+        <span className="truncate text-muted-foreground tabular-nums">
+          {dayMonth(from)} – {dayMonth(to)}
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label="Veckan innan"
+        disabled={!!first && week <= first}
+        onClick={() => go(addWeeks(week, -1))}
+        className={arrow}
+      >
+        <ChevronLeftIcon className="size-5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Veckan efter"
+        disabled={week >= thisWeek()}
+        onClick={() => go(addWeeks(week, 1))}
+        className={cn(arrow, "-mr-3")}
+      >
+        <ChevronRightIcon className="size-5" />
+      </button>
       {calendar && (
         <WeekCalendar
           weeks={all}
@@ -866,6 +875,43 @@ function WeekPicker({ week, nav }: { week: WeekKey; nav: Nav }) {
       )}
     </div>
   )
+}
+
+/**
+ * The weeks around this one, each bar how much was decided (dark: put to a
+ * vote), so a quiet week is visible before you step into it.
+ */
+function WeekStrip({ week, nav }: { week: WeekKey; nav: Nav }) {
+  const all = [...(useWeeks().data ?? [])].reverse() // oldest first
+  const at = all.findIndex((w) => w.week === week)
+  // The strip follows the week: up to three after it, the rest before.
+  const end = at < 0 ? all.length : Math.min(all.length, at + 4)
+  const strip = all.slice(Math.max(0, end - STRIP), end)
+  if (!strip.length) return null
+  const max = Math.max(1, ...strip.map((w) => w.decided))
+  return (
+    <div
+      className="mt-3 flex h-16 items-end gap-1"
+      role="group"
+      aria-label="Veckorna runt den här"
+    >
+      {strip.map((w) => (
+        <WeekBar
+          key={w.week}
+          w={w}
+          max={max}
+          on={w.week === week}
+          onPick={() => toWeek(nav, w.week)}
+          label
+        />
+      ))}
+    </div>
+  )
+}
+
+/** The nearest week before this one with a vote, once the weeks are here. */
+function useVotesBefore(week: WeekKey) {
+  return useWeeks().data?.find((w) => w.week < week && w.contested > 0)
 }
 
 /** One week as a bar: its height what was decided, dark what was voted on. */
@@ -1073,12 +1119,10 @@ function EarlierWeek({ week, nav }: { week: WeekKey; nav: Nav }) {
   if (!target) return null
   const skipped = before.indexOf(target)
   return (
-    <button
-      type="button"
-      onClick={() => {
-        nav.push({ kind: "hem", week: target.week })
-      }}
-      className="group mx-auto mt-4 flex max-w-[400px] items-center gap-3 border-y border-hairline py-3 text-left"
+    <Go
+      href={hrefOf({ kind: "hem", week: target.week })}
+      onOpen={() => nav.push({ kind: "hem", week: target.week })}
+      className="group mt-3 flex items-center gap-3 border-t border-hairline py-3 text-left"
     >
       <ChevronLeftIcon className="size-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
       <span className="min-w-0 flex-1">
@@ -1093,7 +1137,7 @@ function EarlierWeek({ week, nav }: { week: WeekKey; nav: Nav }) {
           .
         </span>
       </span>
-    </button>
+    </Go>
   )
 }
 
@@ -1191,20 +1235,33 @@ function Sok({ q0, nav }: { q0: string; nav: Nav }) {
         </label>
       </LayerHeader>
       {term.length < 3 ? (
-        <div className="mx-5 mt-6 flex flex-wrap gap-2 text-subhead">
-          {["abort", "a-kassa", "bostadsrätt", "snatteri", "filmpolitik"].map(
-            (t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setQ(t)}
-                className="min-h-9 rounded-sm border border-border px-2.5 hover:border-foreground"
-              >
-                {t}
-              </button>
-            )
-          )}
-        </div>
+        <>
+          <div className="mx-5 mt-6 flex flex-wrap gap-2 text-subhead">
+            {["abort", "a-kassa", "bostadsrätt", "snatteri", "filmpolitik"].map(
+              (t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setQ(t)}
+                  className="min-h-9 rounded-sm border border-border px-2.5 hover:border-foreground"
+                >
+                  {t}
+                </button>
+              )
+            )}
+          </div>
+          <Section title="Hellre fråga med egna ord?">
+            <OpenItem
+              href="/ai"
+              onOpen={() => nav.push({ kind: "ai" })}
+              action="Så kopplar du Claude eller ChatGPT"
+            >
+              <p className="text-subhead text-muted-foreground">
+                Din AI-app kan söka här åt dig och länka till källan.
+              </p>
+            </OpenItem>
+          </Section>
+        </>
       ) : hits.isError ? (
         <Oops error={hits.error} />
       ) : (
@@ -1242,6 +1299,7 @@ function Sok({ q0, nav }: { q0: string; nav: Nav }) {
               return DECIDES.has(h.kind) ? (
                 <OpenRow
                   key={h.id}
+                  href={hrefOf({ kind: "arende", id: h.id })}
                   onOpen={() => nav.push({ kind: "arende", id: h.id })}
                 >
                   {body}
@@ -1512,6 +1570,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
         question={`${c.decided ? `Beslutat ${formatDate(c.decided)}` : "Inte beslutat än"} · ${c.committee}`}
         title={c.headline ?? c.title}
       >
+        <p className="mt-3 text-reading font-semibold">{caseAnswer(c)}</p>
         <Changes c={c} />
         {c.summary.length > 0 && (
           <Fold
@@ -1578,6 +1637,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
 
       <Section title="Källor">
         <OpenItem
+          href={hrefOf({ kind: "kallor", id: c.id })}
           onOpen={() => nav.push({ kind: "kallor", id: c.id })}
           action="Läs dokumenten hos Riksdagen"
         >
@@ -1587,7 +1647,32 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
           </p>
         </OpenItem>
       </Section>
+      <Related id={c.id} nav={nav} />
     </div>
+  )
+}
+
+/** More on the subject, so a reader who came from a search has a next step. */
+function Related({ id, nav }: { id: string; nav: Nav }) {
+  const related = useQuery(relatedQueryOf(id))
+  if (!related.data?.length) return null
+  return (
+    <Section title="Fler beslut på samma område">
+      <OpenList>
+        {related.data.map((r) => (
+          <OpenRow
+            key={r.id}
+            href={hrefOf({ kind: "arende", id: r.id })}
+            onOpen={() => nav.push({ kind: "arende", id: r.id })}
+          >
+            <span className="block text-subhead">{r.title}</span>
+            <span className="block text-caption text-muted-foreground">
+              {dated(r.done)}
+            </span>
+          </OpenRow>
+        ))}
+      </OpenList>
+    </Section>
   )
 }
 
@@ -1605,7 +1690,11 @@ function DemandItem({
   const why = c.why.filter((w) => w.punkt === d.point.punkt)[0]
   const broke = saidVsDid(d)[0]
   return (
-    <OpenItem onOpen={onOpen} action="Hur röstade varje parti och ledamot">
+    <OpenItem
+      href={hrefOf({ kind: "omrostning", id: c.id, punkt: d.point.punkt })}
+      onOpen={onOpen}
+      action="Hur röstade varje parti och ledamot"
+    >
       <h3 className="font-heading text-title3 font-semibold">
         {d.point.title}
       </h3>

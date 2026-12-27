@@ -83,15 +83,21 @@ Optional repository variable (not a secret): `CF_BEACON_TOKEN`, a [Cloudflare We
 
 ### Is the data keeping up?
 
-`/api/health/data` answers 200 while the model holds every build of Riksdagen's files, and 503 with the files that are behind when one was rebuilt over 36 hours ago and the nightly load hasn't picked it up. Point any uptime monitor at it to hear when the load stalls. Hem shows the newest vote it has under its title.
+`/api/health/data` answers 200 while the model holds every build of Riksdagen's files, and 503 with the files that are behind when one was rebuilt over 36 hours ago and the nightly load hasn't picked it up. Point any uptime monitor at it to hear when the load stalls. Hem shows the newest vote it has at its end.
 
-### Share cards
+### Pages for search engines and shared links
 
-`/arende/…` pages go through the Worker, which adds the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote, where the poll asks before it shows the result.
+The Worker writes every page before the app takes over (`apps/web/worker/page.ts`): its own title, description and canonical link, and its text inside `#root`, so a reader without scripts gets the answer too. Titles and answer lines come from `packages/shared/src/pages.ts`, which the app uses as well; the words of `/om` and `/ai` are there too. An ärende's page also carries its data as JSON, so the app opens with it instead of fetching it again.
+
+"Ja" is a vote for the committee's proposal, not for the subject, so titles and answers name the proposal and never say a party was for or against a topic.
+
+`/sitemap.xml` lists every decided ärende and every week with one, straight from D1. `/robots.txt` points to it. A new kind of page needs a route in `worker/routes/pages.ts` and its path in `runWorkerFirst` in `cloudflare.config.ts`.
+
+**Share cards:** `/arende/…` pages carry the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote.
 
 ### AI apps (MCP)
 
-`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: people add `https://politikerkollen.org/mcp` as a custom connector in Claude, ChatGPT or another AI app, with no sign-in, and can then ask about votes in their own words. It only reads, keeps nothing between requests, and answers from the same code as `/api`. The tools are in `apps/web/worker/mcp/server.ts`: `search`, `get_case`, `get_debate`, `get_questions` and `get_week`. To try it locally, with `pnpm dev` running:
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: people add `https://politikerkollen.org/mcp` as a custom connector in Claude, ChatGPT or another AI app, with no sign-in (step by step for readers at `/ai`), and can then ask about votes in their own words. It only reads, keeps nothing between requests, and answers from the same code as `/api`. The tools are in `apps/web/worker/mcp/server.ts`: `search`, `get_case`, `get_debate`, `get_questions` and `get_week`. To try it locally, with `pnpm dev` running:
 
 ```bash
 curl http://localhost:5173/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"gårdsförsäljning"}}}'

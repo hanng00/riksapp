@@ -40,6 +40,8 @@ const routeTree = rootRoute.addChildren(
     "trender",
     "trender/$id",
     "vecka/$week",
+    "om",
+    "ai",
     "$",
   ].map(child)
 )

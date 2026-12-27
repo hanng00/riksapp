@@ -8,6 +8,9 @@ import {
   constituencyMembers,
   pointLines,
   datedPartyLines,
+  decidedReports,
+  indexedText,
+  relatedReports,
   loadedFiles,
   votesBuiltOn,
   memberLines,
@@ -538,5 +541,39 @@ test("v1 reads: a constituency's members, their breaks, and lines per point", as
       ["M", "Nej"],
       ["S", "Ja"],
     ]
+  )
+})
+
+test("relatedReports: the same committee's decided reports that match, not itself", async () => {
+  const db = memoryDatabase()
+  await migrate(db)
+  for (const [id, title, done] of [
+    ["HC01SoU24", "Gårdsförsäljning av alkohol", "2025-04-23"],
+    ["HB01SoU3", "Alkohol och tobak", "2024-03-01"],
+    ["HB01SoUxx3", "Alkohol i ett annat utskott", "2024-03-01"],
+    ["HD01SoU9", "Alkohol, inte beslutat än", "2099-01-01"],
+    ["HB01JuU3", "Alkohol i trafiken", "2024-03-01"],
+  ])
+    db.raw
+      .prepare(
+        `INSERT INTO docs (id, rm, kind, title, preview, summary, people, date, done)
+         VALUES (?, '', 'bet', ?, '', '', '', '', ?)`
+      )
+      .run(id!, title!, done!)
+  const fts = '{title preview} : ("alkohol")'
+  const hits = await relatedReports(
+    db,
+    { id: "HC01SoU24", fts, utskott: "SoU" },
+    "2025-05-01",
+    4
+  )
+  assert.deepEqual(
+    hits.map((h) => h.id),
+    ["HB01SoU3"]
+  )
+  assert.equal(await indexedText(db, "HB01SoU3"), "Alkohol och tobak ")
+  assert.deepEqual(
+    (await decidedReports(db, "2025-01-01", "2025-05-01")).map((r) => r.id),
+    ["HC01SoU24"]
   )
 })
