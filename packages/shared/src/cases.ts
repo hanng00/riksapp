@@ -18,6 +18,7 @@ import {
   utskottOf,
   voteOutcome,
 } from "@workspace/domain"
+import { isCorrection, joinCorrections } from "./corrections.ts"
 import { reservationStances, whyLines } from "./insights.ts"
 import { issueOf, reservationProposals } from "./issues.ts"
 import { replyDelayDays } from "./rules.ts"
@@ -126,12 +127,28 @@ export function protocolLines(text: string): string[] {
 /** "SoU24 Bättre förutsättningar …", the heading of a report in a protocol. */
 const REPORT_HEADING = /^\p{Lu}[\p{L}]{0,5}\d+[a-z]? \S/u
 
+/** What follows the heading where the chamber decides on a report. */
+const DECISION =
+  /^(?:Punkt(?: \d|$)|Kammaren |1\. utskottet|Utskottets förslag )/
+
+/**
+ * Whether the chamber decides on the report headed at `i`: its points or
+ * result follow. A long title takes a few lines, broken at its hyphens.
+ */
+function decidesAt(lines: string[], i: number): boolean {
+  for (const l of lines.slice(i + 1, i + 8)) {
+    if (DECISION.test(l)) return true
+    if (/^(?:§|Anf\.)/.test(l) || REPORT_HEADING.test(l)) return false
+  }
+  return false
+}
+
 export type ProtocolPoint = { preliminary: PreliminaryVote[]; notes: string[] }
 
 /**
  * The chamber's decisions on one report, from the protocol: the first-round
- * votes between reservations (only recorded here) and members' notes that
- * they pressed the wrong button. Keyed by point number.
+ * votes between reservations (only recorded here) and members' corrections
+ * of how each vote recorded them. Keyed by point number.
  */
 export function protocolVotes(
   text: string,
@@ -142,10 +159,7 @@ export function protocolVotes(
   // The decision section: the report's heading, then its points or result.
   let start = -1
   for (let i = lines.length - 2; i >= 0; i--)
-    if (
-      lines[i]!.startsWith(`${bet} `) &&
-      /^(Punkt \d|Kammaren |1\. utskottet)/.test(lines[i + 1]!)
-    ) {
+    if (lines[i]!.startsWith(`${bet} `) && decidesAt(lines, i)) {
       start = i
       break
     }
@@ -153,24 +167,38 @@ export function protocolVotes(
 
   let punkt = "1"
   let round: PreliminaryVote | null = null
+  /** The point's votes so far: only the first is on its substance. */
+  let votings = 0
   const point = () => {
     let p = out.get(punkt)
     if (!p) out.set(punkt, (p = { preliminary: [], notes: [] }))
     return p
   }
-  for (const l of lines.slice(start + 1)) {
-    if (/^§ ?\d/.test(l) || REPORT_HEADING.test(l)) break
+  for (const l of joinCorrections(lines.slice(start + 1))) {
+    if (/^§(?: ?\d|$)/.test(l) || REPORT_HEADING.test(l)) break
     let m: RegExpMatchArray | null
     if ((m = l.match(/^Punkt (\d+)/))) {
       punkt = m[1]!
       round = null
+      votings = 0
     } else if (/^Förberedande votering/.test(l)) {
-      round = { options: [], abstained: 0, absent: 0, winner: null }
+      round = {
+        options: [],
+        abstained: 0,
+        absent: 0,
+        winner: null,
+        notes: [],
+      }
       point().preliminary.push(round)
     } else if (/^(Huvudvotering|Votering)/.test(l)) {
       round = null
-    } else if (/anmälde att/.test(l)) {
-      point().notes.push(l)
+      votings++
+    } else if (isCorrection(l)) {
+      // A correction follows the vote it is about. A first round's says
+      // nothing about the vote that decided, and nor does one on a later
+      // vote on the point: on its reasons ("Motiveringen"), or on delay.
+      if (round) round.notes.push(l)
+      else if (votings < 2) point().notes.push(l)
     } else if (round) {
       if ((m = l.match(/^(\d+) för (.+)$/)))
         round.options.push({ label: m[2]!, votes: Number(m[1]) })

@@ -94,12 +94,63 @@ test("protocolVotes finds the first-round vote between reservations and wrong-bu
       abstained: 152,
       absent: 47,
       winner: "res. 1",
+      // Reported on this round, so it can't move the deciding vote.
+      notes: [
+        "John E Weinerhall (M) anmälde att han avsett att avstå från att rösta men markerats ha röstat ja.",
+      ],
     },
   ])
-  assert.equal(votes.get("1")!.notes.length, 2)
-  assert.match(votes.get("1")!.notes[0]!, /^John E Weinerhall \(M\) anmälde/)
+  assert.deepEqual(votes.get("1")!.notes, [
+    "Helena Lindahl (C) anmälde att hon avsett att avstå från att rösta men markerats ha röstat ja.",
+  ])
   assert.equal(votes.get("2")!.preliminary[0]!.winner, "res. 3")
   assert.equal(protocolVotes(protocol, "KU1").size, 0)
+})
+
+test("protocolVotes keeps corrections of the vote on a point's reasons apart", () => {
+  // HD09116, NU22 punkt 1: the substance, then "Motiveringen".
+  const votes = protocolVotes(
+    [
+      "NU22 Lag om offentlig säljverksamhet",
+      "Punkt 1",
+      "Votering:",
+      "200 för utskottet",
+      "148 för res. 1",
+      "Malcolm Momodou Jallow (-) anmälde att han avsett att rösta nej men markerats ha röstat ja.",
+      "Motiveringen:",
+      "Votering:",
+      "177 för utskottet",
+      "Camilla Hansén (MP) anmälde att hon avsett att avstå från att rösta men markerats ha röstat ja.",
+    ].join("\n"),
+    "NU22"
+  )
+  assert.deepEqual(votes.get("1")!.notes, [
+    "Malcolm Momodou Jallow (-) anmälde att han avsett att rösta nej men markerats ha röstat ja.",
+  ])
+})
+
+test("protocolVotes finds a report whose title is broken over lines", () => {
+  // HD0936 has its long titles broken at soft hyphens, as here.
+  const votes = protocolVotes(
+    [
+      "UbU4 Skärpta krav i kommunal vuxenutbildning i svenska för i",
+      "\u00ad",
+      "nvandrare",
+      "Punkt 1",
+      "Kammaren biföll utskottets förslag.",
+      "Punkt 2",
+      "Votering:",
+      "154 för utskottet",
+      "Ilyas Hassan (V) anmälde att han avsett att avstå från att rösta men markerats ha röstat ja.",
+      "§",
+      "17",
+      "Anmälan om granskningsrapport",
+      "Förste vice talmannen anmälde att följande granskningsrapport hade kommit in:",
+    ].join("\n"),
+    "UbU4"
+  )
+  assert.deepEqual([...votes.keys()], ["2"])
+  assert.equal(votes.get("2")!.notes.length, 1)
 })
 
 test("partyFirstSpeeches shows each party's first main speech, never replies", () => {
