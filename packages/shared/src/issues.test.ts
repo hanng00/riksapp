@@ -201,32 +201,46 @@ test("reservationProposals reads what each reservation would have decided", () =
 })
 
 test("closeCall counts the votes as the members meant them", () => {
-  // HE01SoU3 punkt 2, 156–155, as the protocol notes it.
+  // HE01SoU3 punkt 2, 156–155: all four corrections in protocol 2026/27:22 § 16.
   const c = closeCall({
     totals: { Ja: 156, Nej: 155, Avstår: 2, Frånvarande: 36 },
     winner: "utskottet",
     notes: [
       "Denice Westerberg (SD) anmälde att hon avsett att rösta nej men markerats ha röstat ja.",
-      "Gurgin Bakircioglu (MP) anmälde att han avsett att rösta ja men markerats ha röstat nej.",
+      "Sandra Sönnergren (V) och Gurgin Bakircioglu (MP) anmälde att de avsett att rösta ja men markerats ha röstat nej.",
       "Nila Vikhe Patil (MP) anmälde att hon avsett att rösta ja men markerats ha avstått från att rösta.",
     ],
   })
-  assert.deepEqual(c.meant, { Ja: 157, Nej: 155 })
-  assert.equal(c.flipped, false)
+  assert.equal(c.wrong.length, 4)
+  assert.deepEqual(c.meant, { Ja: 158, Nej: 154 })
+  assert.equal(c.asMeant, "same")
   assert.equal(c.awayCouldChange, true, "without the parties, the worst case")
-  assert.deepEqual(c.wrong[0], {
-    who: "Denice Westerberg (SD)",
-    meant: "Nej",
-    counted: "Ja",
-  })
-  const flip = closeCall({
+})
+
+test("closeCall: a tie is not a win for the other side", () => {
+  const asMeant = (Ja: number, Nej: number, ...notes: string[]) =>
+    closeCall({ totals: { Ja, Nej }, winner: "utskottet", notes }).asMeant
+  const jaToNej =
+    "Denice Westerberg (SD) anmälde att hon avsett att rösta nej men markerats ha röstat ja."
+  const jaToAbstain =
+    "Ilyas Hassan (V) anmälde att han avsett att avstå från att rösta men markerats ha röstat ja."
+  assert.equal(asMeant(150, 149, jaToNej), "other")
+  assert.equal(asMeant(150, 149, jaToAbstain), "tie")
+  assert.equal(asMeant(150, 150, jaToNej), null, "a tie to begin with")
+  assert.equal(asMeant(150, 149), null)
+})
+
+test("closeCall claims no other result when a correction can't be read", () => {
+  const c = closeCall({
     totals: { Ja: 150, Nej: 149 },
     winner: "utskottet",
     notes: [
-      "X (M) anmälde att han avsett att rösta nej men markerats ha röstat ja.",
+      "Denice Westerberg (SD) anmälde att hon avsett att rösta nej men markerats ha röstat ja.",
+      "V) anmälde att de avsett att rösta ja men markerats ha röstat nej.",
     ],
   })
-  assert.equal(flip.flipped, true)
+  assert.equal(c.meant, null)
+  assert.equal(c.asMeant, null)
 })
 
 test("closeCall: 36 away, but paired off (kvittning), so they could not change it", () => {

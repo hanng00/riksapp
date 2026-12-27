@@ -173,6 +173,8 @@ export const PreliminaryVote = z.object({
   absent: z.number(),
   /** "res. 1" */
   winner: z.string().nullable(),
+  /** Members' corrections of this round, not of the vote that decided. */
+  notes: z.array(z.string()).default([]),
 })
 export type PreliminaryVote = z.infer<typeof PreliminaryVote>
 
@@ -233,7 +235,7 @@ export const CasePoint = z.object({
     .nullable()
     .default(null),
   preliminary: z.array(PreliminaryVote),
-  /** "X (M) anmälde att han avsett att avstå …" from the protocol. */
+  /** "X (M) anmälde att han avsett att avstå …" on the deciding vote, from the protocol. */
   notes: z.array(z.string()),
 })
 export type CasePoint = z.infer<typeof CasePoint>

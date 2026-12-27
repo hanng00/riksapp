@@ -1381,7 +1381,7 @@ export function Share({
 }
 
 /* =====================================================================
- * Hur knappt: wrong buttons and empty seats, when they could have mattered.
+ * Hur knappt: votes recorded wrong and empty seats, when they could have mattered.
  * ===================================================================== */
 
 const VERB = {
@@ -1432,23 +1432,31 @@ function CloseCall({
   const score = (t: { Ja: number; Nej: number }) =>
     side === "Ja" ? `${t.Ja}–${t.Nej}` : `${t.Nej}–${t.Ja}`
   const k = closeCall(p)
-  if (k.margin > 12 && !k.flipped) return null
+  if (k.margin > 12 && k.asMeant !== "other" && k.asMeant !== "tie") return null
   const lines: ReactNode[] = []
-  if (k.wrong.length)
+  if (k.wrong.length && k.meant) {
+    const who =
+      k.wrong.length === 1
+        ? "En ledamot anmälde att rösten blev fel."
+        : `${k.wrong.length} ledamöter anmälde att deras röst blev fel.`
+    const then = `${who} Hade alla räknats som de tänkt hade det blivit ${score(k.meant)}`
     lines.push(
-      k.flipped ? (
+      k.asMeant === "other" ? (
         <b key="w" className="font-semibold">
-          {k.wrong.length} ledamöter tryckte fel. Hade alla röstat som de tänkt
-          hade det blivit {score(k.meant)}, och det andra förslaget hade vunnit.
+          {then}, och det andra förslaget hade vunnit.
+        </b>
+      ) : k.asMeant === "tie" ? (
+        <b key="w" className="font-semibold">
+          {then}: lika, och då röstar kammaren om.
         </b>
       ) : (
         <span key="w">
-          {k.wrong.length === 1 ? "En ledamot" : `${k.wrong.length} ledamöter`}{" "}
-          tryckte fel. Hade alla röstat som de tänkt hade det blivit{" "}
-          {score(k.meant)}: samma utfall.
+          {then}
+          {k.asMeant === "same" && ": samma utfall"}.
         </span>
       )
     )
+  }
   if (k.awayCouldChange) {
     const f = k.full
     const jaWon = (p.totals.Ja ?? 0) > (p.totals.Nej ?? 0)
@@ -1477,8 +1485,9 @@ function CloseCall({
   if (names)
     for (const w of k.wrong)
       lines.push(
-        <span key={w.who} className="text-muted-foreground">
-          {w.who} ville {VERB[w.meant]} men räknades som {COUNTED[w.counted]}.
+        <span key={`${w.name} ${w.party}`} className="text-muted-foreground">
+          {w.name} ({w.party}) ville {VERB[w.meant]} men räknades som{" "}
+          {COUNTED[w.counted]}.
         </span>
       )
   if (!lines.length) return null
@@ -1917,7 +1926,7 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
           />
           {membersOpen && (
             <Unfold>
-              <VoteMembers voteId={p.voteId} />
+              <VoteMembers voteId={p.voteId} notes={p.notes} />
             </Unfold>
           )}
         </Section>
