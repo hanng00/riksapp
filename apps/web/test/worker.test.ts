@@ -242,7 +242,7 @@ describe("pages", () => {
   it("gives the fixed pages their own title, address and text", async () => {
     for (const [path, title, text] of [
       ["/", "så röstade partierna i riksdagen", "Vad riksdagen beslutade"],
-      ["/om", "Om oss", "86 av 785"],
+      ["/om", "Om Politikerkollen", "86 av 785"],
       ["/ai", "Claude eller ChatGPT", "https://politikerkollen.org/mcp"],
       ["/parti/S", "Socialdemokraterna i riksdagen", "Socialdemokraterna"],
       ["/sok", "Sök bland riksdagens beslut", "motioner"],

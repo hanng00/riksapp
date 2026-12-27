@@ -23,6 +23,8 @@ import { HouseIcon, SearchIcon, TrendingUpIcon } from "lucide-react"
 
 import { addWeeks, parseWeek, type WeekKey } from "@workspace/shared"
 
+import { cn } from "@workspace/ui/lib/utils"
+
 import { Go, LayerBar, LayerBody, Wordmark } from "@/components/system"
 
 import { NotFound } from "@/app/NotFound"
@@ -190,18 +192,48 @@ function useNav() {
   return { nav, back, router }
 }
 
-/** Dela on a decision; Om on the three places, where nothing else is. */
-function BarEnd({ s, nav }: { s: Screen; nav: Nav }) {
-  if (s.kind === "arende" || s.kind === "omrostning") return <Share s={s} />
-  return parentOf(s) ? null : (
-    <Go
-      href="/om"
-      onOpen={() => nav.push({ kind: "om" })}
-      className="-mr-2 flex min-h-11 items-center px-2 text-subhead font-medium"
+/** Dela on a decision: Sök lives in the tabs. */
+function BarEnd({ s }: { s: Screen }) {
+  return s.kind === "arende" || s.kind === "omrostning" ? <Share s={s} /> : null
+}
+
+/**
+ * What the site is, apart from the three places: at the end of every layer
+ * on a phone, along the bottom of a wide screen.
+ */
+function Footer({
+  s,
+  nav,
+  className,
+}: {
+  s: Screen
+  nav: Nav
+  className?: string
+}) {
+  return (
+    <footer
+      className={cn(
+        "flex flex-wrap items-center gap-x-5 text-footnote text-muted-foreground",
+        className
+      )}
     >
-      Om
-    </Go>
+      {(["om", "ai"] as const).map((kind) => (
+        <Go
+          key={kind}
+          href={hrefOf({ kind })}
+          aria-current={s.kind === kind ? "page" : undefined}
+          onOpen={() => (s.kind === kind ? undefined : nav.push({ kind }))}
+          className="flex min-h-11 items-center underline decoration-foreground/30 underline-offset-[3px] hover:text-foreground aria-[current=page]:text-foreground lg:min-h-9"
+        >
+          {FOOTER[kind]}
+        </Go>
+      ))}
+    </footer>
   )
+}
+const FOOTER = {
+  om: "Om Politikerkollen",
+  ai: "Använd i Claude och ChatGPT",
 }
 
 type Tab = "hem" | "trender" | "sok"
@@ -299,10 +331,20 @@ export function V2Frame({ s }: { s: Screen }) {
         back={parent ? BACK[parent.kind] : undefined}
         onBack={() => back(parent)}
         trail={trailOf(s)}
-        end={<BarEnd s={s} nav={nav} />}
+        end={<BarEnd s={s} />}
       />
       <LayerBody key={key} direction={slide()} name="v2-layer">
-        <ScreenView s={s} nav={nav} />
+        {/* At the bottom also when the screen is short. */}
+        <div className="flex min-h-full flex-col">
+          <div className="flex-1">
+            <ScreenView s={s} nav={nav} />
+          </div>
+          <Footer
+            s={s}
+            nav={nav}
+            className="mx-5 border-t border-hairline py-2"
+          />
+        </div>
       </LayerBody>
       <TabBar s={s} nav={nav} />
     </div>
@@ -317,9 +359,6 @@ const today = () =>
     year: "numeric",
     timeZone: "Europe/Stockholm",
   }).format(new Date())
-
-const MASTHEAD_LINK =
-  "flex min-h-9 items-center gap-1.5 border-b-2 border-transparent text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
 
 /**
  * A wide screen: a masthead, the week down the left like a front page's
@@ -368,20 +407,9 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
                 href={hrefOf(to)}
                 aria-current={tab === t ? "page" : undefined}
                 onOpen={() => nav.push(to)}
-                className={MASTHEAD_LINK}
+                className="flex min-h-9 items-center gap-1.5 border-b-2 border-transparent text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
               >
                 <Icon className="size-4" /> {label}
-              </Go>
-            ))}
-            {(["ai", "om"] as const).map((kind) => (
-              <Go
-                key={kind}
-                href={hrefOf({ kind })}
-                aria-current={s.kind === kind ? "page" : undefined}
-                onOpen={() => nav.push({ kind })}
-                className={MASTHEAD_LINK}
-              >
-                {LAYER[kind]}
               </Go>
             ))}
           </nav>
@@ -417,7 +445,7 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
                 onBack={() => back(up)}
                 trail={trailOf(s).slice(1)}
                 origin={LAYER[s.kind]}
-                end={<BarEnd s={s} nav={nav} />}
+                end={<BarEnd s={s} />}
               />
             </div>
           )}
@@ -433,6 +461,9 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
             </div>
           </LayerBody>
         </main>
+      </div>
+      <div className="shrink-0 border-t border-foreground px-8">
+        <Footer s={s} nav={nav} className="mx-auto max-w-[1240px] py-1" />
       </div>
     </div>
   )

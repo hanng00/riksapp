@@ -160,7 +160,7 @@ export const HEAD = {
       "Vilka frågor som tas upp oftare eller mer sällan i riksdagen, och vilka partier som driver dem.",
   },
   om: {
-    title: named("Om oss: se vad riksdagen faktiskt röstade"),
+    title: "Om Politikerkollen: se vad riksdagen faktiskt röstade",
     description:
       "Informationen om riksdagens beslut finns där, men få har tid att kartlägga den. Därför finns Politikerkollen.",
   },
@@ -192,13 +192,12 @@ export const OM = {
    */
   lead: "Du röstar vart fjärde år. Däremellan röstar riksdagen hundratals gånger. Under riksmötet 2025/26 avgjordes 86 av 785 omröstningar i sakfrågan med fem rösters marginal eller mindre.",
   /** So that a close vote is not read as someone failing to turn up. */
-  note: "Jämna siffror betyder inte att någon har skolkat. Partierna kvittar ofta frånvaro mot varandra, så att frånvaron inte ska avgöra.",
+  note: "Jämna siffror beror inte nödvändigtvis på frånvaro. Partierna kvittar ofta frånvaro mot varandra, så att frånvaron inte ska avgöra.",
   why: {
-    title: "Varför sidan finns",
+    title: "Varför Politikerkollen finns",
     paragraphs: [
-      "Jag startade Politikerkollen för att vår demokrati har ett tillgänglighetsproblem. Informationen finns där, men nästan ingen har tid eller kunskap att kartlägga allt.",
-      // A personal note that stands alone: delete this line to leave it out.
-      "En stor inspiration är Johannes Klenells bok ”Bananrepubliken Sverige: hur politiker, välfärdskapitalister och pr-byråer utarmar demokratin”.",
+      "Demokratin har ett tillgänglighetsproblem. Riksdagens beslut är offentliga, men informationen är utspridd i betänkanden, motioner, protokoll och röstlistor, och få har tid eller kunskap att kartlägga allt.",
+      "Politikerkollen samlar uppgifterna på ett ställe, så att fler kan följa vad som beslutas och hur partierna röstar. Siffrorna räknas på samma sätt för alla partier.",
     ],
   },
   what: {
