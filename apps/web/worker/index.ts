@@ -3,7 +3,7 @@
  * route, each assembled live from data.riksdagen.se and edge-cached, or read
  * from what apps/pipeline stores nightly (debates in R2; the model, its vote
  * facts and the search index in D1). It also sees /arende/… pages first, to
- * put each case's share card in their head.
+ * put each case's share card in their head, and answers AI apps at /mcp.
  */
 import { Hono } from "hono"
 import { ZodError } from "zod"
@@ -11,6 +11,7 @@ import type { AppEnv } from "./env.ts"
 import { cases } from "./routes/cases.ts"
 import { feed } from "./routes/feed.ts"
 import { health } from "./routes/health.ts"
+import { mcp } from "./routes/mcp.ts"
 import { casePage, og } from "./routes/share.ts"
 import { v1 } from "./routes/v1.ts"
 import { trends } from "./routes/trends.ts"
@@ -33,6 +34,7 @@ const site = new Hono<AppEnv>()
 site.get("/arende/:dokId", casePage)
 site.get("/arende/:dokId/punkt/:punkt", casePage)
 site.get("/arende/*", (c) => c.env.ASSETS.fetch(c.req.raw)) // e.g. …/kallor
+site.route("/mcp", mcp)
 site.route("/", app)
 
 site.notFound((c) => c.json({ error: "No such API route" }, 404))

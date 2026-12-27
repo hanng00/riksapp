@@ -382,6 +382,22 @@ export async function reportTitles(
   return new Map(results.map((r) => [r.id, r.preview]))
 }
 
+/** The latest questions one MP asked one minister, by dok_id, newest first. */
+export async function samePair(
+  db: Database,
+  askerId: string,
+  ministerId: string,
+  limit: number
+): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT id FROM docs WHERE from_id = ? AND to_id = ? ORDER BY date DESC LIMIT ?"
+    )
+    .bind(askerId, ministerId, limit)
+    .all<{ id: string }>()
+  return results.map((r) => r.id)
+}
+
 /** The votes the current members sat in: the latest ten, by date. */
 const LATEST = `SELECT votering_id FROM votering WHERE datum IS NOT NULL ORDER BY datum DESC LIMIT 10`
 

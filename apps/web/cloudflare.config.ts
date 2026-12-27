@@ -11,11 +11,12 @@ export default defineConfig({
     // here keeps a config-managed deploy from dropping them.
     domains: ["politikerkollen.org", "www.politikerkollen.org"],
     // The built web app. /api/* goes to the Worker, and so does /arende/*,
-    // to add the case's share card to the page; every other path that is not
-    // a file gets index.html, so client-side routes work on reload.
+    // to add the case's share card to the page, and /mcp, for AI apps; every
+    // other path that is not a file gets index.html, so client-side routes
+    // work on reload.
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api/*", "/arende/*"],
+      runWorkerFirst: ["/api/*", "/arende/*", "/mcp"],
     },
     env: {
       ASSETS: bindings.assets(),
