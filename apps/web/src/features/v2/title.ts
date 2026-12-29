@@ -1,10 +1,18 @@
 /** The tab's title follows the screen, in the words the Worker first sent. */
 import { useEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { caseHead, HEAD, partyHead, weekHead } from "@workspace/shared"
+import {
+  aheadHead,
+  caseHead,
+  isAhead,
+  HEAD,
+  partyHead,
+  weekHead,
+} from "@workspace/shared"
 
 import { party } from "@/lib/riksdag"
 
+import { today } from "./data"
 import { caseQuery, type Screen } from "./screens"
 
 const caseIdOf = (s: Screen | null) =>
@@ -18,7 +26,8 @@ export function usePageTitle(s: Screen | null) {
   const title = !s
     ? "Politikerkollen"
     : id
-      ? found && caseHead(found).title
+      ? found &&
+        (isAhead(found) ? aheadHead(found, today()) : caseHead(found)).title
       : s.kind === "hem"
         ? s.week
           ? weekHead(s.week).title

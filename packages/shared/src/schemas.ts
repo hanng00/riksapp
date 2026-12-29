@@ -285,6 +285,16 @@ export const TimelineStep = z.object({
 })
 export type TimelineStep = z.infer<typeof TimelineStep>
 
+/** One of the steps from proposal to decision; no date: not set yet. */
+export const Step = z.object({
+  label: z.string(),
+  date: z.string().nullable(),
+  state: z.enum(["done", "now", "next"]),
+  /** Work that goes on from its date, rather than happening on it. */
+  since: z.boolean().default(false),
+})
+export type Step = z.infer<typeof Step>
+
 /**
  * An ärende (a committee report and everything that led to it), told as one
  * group chat: proposition, motions, committee, debate, vote.
@@ -353,6 +363,8 @@ export const Case = z.object({
     )
     .default([]),
   timeline: z.array(TimelineStep),
+  /** The way to a decision that is still ahead (see stepsAhead). */
+  steps: z.array(Step).optional(),
 })
 export type Case = z.infer<typeof Case>
 

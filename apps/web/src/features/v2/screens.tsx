@@ -33,8 +33,11 @@ import {
   PlusIcon,
 } from "lucide-react"
 import {
+  aheadLine,
   Case,
   caseAnswer,
+  isAhead,
+  Matter,
   closeCall,
   type CasePoint,
   committeeName,
@@ -91,6 +94,15 @@ import {
 
 import { Hemicycle } from "./Hemicycle"
 import { hrefOf } from "./address"
+import {
+  AheadView,
+  GovernmentLead,
+  GovernmentMore,
+  Planned,
+  Steps,
+  useFront,
+} from "./ahead"
+import { get, today } from "./data"
 import { Ai, Om } from "./about"
 import { Pulsen, Tidslinje } from "./trender"
 
@@ -102,14 +114,9 @@ const dated = (d: string) =>
     ? formatShortDate(d)
     : `${formatShortDate(d)} ${d.slice(0, 4)}`
 
-async function get<T>(path: string, parse: (x: unknown) => T): Promise<T> {
-  const res = await fetch(`/api${path}`)
-  if (!res.ok) throw new Error(`Kunde inte hämta ${path} (${res.status}).`)
-  return parse(await res.json())
-}
 export const caseQuery = (id: string) => ({
   queryKey: ["flow", "case", id],
-  queryFn: () => get(`/cases/${id}`, (x) => Case.parse(x)),
+  queryFn: () => get(`/cases/${id}`, (x) => Matter.parse(x)),
   staleTime: Infinity,
 })
 
@@ -212,6 +219,15 @@ function WithCase({
   const q = useQuery(caseQuery(id))
   if (q.isPending) return <Wait />
   if (q.isError) return <Oops error={q.error} />
+  if (isAhead(q.data)) {
+    const a = q.data
+    return (
+      <AheadView
+        a={a}
+        follow={a.report && <Follow key={a.report.id} id={a.report.id} />}
+      />
+    )
+  }
   return children(q.data)
 }
 const Wait = () => (
@@ -237,7 +253,7 @@ function Askers({ d }: { d: Demand }) {
 }
 
 /** The outcome with its subject: "L, KD, M och SD fick inte igenom det 155–156". */
-function Who({ d }: { d: Asked }) {
+function Who({ d, score = true }: { d: Asked; score?: boolean }) {
   return (
     <p className="text-subhead">
       {d.government ? "Regeringen" : andList(d.askers)}{" "}
@@ -249,10 +265,15 @@ function Who({ d }: { d: Asked }) {
       >
         {gotWord(d)}
       </span>{" "}
-      sitt förslag,{" "}
-      <span className="font-semibold tabular-nums">
-        {d.votesFor}–{d.votesAgainst}
-      </span>
+      sitt förslag
+      {score && (
+        <>
+          ,{" "}
+          <span className="font-semibold tabular-nums">
+            {d.votesFor}–{d.votesAgainst}
+          </span>
+        </>
+      )}
       {Math.abs(d.votesFor - d.votesAgainst) <= 5 && (
         <span className="text-muted-foreground"> (knappt)</span>
       )}
@@ -445,11 +466,6 @@ const weight = (c: Case, d: Asked) =>
  * One request for the week: the list and every decided case, which then
  * open without a wait (the cases go into the cache they are read from).
  */
-/** Today in Stockholm, the Riksdag's clock. */
-const today = () =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(
-    new Date()
-  )
 /** The week it is now: what / shows. */
 export const thisWeek = () => weekOf(today())
 
@@ -497,30 +513,8 @@ function weekRows(w: Week) {
   }
 }
 
-/** The case a wide screen opens beside Hem: the week's lead, else its first. */
-export function HemLead({ week: key, nav }: { week: WeekKey; nav: Nav }) {
-  const week = useWeek(key)
-  const before = useVotesBefore(key)
-  if (week.isPending) return <Wait />
-  if (week.isError) return <Oops error={week.error} />
-  const { decided, contested } = weekRows(week.data)
-  if (!contested.length && key === thisWeek() && before)
-    return <HemLead week={before.week} nav={nav} />
-  const id = contested[0]?.i.id ?? decided[0]?.id
-  if (!id)
-    return (
-      <p className="p-5 text-callout text-muted-foreground">
-        Inga beslut den här veckan.
-      </p>
-    )
-  return <WithCase id={id}>{(c) => <Arende c={c} nav={nav} />}</WithCase>
-}
-
 /** The case open beside the list on a wide screen, so the list can mark it. */
 export const OpenCase = createContext<string | null>(null)
-/** OpenCase's value when the week's lead is open beside Hem (HemLead). */
-export const LEAD = "lead"
-
 /** Decisions that went to a vote: the first in full, the rest in brief. */
 function Contested({
   rows,
@@ -539,7 +533,7 @@ function Contested({
       {top && (
         <Section title={title} note="Vårt urval">
           <OpenItem
-            current={openCase === top.i.id || openCase === LEAD}
+            current={openCase === top.i.id}
             href={hrefOf({ kind: "arende", id: top.i.id })}
             onOpen={() => open(top.i.id)}
             action="Vem ville vad, och varför"
@@ -597,23 +591,85 @@ function Contested({
   )
 }
 
-/**
- * Hem when this week has had no votes: the latest week that did, so the
- * page opens on decisions and never on an empty list.
- */
-function LatestVotes({ week, nav }: { week: WeekKey; nav: Nav }) {
-  const data = useWeek(week).data
-  if (!data || data.home.from !== weekRange(week).from) return null
+/** A vote as one bar, the demand's side to the left; the winner in ink. */
+function VoteBar({ d }: { d: Asked }) {
+  const { forParties, against } = sides(d)
+  const side = (
+    votes: number,
+    parties: string[],
+    won: boolean,
+    end = false
+  ) => (
+    <div style={{ flexGrow: votes }} className="min-w-0 basis-0">
+      <strong
+        className={cn("block text-title3 tabular-nums", end && "text-right")}
+      >
+        {votes}
+      </strong>
+      <span
+        className={cn(
+          "block h-2.5",
+          won ? "bg-foreground" : "bg-foreground/30"
+        )}
+      />
+      <span className={cn("mt-1.5 flex flex-wrap gap-1", end && "justify-end")}>
+        {parties.map((p) => (
+          <PartyChip key={p} code={p} size="sm" />
+        ))}
+      </span>
+    </div>
+  )
   return (
-    <Contested
-      rows={weekRows(data).contested}
-      title={`Senast, vecka ${weekNumber(week)}`}
-      nav={nav}
-    />
+    <div className="mt-3 flex gap-1">
+      {side(d.votesFor, forParties, d.got)}
+      {side(d.votesAgainst, against, !d.got, true)}
+    </div>
   )
 }
 
-function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
+/** Hem when this week has had no votes: the last one there was. */
+function LatestVote({ week, nav }: { week: WeekKey; nav: Nav }) {
+  const data = useWeek(week).data
+  if (!data || data.home.from !== weekRange(week).from) return null
+  // The last day's; of those, the one that would lead its week.
+  const { contested } = weekRows(data)
+  const last = contested
+    .map((r) => r.i.changed)
+    .sort()
+    .at(-1)
+  const top = contested.find((r) => r.i.changed === last)
+  if (!top) return null
+  const { i, c, d } = top
+  return (
+    <Section title="Senaste omröstningen" note={formatShortDate(i.changed)}>
+      <Go
+        href={hrefOf({ kind: "arende", id: i.id })}
+        onOpen={() => nav.push({ kind: "arende", id: i.id })}
+        className="block pt-1 text-left"
+      >
+        <h3 className="mb-1 font-heading text-title3 font-bold">
+          {c!.headline ?? i.title}
+        </h3>
+        <Who d={d!} score={false} />
+        <VoteBar d={d!} />
+      </Go>
+    </Section>
+  )
+}
+
+/**
+ * Hem: this week, what is new and what is coming; any week, what was
+ * decided. On a wide screen with nothing open beside it, in two columns.
+ */
+export function Hem({
+  week: key,
+  nav,
+  columns = false,
+}: {
+  week: WeekKey
+  nav: Nav
+  columns?: boolean
+}) {
   const week = useWeek(key)
   const openCase = use(OpenCase)
   // Another week starts at its top, wherever the last one was read to.
@@ -622,14 +678,14 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
     top0.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 })
   }, [key])
   const [quietOpen, setQuietOpen] = useState(false)
-  const [soonOpen, setSoonOpen] = useState(false)
   const before = useVotesBefore(key)
+  const now = key === thisWeek()
+  const front = useFront(now).data
   if (week.isPending) return <Wait />
   if (week.isError) return <Oops error={week.error} />
   const h = week.data.home
   const { decided, contested, quiet, awaiting } = weekRows(week.data)
-  const latest =
-    key === thisWeek() && !contested.length ? before?.week : undefined
+  const latest = now && !contested.length ? before?.week : undefined
   const n = h.signal.decided
   const summary = !n
     ? "Inga beslut den här veckan."
@@ -647,30 +703,31 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
         ]
           .filter(Boolean)
           .join(" ")
-  const soon = h.items
-    .filter((i) => i.scheduled)
-    .sort((a, b) => a.scheduled!.localeCompare(b.scheduled!))
   const open = (id: string) => nav.push({ kind: "arende", id })
 
-  return (
-    <div
-      ref={top0}
-      className={cn(
-        "pb-12 transition-opacity duration-200",
-        week.isPlaceholderData && "opacity-50"
-      )}
-    >
-      <header className="px-5 pt-5">
-        <h1 className="font-heading text-title1 font-semibold text-balance">
-          Vad riksdagen beslutade
-        </h1>
-        <WeekPicker week={key} nav={nav} />
-        <p className="mt-1 text-callout">{summary}</p>
-        <FollowedNews decided={decided} onOpen={open} />
-      </header>
-
+  const [newest, ...older] = front?.government ?? []
+  const lead = newest && (
+    <GovernmentLead
+      large={columns}
+      d={newest}
+      content={front!.content}
+      nav={nav}
+    />
+  )
+  const planned = !!front?.planned.length && (
+    <Planned days={front.planned} nav={nav} />
+  )
+  const more = older.length > 0 && (
+    <GovernmentMore
+      docs={older}
+      shown={[newest!.signers.at(-1)?.id ?? ""]}
+      nav={nav}
+    />
+  )
+  const vote = latest && <LatestVote week={latest} nav={nav} />
+  const decisions = (
+    <>
       <Contested rows={contested} title="Veckans viktigaste" nav={nav} />
-
       {quiet.length > 0 && (
         <Section title="Alla var överens">
           <Fold
@@ -698,7 +755,6 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
           )}
         </Section>
       )}
-
       {awaiting.length > 0 && (
         <Section
           title="Röstsiffrorna kommer"
@@ -720,56 +776,89 @@ function Hem({ week: key, nav }: { week: WeekKey; nav: Nav }) {
           </OpenList>
         </Section>
       )}
-
-      {soon.length > 0 && (
-        <Section title="Röstas snart" note={shortDay(soon[0]!.scheduled!)}>
-          <Fold
-            label={`${soon.length} ärenden`}
-            open={soonOpen}
-            onToggle={() => setSoonOpen(!soonOpen)}
-          />
-          {soonOpen && (
-            <Unfold>
-              <ul>
-                {soon.map((i) => (
-                  <li
-                    key={i.id}
-                    className="flex items-center justify-between gap-3 border-b border-hairline py-2 text-subhead last:border-0"
-                  >
-                    <span className="min-w-0">
-                      <span className="line-clamp-2">{i.title}</span>
-                      <span className="text-caption text-muted-foreground">
-                        {shortDay(i.scheduled!)}
-                      </span>
-                    </span>
-                    <Follow id={i.id} />
-                  </li>
-                ))}
-              </ul>
-            </Unfold>
-          )}
-        </Section>
+    </>
+  )
+  const weeks = (
+    <Section
+      title={now ? "Vecka för vecka" : "Fler veckor"}
+      note="Mörkt: omröstning"
+    >
+      {now && (
+        <>
+          <WeekPicker week={key} nav={nav} />
+          <p className="text-subhead text-muted-foreground">{summary}</p>
+        </>
       )}
+      <WeekStrip week={key} nav={nav} />
+      <EarlierWeek week={key} nav={nav} />
+    </Section>
+  )
+  const source = (
+    <p className="mx-5 mt-4 text-caption text-muted-foreground">
+      {h.updated && `Omröstningar till och med ${shortDay(h.updated)}. `}
+      Hämtas varje natt från{" "}
+      <a
+        href="https://data.riksdagen.se"
+        target="_blank"
+        rel="noreferrer"
+        className="link"
+      >
+        Riksdagens öppna data
+      </a>
+      .
+    </p>
+  )
+  const top = now ? (
+    <>
+      <h1 className="sr-only">Vad händer i riksdagen?</h1>
+      <FollowedNews decided={decided} onOpen={open} />
+    </>
+  ) : (
+    <header className="mt-2 bg-card px-5 pt-5 pb-4">
+      <h1 className="font-heading text-title1 font-bold text-balance">
+        Vad riksdagen beslutade
+      </h1>
+      <WeekPicker week={key} nav={nav} />
+      <p className="mt-1 text-callout">{summary}</p>
+      <FollowedNews decided={decided} onOpen={open} />
+    </header>
+  )
 
-      {latest && <LatestVotes week={latest} nav={nav} />}
-
-      <Section title="Fler veckor" note="Mörkt: omröstning">
-        <WeekStrip week={key} nav={nav} />
-        <EarlierWeek week={latest ?? key} nav={nav} />
-      </Section>
-      <p className="mx-5 mt-4 text-caption text-muted-foreground">
-        {h.updated && `Omröstningar till och med ${shortDay(h.updated)}. `}
-        Hämtas varje natt från{" "}
-        <a
-          href="https://data.riksdagen.se"
-          target="_blank"
-          rel="noreferrer"
-          className="link"
-        >
-          Riksdagens öppna data
-        </a>
-        .
-      </p>
+  return (
+    <div
+      ref={top0}
+      className={cn(
+        "pb-4 transition-opacity duration-200",
+        week.isPlaceholderData && "opacity-50"
+      )}
+    >
+      {columns ? (
+        <div className="grid grid-cols-[2fr_1fr] items-start gap-x-3 pt-2">
+          <div className="min-w-0">
+            {top}
+            {decisions}
+            {lead}
+            {more}
+          </div>
+          <div className="min-w-0">
+            {planned}
+            {vote}
+            {weeks}
+            {source}
+          </div>
+        </div>
+      ) : (
+        <>
+          {top}
+          {decisions}
+          {lead}
+          {planned}
+          {more}
+          {vote}
+          {weeks}
+          {source}
+        </>
+      )}
     </div>
   )
 }
@@ -1217,7 +1306,7 @@ function Sok({ q0, nav }: { q0: string; nav: Nav }) {
   })
   const list = (hits.data?.pages ?? []).flatMap((p) => p.slice(0, PAGE))
   return (
-    <div className="pb-12">
+    <div className="pb-2">
       <LayerHeader
         question="Sök bland beslut, förslag och motioner"
         title="Vad letar du efter?"
@@ -1347,18 +1436,21 @@ export function Share({
   const qc = useQueryClient()
   const [copied, setCopied] = useState(false)
   const share = async () => {
-    const c = qc.getQueryData<Case>(["flow", "case", s.id])
+    const m = qc.getQueryData<Matter>(["flow", "case", s.id])
     const punkt = s.kind === "omrostning" ? s.punkt : undefined
-    const v = c && voteCard(c, punkt)
+    const decided = m && !isAhead(m) ? m : undefined
+    const v = decided && voteCard(decided, punkt)
     // The link opens the vote itself.
     const at = v ? `/punkt/${encodeURIComponent(v.punkt)}` : ""
     const url = `${location.origin}/arende/${encodeURIComponent(s.id)}${at}`
-    const title = c?.headline ?? c?.title ?? "Ett beslut i riksdagen"
+    const title = decided?.headline ?? m?.title ?? "Ett beslut i riksdagen"
     const text = v
       ? `${v.won.votes}–${v.lost.votes}. Vad hade du röstat?`
-      : c
-        ? shareLine(c, punkt).text
-        : title
+      : decided
+        ? shareLine(decided, punkt).text
+        : m && isAhead(m)
+          ? aheadLine(m, today())
+          : title
     if (navigator.share) {
       try {
         await navigator.share({ title, text, url })
@@ -1545,7 +1637,7 @@ function FollowedNews({
   const hits = decided.filter((i) => mine.includes(i.id))
   if (!hits.length) return null
   return (
-    <div className="mt-3 border-l-2 border-foreground pl-3">
+    <div className="mt-2 border-l-4 border-status bg-card px-4 py-3">
       <p className="text-caption font-semibold tracking-wide uppercase">
         Du bevakade
       </p>
@@ -1574,7 +1666,7 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
   const voted = new Set(ds.map((d) => d.point.punkt))
   const quiet = c.points.filter((p) => !voted.has(p.punkt))
   return (
-    <div className="pb-12">
+    <div className="pb-2">
       <LayerHeader
         question={`${c.decided ? `Beslutat ${formatDate(c.decided)}` : "Inte beslutat än"} · ${c.committee}`}
         title={c.headline ?? c.title}
@@ -1595,7 +1687,14 @@ function Arende({ c, nav }: { c: Case; nav: Nav }) {
             ))}
           </Unfold>
         )}
+        {c.steps && (
+          <div className="mt-2 -mb-2">
+            <Follow id={c.id} />
+          </div>
+        )}
       </LayerHeader>
+
+      {c.steps && <Steps steps={c.steps} />}
 
       {ds.length > 0 && (
         <Section
@@ -1754,7 +1853,7 @@ function Omrostning({ c, punkt, nav }: { c: Case; punkt: string; nav: Nav }) {
   const rounds = roundsOf(c, p)
   const fell = fellFirst(c, p)
   return (
-    <div className="pb-12">
+    <div className="pb-2">
       <LayerHeader question="Hur röstade alla?" title={p.title}>
         <div className="mt-2">
           <Verdict d={d} />
@@ -2093,7 +2192,7 @@ function Parti({
     (a, b) => order(a.party) - order(b.party)
   )
   return (
-    <div className="pb-12">
+    <div className="pb-2">
       <LayerHeader
         question={`Vilka röstar ${s.parti} med?`}
         title={party(s.parti).name}
@@ -2196,7 +2295,7 @@ function Kallor({ c }: { c: Case }) {
       : []),
   ]
   return (
-    <div className="pb-12">
+    <div className="pb-2">
       <LayerHeader question="Var kommer det ifrån?" title="Källor">
         <p className="mt-2 text-callout text-muted-foreground">
           Allt som ledde fram till beslutet, i ordning. ↗ öppnar dokumentet hos

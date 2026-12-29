@@ -6,6 +6,8 @@
 import { Hono } from "hono"
 import {
   committeeName,
+  governmentDoc,
+  mainContent,
   pairHistory,
   parseWeek,
   weekOf,
@@ -17,14 +19,18 @@ import {
   stateLine,
   voteOutcome,
   winningSide,
+  type V1Front,
   type V1Home,
 } from "@workspace/shared"
 import {
   changedReports,
   decidedDays,
   datedPartyLines,
+  latestGovernmentDocs,
   latestVoteDay,
   nextDecisionDay,
+  plannedReports,
+  readDocuments,
   reportTitles,
   reportVotes,
   voteFacts,
@@ -32,6 +38,8 @@ import {
 } from "@workspace/store"
 import { stockholmDay } from "../clock.ts"
 import type { AppEnv } from "../env.ts"
+import { riksdagen } from "../riksdagen.ts"
+import { cachedJson, TTL } from "../upstream.ts"
 import { cases } from "./cases.ts"
 
 export const v1 = new Hono<AppEnv>()
@@ -145,6 +153,53 @@ v1.get("/home", async (c) => {
   // Short while v1 changes shape often: a stale body would not parse.
   c.header("Cache-Control", `public, max-age=${current ? 60 : 3600}`)
   return c.json(body)
+})
+
+/** What Hem leads with and one row for each of the rest. */
+const GOVERNMENT_DOCS = 4
+
+/** What is new from the government, and every decision with a day set. */
+v1.get("/front", (c) => {
+  const db = c.env.DB
+  const today = stockholmDay()
+  return cachedJson(
+    `https://front-1.riksapp/${today}`,
+    TTL.minutes,
+    c.executionCtx,
+    async (): Promise<V1Front> => {
+      const [ids, reports] = await Promise.all([
+        latestGovernmentDocs(db, GOVERNMENT_DOCS),
+        plannedReports(db, today),
+      ])
+      const [docs, html] = await Promise.all([
+        readDocuments(db, ids),
+        // How the newest describes itself; Hem works without it.
+        ids[0]
+          ? riksdagen(c.executionCtx)
+              .html(ids[0])
+              .catch(() => null)
+          : null,
+      ])
+      const days = [...new Set(reports.map((r) => r.date))]
+      return {
+        government: ids.flatMap((id) => {
+          const doc = docs.get(id)
+          return doc ? [governmentDoc(doc)] : []
+        }),
+        content: html ? mainContent(html) : [],
+        planned: days.map((date) => ({
+          date,
+          items: reports
+            .filter((r) => r.date === date)
+            .map((r) => ({
+              id: r.id,
+              title: r.title,
+              committee: committeeName(r.organ),
+            })),
+        })),
+      }
+    }
+  )
 })
 
 /**

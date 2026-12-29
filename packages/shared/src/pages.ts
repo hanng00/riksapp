@@ -6,6 +6,7 @@
  * /ai, have their words here too, for the same reason.
  */
 import { utskottOf } from "@workspace/domain"
+import { aheadLine, type Ahead } from "./ahead.ts"
 import { andList, byMargin, partiesVoting } from "./reading.ts"
 import type { Case, CasePoint } from "./schemas.ts"
 import { weekNumber, type WeekKey } from "./weeks.ts"
@@ -98,6 +99,14 @@ export function caseHead(c: Case): PageHead {
       .join(" "),
   }
 }
+
+/** An ärende nobody has decided: when it is, and what happens until then. */
+export const aheadHead = (a: Ahead, today: string): PageHead => ({
+  title: named(
+    `${a.title}: ${a.report ? "på väg till beslut" : a.doc?.kind === "skr" ? "ny skrivelse" : "ny proposition"}`
+  ),
+  description: aheadLine(a, today),
+})
 
 /** Words that say what kind of paper a report is, not what it is about. */
 const FORM = new Set(

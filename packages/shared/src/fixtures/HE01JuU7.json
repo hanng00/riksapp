@@ -1,0 +1,133 @@
+{
+  "dokumentstatus": {
+    "dokument": {
+      "hangar_id": "5297893",
+      "dok_id": "HE01JuU7",
+      "rm": "2026/27",
+      "beteckning": "JuU7",
+      "typ": "bet",
+      "subtyp": "bet",
+      "doktyp": "bet",
+      "typrubrik": "Betänkande 2026/27:JuU7",
+      "dokumentnamn": "Betänkande",
+      "debattnamn": "Debatt om förslag",
+      "tempbeteckning": "",
+      "organ": "JuU",
+      "mottagare": "",
+      "nummer": "7",
+      "slutnummer": "0",
+      "datum": "2026-10-06 00:00:00",
+      "systemdatum": "2026-12-10 09:37:23",
+      "publicerad": "2026-10-06 15:22:20",
+      "titel": "Uppföljning av den nationella strategin mot organiserad brottslighet",
+      "subtitel": "",
+      "status": "planerat",
+      "htmlformat": "",
+      "relaterat_id": "",
+      "source": "Brus",
+      "sourceid": "30b6ca49-480f-42e7-a011-39e9fcb07cfd",
+      "dokument_url_text": "https://data.riksdagen.se/dokument/HE01JuU7/text",
+      "dokument_url_html": "https://data.riksdagen.se/dokument/HE01JuU7",
+      "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HE01JuU7",
+      "utskottsforslag_url_xml": "https://data.riksdagen.se/utskottsforslag/HE01JuU7",
+      "html": ""
+    },
+    "dokaktivitet": {
+      "aktivitet": [
+        {
+          "kod": "UBE",
+          "namn": "Beredning",
+          "datum": "2026-11-19 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": ""
+        },
+        {
+          "kod": "UBE",
+          "namn": "Beredning",
+          "datum": "2026-12-15 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": ""
+        },
+        {
+          "kod": "JUS",
+          "namn": "Justering",
+          "datum": "2027-01-14 00:00:00",
+          "status": "planerat",
+          "ordning": "0",
+          "process": ""
+        },
+        {
+          "kod": "TRY",
+          "namn": "Trycklov",
+          "datum": "2027-01-15 00:00:00",
+          "status": "planerat",
+          "ordning": "0",
+          "process": ""
+        },
+        {
+          "kod": "B",
+          "namn": "Bordläggning",
+          "datum": "2027-01-19 00:00:00",
+          "status": "planerat",
+          "ordning": "0",
+          "process": ""
+        },
+        {
+          "kod": "BEH",
+          "namn": "Behandling",
+          "datum": "2027-01-20 00:00:00",
+          "status": "planerat",
+          "ordning": "0",
+          "process": ""
+        },
+        {
+          "kod": "BES",
+          "namn": "Beslut",
+          "datum": "2027-01-20 00:00:00",
+          "status": "planerat",
+          "ordning": "0",
+          "process": ""
+        }
+      ]
+    },
+    "dokuppgift": {
+      "uppgift": {
+        "kod": "statustext",
+        "namn": "statustext",
+        "text": "Utskottet arbetar med ärendet",
+        "dok_id": "HE01JuU7",
+        "systemdatum": "2026-11-20 00:16:01"
+      }
+    },
+    "dokreferens": {
+      "referens": [
+        {
+          "referenstyp": "behandlar",
+          "uppgift": "Skrivelse 2025/26:274 Uppföljning av den nationella strategin mot organiserad brottslighet",
+          "ref_dok_id": "HD03274",
+          "ref_dok_typ": "prop",
+          "ref_dok_rm": "2025/26",
+          "ref_dok_bet": "274",
+          "ref_dok_titel": "Uppföljning av den nationella strategin mot organiserad brottslighet",
+          "ref_dok_subtitel": "",
+          "ref_dok_subtyp": "skr",
+          "ref_dok_dokumentnamn": "Regeringens skrivelse"
+        },
+        {
+          "referenstyp": "talarlista",
+          "uppgift": "talarlista 2026/27:0 Onsdag den 20 januari 2027",
+          "ref_dok_id": "HE0J20270120",
+          "ref_dok_typ": "t-lista",
+          "ref_dok_rm": "2026/27",
+          "ref_dok_bet": "0",
+          "ref_dok_titel": "Onsdag den 20 januari 2027",
+          "ref_dok_subtitel": "",
+          "ref_dok_subtyp": "",
+          "ref_dok_dokumentnamn": "Talarlista"
+        }
+      ]
+    }
+  }
+}

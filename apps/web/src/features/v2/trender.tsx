@@ -115,7 +115,7 @@ const KIND_TONE: Record<TrendItem["kind"], string> = {
 }
 
 const Truth = () => (
-  <p className="mx-5 mt-6 border-t border-hairline pt-2 text-caption text-muted-foreground">
+  <p className="mx-5 mt-3 text-caption text-muted-foreground">
     Räknar motioner, skriftliga frågor, interpellationer, propositioner och
     betänkanden som använder ordet, sedan hösten 2022. Det visar hur mycket det
     pratas om, inte vad partierna tycker: det syns i hur de röstar.
@@ -553,14 +553,13 @@ export function Tidslinje({
             </Section>
 
             <Section
-              className="mt-14 pt-3"
               title="Från första motionen till beslut"
               note={decisions.length ? `${decisions.length} beslut` : undefined}
             >
               <Milestones s={s} items={items} onOpen={onOpen} />
             </Section>
 
-            <Section className="mt-14 pt-3" title="Senast">
+            <Section title="Senast">
               <Latest items={items.filter((i) => i.kind !== "bet")} />
             </Section>
             <Truth />

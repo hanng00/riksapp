@@ -7,21 +7,24 @@
 import { ImageResponse, type VNode } from "@cf-wasm/og"
 import { Hono } from "hono"
 import {
+  aheadHead,
   caseHead,
+  isAhead,
   shareLine,
   shortDay,
   voteCard,
   type CardSide,
-  type Case,
+  type Matter,
   type VoteCard,
 } from "@workspace/shared"
 import type { AppContext, AppEnv } from "../env.ts"
+import { stockholmDay } from "../clock.ts"
 import { TTL } from "../upstream.ts"
 import { appPage, notFoundPage, writePage } from "../page.ts"
-import { caseHtml } from "../text.ts"
-import { loadCase, loadRelated } from "./cases.ts"
+import { aheadHtml, caseHtml } from "../text.ts"
+import { loadMatter, loadRelated } from "./cases.ts"
 
-type Card = { title: string; text: string; vote: VoteCard | null; case: Case }
+type Card = { title: string; text: string; vote: VoteCard | null; case: Matter }
 
 /** The card for a case, kept a while in the edge cache: building a case is heavy. */
 async function cardOf(
@@ -30,17 +33,24 @@ async function cardOf(
   punkt?: string
 ): Promise<Card | null> {
   const key = new Request(
-    `https://card-2.riksapp/${encodeURIComponent(id)}?punkt=${encodeURIComponent(punkt ?? "")}`
+    `https://card-3.riksapp/${encodeURIComponent(id)}?punkt=${encodeURIComponent(punkt ?? "")}`
   )
   const hit = await caches.default.match(key)
   if (hit) return hit.json()
-  const found = await loadCase(c, id)
+  const found = await loadMatter(c, id)
   if (!found) return null
-  const card: Card = {
-    ...shareLine(found, punkt),
-    vote: voteCard(found, punkt),
-    case: found,
-  }
+  const card: Card = isAhead(found)
+    ? {
+        title: found.title,
+        text: aheadHead(found, stockholmDay()).description,
+        vote: null,
+        case: found,
+      }
+    : {
+        ...shareLine(found, punkt),
+        vote: voteCard(found, punkt),
+        case: found,
+      }
   c.executionCtx.waitUntil(
     caches.default.put(
       key,
@@ -66,7 +76,7 @@ export async function casePage(c: AppContext): Promise<Response> {
     console.warn("No page for", id, e)
     return appPage(c)
   }
-  // Not a document we know, or one no committee has handled yet.
+  // Not a document we know, or a motion no committee has handled yet.
   if (!card) return notFoundPage(c)
 
   const v = card.vote
@@ -74,10 +84,14 @@ export async function casePage(c: AppContext): Promise<Response> {
   const id64 = encodeURIComponent(id)
   const related = await loadRelated(c, card.case.id).catch(() => [])
   return writePage(c, {
-    ...caseHead(card.case),
+    ...(isAhead(card.case)
+      ? aheadHead(card.case, stockholmDay())
+      : caseHead(card.case)),
     // A vote's and the sources' pages repeat the ärende: it stands for them.
     path: `/arende/${encodeURIComponent(card.case.id)}`,
-    html: caseHtml(card.case, related),
+    html: isAhead(card.case)
+      ? aheadHtml(card.case, stockholmDay())
+      : caseHtml(card.case, related),
     data: { id, case: card.case, related },
     og: {
       type: "article",

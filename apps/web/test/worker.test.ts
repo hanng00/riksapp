@@ -1,9 +1,25 @@
 import { env, exports } from "cloudflare:workers"
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 import { z } from "zod"
 import { voteFacts, type IndexRow, type RostRow } from "@workspace/domain"
 import { documentRows, DocumentFile } from "@workspace/riksdagen"
-import { Case, FeedItem, V1Home, VoteDetail, weekOf } from "@workspace/shared"
+import {
+  Ahead,
+  Case,
+  FeedItem,
+  V1Front,
+  V1Home,
+  VoteDetail,
+  weekOf,
+} from "@workspace/shared"
 import { migrate, runBatched, writeDocument, writeVote } from "@workspace/store"
 import {
   Client,
@@ -11,6 +27,9 @@ import {
 } from "@modelcontextprotocol/client"
 import question from "../../../packages/riksdagen/src/fixtures/fr-HA111.json"
 import answer from "../../../packages/riksdagen/src/fixtures/frs-HA121.json"
+import skrivelse from "../../../packages/shared/src/fixtures/HE0324.json"
+import strategy from "../../../packages/shared/src/fixtures/HD03274.json"
+import juu7 from "../../../packages/shared/src/fixtures/HE01JuU7.json"
 import sou24 from "../../../packages/riksdagen/src/fixtures/bet-hc01sou24.json"
 
 const get = (path: string) =>
@@ -209,6 +228,75 @@ describe("cases", () => {
 
   it("answers 404 for a document the model does not hold", async () => {
     expect((await get("/api/cases/nope")).status).toBe(404)
+  })
+})
+
+describe("what is ahead", () => {
+  beforeAll(async () => {
+    vi.useFakeTimers({
+      now: new Date("2026-12-29T12:00:00Z"),
+      toFake: ["Date"],
+    })
+    for (const [file, kind] of [
+      [skrivelse, "prop"],
+      [strategy, "prop"],
+      [juu7, "bet"],
+    ] as const) {
+      const rows = documentRows(DocumentFile.parse(file).dokumentstatus)
+      const { dok_id: id, rm, titel: title, datum: date } = rows.dokument
+      await runBatched(
+        env.DB,
+        writeDocument(env.DB, rows, {
+          ...{
+            id,
+            rm,
+            kind,
+            title,
+            date,
+            preview: "",
+            summary: "",
+            people: "",
+          },
+          ...{ done: null, from_id: null, from_name: null },
+          ...{ to_id: null, to_name: null },
+        })
+      )
+    }
+  })
+  afterAll(() => vi.useRealTimers())
+
+  it("lists new government documents and the days with decisions", async () => {
+    const front = V1Front.parse(await (await get("/api/v1/front")).json())
+    expect(front.government.map((d) => d.id)).toEqual(["HE0324", "HD03274"])
+    expect(front.planned).toEqual([
+      {
+        date: "2027-01-20",
+        items: [
+          {
+            id: "HE01JuU7",
+            title: expect.any(String),
+            committee: "Justitieutskottet",
+          },
+        ],
+      },
+    ])
+  })
+
+  it("tells of a document before any committee has reported on it", async () => {
+    const a = Ahead.parse(await (await get("/api/cases/HE0324")).json())
+    expect(a).toMatchObject({ id: "HE0324", report: null })
+    const page = await get("/arende/HE0324")
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain(
+      "Justitieutskottet får skrivelsen 13 januari."
+    )
+  })
+
+  it("opens the planned report from the document it is about", async () => {
+    for (const id of ["HD03274", "HE01JuU7"]) {
+      const a = Ahead.parse(await (await get(`/api/cases/${id}`)).json())
+      expect(a).toMatchObject({ id: "HE01JuU7", doc: { id: "HD03274" } })
+    }
   })
 })
 

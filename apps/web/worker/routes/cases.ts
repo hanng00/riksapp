@@ -7,6 +7,7 @@
 import { Hono } from "hono"
 import {
   type Case,
+  type Matter,
   agreementRows,
   caseSources,
   committeeName,
@@ -14,6 +15,8 @@ import {
   handledIn,
   issueMotionIds,
   relatedQueries,
+  stepsAhead,
+  toAhead,
   toCase,
   utskottOf,
 } from "@workspace/shared"
@@ -33,9 +36,12 @@ import { TTL } from "../upstream.ts"
 
 export const cases = new Hono<AppEnv>()
 
-/** A report's dok_id; a proposition or motion opens the report that handles it. */
+/**
+ * A report's dok_id; a proposition or motion opens the report that handles
+ * it. Before there is something decided or proposed: what is known so far.
+ */
 cases.get("/:dokId", async (c) => {
-  const found = await loadCase(c, c.req.param("dokId"))
+  const found = await loadMatter(c, c.req.param("dokId"))
   if (!found)
     return c.json({ error: "Inget utskott har behandlat det här än." }, 404)
   // Short: a browser must not keep a case across a deploy or a night's load.
@@ -62,6 +68,48 @@ export async function loadRelated(
     if (found.length) return found
   }
   return []
+}
+
+/** The report that handles a document, and the bill it is about. */
+async function reportOf(c: AppContext, dokId: string) {
+  const one = async (id: string) =>
+    (await readDocuments(c.env.DB, [id])).get(id) ?? null
+  const asked = await one(dokId)
+  if (!asked) return { doc: null, report: null }
+  if (asked.dokument.doktyp === "bet") {
+    const bill = caseSources(asked).propositions[0]
+    return { doc: bill ? await one(bill) : null, report: asked }
+  }
+  const bet = handledIn(asked)
+  return {
+    doc: asked.dokument.doktyp === "prop" ? asked : null,
+    report: bet ? await one(bet) : null,
+  }
+}
+
+/**
+ * What /arende/… shows for a dok_id: the case, with the days ahead while it
+ * is undecided, or an Ahead while there is no proposal to tell of.
+ */
+export async function loadMatter(
+  c: AppContext,
+  dokId: string
+): Promise<Matter | null> {
+  const today = stockholmDay()
+  const { doc, report } = await reportOf(c, dokId)
+  const ahead = toAhead({ doc, report, html: null, today })
+  if (ahead) {
+    if (!doc) return ahead
+    // The document's own summary; the page works without it.
+    const html = await riksdagen(c.executionCtx)
+      .html(doc.dokument.dok_id)
+      .catch(() => null)
+    return html ? toAhead({ doc, report, html, today }) : ahead
+  }
+  const found = await loadCase(c, dokId)
+  return found && !found.decided
+    ? { ...found, steps: stepsAhead(doc, report, today) }
+    : found
 }
 
 /** The case for a dok_id, or null when no committee has handled it yet. */
