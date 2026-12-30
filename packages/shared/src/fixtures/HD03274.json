@@ -1,0 +1,141 @@
+{
+  "dokumentstatus": {
+    "dokument": {
+      "hangar_id": "5294957",
+      "dok_id": "HD03274",
+      "rm": "2025/26",
+      "beteckning": "274",
+      "typ": "prop",
+      "subtyp": "skr",
+      "doktyp": "prop",
+      "typrubrik": "Regeringens skrivelse 2025/26:274",
+      "dokumentnamn": "Regeringens skrivelse",
+      "debattnamn": "Proposition",
+      "tempbeteckning": "",
+      "organ": "Justitiedepartementet",
+      "mottagare": "JuU",
+      "nummer": "274",
+      "slutnummer": "0",
+      "datum": "2026-06-23 00:00:00",
+      "systemdatum": "2026-10-06 15:22:05",
+      "publicerad": "2026-06-23 00:00:00",
+      "titel": "Uppföljning av den nationella strategin mot organiserad brottslighet",
+      "subtitel": "",
+      "status": "",
+      "htmlformat": "html-ec",
+      "relaterat_id": "",
+      "source": "prop-RIM",
+      "sourceid": "3d9c14d0-7380-4e85-a484-90b0645c1e4d",
+      "dokument_url_text": "https://data.riksdagen.se/dokument/HD03274/text",
+      "dokument_url_html": "https://data.riksdagen.se/dokument/HD03274",
+      "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HD03274",
+      "html": ""
+    },
+    "dokaktivitet": {
+      "aktivitet": [
+        {
+          "kod": "INL",
+          "namn": "Inlämnad",
+          "datum": "2026-06-23 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        },
+        {
+          "kod": "B",
+          "namn": "Bordlagd",
+          "datum": "2026-06-25 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        },
+        {
+          "kod": "HÄN",
+          "namn": "Hänvisad",
+          "datum": "2026-06-26 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        },
+        {
+          "kod": "MOT",
+          "namn": "Motionstid slutar",
+          "datum": "2026-10-13 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        }
+      ]
+    },
+    "dokintressent": {
+      "intressent": [
+        {
+          "intressent_id": "0512510717328",
+          "namn": "Ebba Busch",
+          "partibet": "KD",
+          "ordning": "1",
+          "roll": "Statsråd1"
+        },
+        {
+          "intressent_id": "0897334717419",
+          "namn": "Gunnar Strömmer",
+          "partibet": "M",
+          "ordning": "2",
+          "roll": "Statsråd2"
+        }
+      ]
+    },
+    "dokuppgift": {
+      "uppgift": [
+        {
+          "kod": "inlamnatav",
+          "namn": "Inlämnat av",
+          "text": "Justitiedepartementet",
+          "dok_id": "HD03274",
+          "systemdatum": "2026-10-06 15:22:05"
+        },
+        {
+          "kod": "statustext",
+          "namn": "statustext",
+          "text": "Skrivelsen bereds i utskott",
+          "dok_id": "HD03274",
+          "systemdatum": "2026-07-13 13:27:52"
+        },
+        {
+          "kod": "tilldelat",
+          "namn": "Tilldelat",
+          "text": "Justitieutskottet",
+          "dok_id": "HD03274",
+          "systemdatum": "2026-10-06 15:22:05"
+        }
+      ]
+    },
+    "dokbilaga": {
+      "bilaga": [
+        {
+          "dok_id": "HD03274",
+          "subtitel": "",
+          "filnamn": "Skrivelse_274_202526.pdf",
+          "filstorlek": "480702",
+          "filtyp": "pdf",
+          "titel": "Uppföljning av den nationella strategin mot organiserad brottslighet",
+          "fil_url": "https://data.riksdagen.se/fil/3DB90DC8-CF83-4B38-A9E2-4F40B273E04E"
+        }
+      ]
+    },
+    "dokreferens": {
+      "referens": {
+        "referenstyp": "behandlas_i",
+        "uppgift": "2026/27:JuU7",
+        "ref_dok_id": "HE01JuU7",
+        "ref_dok_typ": "bet",
+        "ref_dok_rm": "2026/27",
+        "ref_dok_bet": "JuU7",
+        "ref_dok_titel": "Uppföljning av den nationella strategin mot organiserad brottslighet",
+        "ref_dok_subtitel": "",
+        "ref_dok_subtyp": "bet",
+        "ref_dok_dokumentnamn": "Betänkande"
+      }
+    }
+  }
+}

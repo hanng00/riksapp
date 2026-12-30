@@ -20,6 +20,7 @@ import {
 
 import { readCorrections } from "./corrections.ts"
 import { reportParagraphs } from "./insights.ts"
+import type { Person } from "./schemas.ts"
 
 /** A motion a proposal grants or rejects: "2025/26:3590 … yrkande 12". */
 export type MotionCite = { rm: string; nr: string; yrkanden: string[] }
@@ -132,7 +133,11 @@ export type Issue = {
    * committee's own wording, not the motion's. The quote is still theirs.
    */
   partial: boolean
+  /** The motion the text is quoted from, and everyone who signed it. */
+  motion?: SignedMotion
 }
+
+export type SignedMotion = { id: string; signers: Person[] }
 
 /** "Därmed bifaller riksdagen delvis motionerna …": a grant of less than asked. */
 const grantsInPart = (text: string) =>
@@ -144,7 +149,10 @@ export type IssueInput = {
   reservation: string | null
   reservationParties: string[]
   /** Motions by "rm:nr", with their yrkanden and party. */
-  motions: Map<string, { yrkanden: Map<string, string>; party: string }>
+  motions: Map<
+    string,
+    { yrkanden: Map<string, string>; party: string; signed?: SignedMotion }
+  >
   /** How each party voted, when known: an issue's askers must have voted for it. */
   lines?: Map<string, string | null>
 }
@@ -155,7 +163,7 @@ function firstDemand(cites: MotionCite[], motions: IssueInput["motions"]) {
     if (!m) continue
     for (const y of c.yrkanden.length ? c.yrkanden : ["1"]) {
       const text = demandOf(m.yrkanden.get(y) ?? "")
-      if (text) return { text, party: m.party }
+      if (text) return { text, party: m.party, signed: m.signed }
     }
   }
   return null
@@ -198,6 +206,7 @@ export function issueOf(i: IssueInput): Issue | null {
         from: d.party,
         of: demandCount(granted),
         partial: grantsInPart(i.proposal),
+        ...(d.signed && { motion: d.signed }),
       }
   }
   const theirs = i.reservation ? grantedMotions(i.reservation) : []
@@ -214,6 +223,7 @@ export function issueOf(i: IssueInput): Issue | null {
         from: d.party,
         of: demandCount(theirs),
         partial: grantsInPart(i.reservation ?? ""),
+        ...(d.signed && { motion: d.signed }),
       }
   }
   return null

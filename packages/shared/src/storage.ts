@@ -26,8 +26,5 @@ export const debateIndexKey = (rm: string) => `debates/${slug(rm)}/index.json`
  */
 export const debatesByDocKey = (rm: string) => `debates/${slug(rm)}/by-doc.json`
 
-/** Gold: Trender's overview, every term's summary, built nightly. */
-export const trendsIndexKey = "trends/index.json"
-
-/** Gold: one trend's summary and documents, built nightly. */
-export const trendKey = (id: string) => `trends/${id}.json`
+/** Gold: Trender (V1Trends), built nightly. */
+export const trendsKey = "trends/topics.json"

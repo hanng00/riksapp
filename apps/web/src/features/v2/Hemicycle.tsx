@@ -50,6 +50,15 @@ const layout = (n: number, rows: number) => {
   return CACHE.get(key)!
 }
 
+/**
+ * The chamber parted by a vote: those who voted `left` first, then those who
+ * were away or abstained, then the other side, each in seating order.
+ */
+function parted(p: CasePoint, left: "Ja" | "Nej") {
+  const at = (v: Vote) => (v === left ? 0 : v === "Ja" || v === "Nej" ? 2 : 1)
+  return members(p).sort((a, b) => at(a.vote) - at(b.vote))
+}
+
 /** Each member's vote, grouped by party in seating order. */
 function members(p: CasePoint) {
   const byParty = [...p.byParty].sort(
@@ -69,6 +78,7 @@ export function Hemicycle({
   labels = true,
   focus,
   invert = false,
+  left,
 }: {
   point: CasePoint
   size?: number
@@ -77,8 +87,10 @@ export function Hemicycle({
   focus?: string[]
   /** Colour by "for the demand": a reservation's backers voted Nej. */
   invert?: boolean
+  /** Seat by side instead, this one to the left, in the parties' colours. */
+  left?: "Ja" | "Nej"
 }) {
-  const ms = members(point)
+  const ms = left ? parted(point, left) : members(point)
   const rows = size < 120 ? 6 : 11
   const pos = layout(ms.length, rows)
   const r = size < 120 ? 0.035 : 0.028
@@ -106,13 +118,15 @@ export function Hemicycle({
             cy={pos[i]!.y}
             r={r}
             fill={
-              FILL[
-                invert && m.vote === "Ja"
-                  ? "Nej"
-                  : invert && m.vote === "Nej"
-                    ? "Ja"
-                    : m.vote
-              ]
+              left && (m.vote === "Ja" || m.vote === "Nej")
+                ? party(m.party).color
+                : FILL[
+                    invert && m.vote === "Ja"
+                      ? "Nej"
+                      : invert && m.vote === "Nej"
+                        ? "Ja"
+                        : m.vote
+                  ]
             }
             opacity={focus && !focus.includes(m.party) ? 0.18 : 1}
           />

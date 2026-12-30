@@ -11,6 +11,7 @@ import type { AppEnv } from "./env.ts"
 import { cases } from "./routes/cases.ts"
 import { feed } from "./routes/feed.ts"
 import { health } from "./routes/health.ts"
+import { photo } from "./routes/photo.ts"
 import { mcp } from "./routes/mcp.ts"
 import { pages } from "./routes/pages.ts"
 import { casePage, og } from "./routes/share.ts"
@@ -28,6 +29,7 @@ app.route("/votes", votes)
 app.route("/v1", v1)
 app.route("/trends", trends)
 app.route("/og", og)
+app.route("/photo", photo)
 app.route("/", feed)
 
 /** Pages the Worker writes before the app takes over: see page.ts. */

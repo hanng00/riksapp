@@ -115,6 +115,62 @@ export function decisionText(p: CasePoint): string {
   )
 }
 
+/**
+ * "Vad ändras": the decision's effect, in Riksdagen's own plain words, with
+ * the procedure taken out. "Riksdagen sa ja till regeringens förslag som
+ * innebär att X" → "X"; a list the summary announces becomes points.
+ */
+export function whatChanges(c: Case): {
+  lead: string
+  points: string[]
+  from: string | null
+} | null {
+  const paras = c.summary.flatMap((p) => p.split(/(?<=\.)\s+(?=[A-ZÅÄÖ])/))
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+  const rewrite = (t: string): string | null => {
+    if (
+      /^Riksdagen sa (?:också )?ja till (?:regeringens|utskottets) förslag\.$/.test(
+        t
+      )
+    )
+      return null
+    let m = t.match(
+      /^Riksdagen sa ja till regeringens förslag som innebär att (.+)$/
+    )
+    if (m) return cap(m[1]!)
+    m = t.match(
+      /^Riksdagen riktar (?:ett|flera) tillkännagivanden?, (?:en|flera) uppmaning(?:ar)?, till regeringen om att (.+)$/
+    )
+    if (m) return `Regeringen uppmanas att ${m[1]}`
+
+    if (/^Riksdagen sa nej till/.test(t))
+      return "Inget ändras: riksdagen sa nej till förslagen."
+    return t
+  }
+  let lead: string | null = null
+  let i = 0
+  for (; i < paras.length && !lead; i++) lead = rewrite(paras[i]!)
+  if (!lead) return null
+  // "Riksdagen sa ja till regeringens förslag till ändringar i abortlagen."
+  // names the law, not the change: the next sentence says what it does.
+  if (lead.length < 90 && paras[i] && !/(?:\batt|:)$/.test(paras[i]!))
+    lead = `${lead} ${paras[i++]}`
+  // "Lagändringarna innebär bland annat att" / "…följande krav:" announce a list.
+  const points: string[] = []
+  const at = paras.findIndex((p, k) => k >= i && /(?:\batt|:)$/.test(p))
+  if (at >= 0)
+    for (const p of paras.slice(at + 1, at + 4))
+      if (p.length < 220 && !/(?:\batt|:)$/.test(p))
+        points.push(cap(p.replace(/[.;,]*$/, "")))
+  const from =
+    c.summary
+      .join(" ")
+      .match(
+        /(?:träder i kraft|börja[r]? gälla) (?:den )?(\d{1,2} \w+ \d{4})/
+      )?.[1] ?? null
+  return { lead, points, from }
+}
+
 /* ---------- Parties and points ---------- */
 
 /** Parties in seating order, independents out. */

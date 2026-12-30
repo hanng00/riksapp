@@ -12,9 +12,11 @@
  * comes from here: no px sizes, hex colours or hand-written shadows in
  * components.
  *
- * The look is a newspaper's, not a phone's: warm paper, black ink, serif
- * headlines, thin rules between things instead of cards and shadows, small
- * corners. Taps are shown by an arrow and an underline, not by a colour.
+ * The look is an app's that knows its newspapers: white panels on a warm
+ * ground, one thing in each, serif headlines and sans labels. Thin rules
+ * inside a panel, no shadows, small corners. One colour, plum (--status),
+ * says what is new and where things are; taps are shown by an arrow and an
+ * underline, not by a colour.
  * Inspired by:
  *   - Newspapers (FT, NYT, DN) and Sana: hierarchy by type and rules,
  *     serif for headlines and for what the parties wrote, colour only
@@ -103,6 +105,8 @@
   --color-party-m: var(--party-m);
   --color-party-sd: var(--party-sd);
   --color-hairline: var(--hairline);
+  --color-status: var(--status);
+  --color-tint: var(--tint);
   --color-riksdag: var(--riksdag);
   --color-government: var(--government);
   --color-paper: var(--paper);
@@ -161,20 +165,20 @@
 }
 
 :root {
-  /* Paper and ink. Party colours appear only on parties, and vote colours
+  /* Ground, panels and ink. Party colours appear only on parties, and vote colours
      only on votes, where they mean something. */
-  --background: #f6f4ee;
+  --background: #eceae2;
   --foreground: #1a1915;
-  --card: #fbfaf6;
+  --card: #fffefb;
   --card-foreground: #1a1915;
-  --popover: #fbfaf6;
+  --popover: #fffefb;
   --popover-foreground: #1a1915;
   --primary: #1a1915;
-  --primary-foreground: #f6f4ee;
+  --primary-foreground: #fffefb;
   --secondary: #ece9e1;
   --secondary-foreground: #1a1915;
   --muted: #ece9e1;
-  --muted-foreground: #6b675e;
+  --muted-foreground: #625e55;
   --accent: #ece9e1;
   --accent-foreground: #1a1915;
   --destructive: #d92d20;
@@ -182,6 +186,10 @@
   /* Rows inside a card: lighter than a border. */
   --hairline: rgb(26 25 21 / 0.12);
   --input: #d9d5ca;
+  /* What is new, and where something is now. */
+  --status: #7a2a58;
+  /* Behind portraits and documents. */
+  --tint: #e6e2d6;
   --ring: #1a1915;
   --chart-1: #2f8f5b;
   --chart-2: #d92d20;

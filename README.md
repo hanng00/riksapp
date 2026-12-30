@@ -40,7 +40,7 @@ The schema is in `packages/store/src/migrations.ts`; the Workflow applies it bef
 
 Riksdagen rebuilds each riksmöte's zip as speeches arrive, so each night the Workflow fetches the current year's zip and, if it changed, rewrites that year (about 10 s). The key layout lives in `packages/shared/src/storage.ts`.
 
-An ärende (`/api/cases/{dok_id}`) is read from the model in D1 (the report, its propositions and motions, each vote's facts) plus the stored debate. The first-round vote between reservations is only in the protocol's text, so that one is still fetched and parsed. The week (`/api/v1/week`, `/api/v1/weeks`), parties (`/api/v1/party`) and search (`/api/search`) are read from D1 too.
+An ärende (`/api/cases/{dok_id}`) is read from the model in D1 (the report, its propositions and motions, each vote's facts) plus the stored debate. The first-round vote between reservations is only in the protocol's text, so that one is still fetched and parsed. What is still ahead (`/api/v1/front`: new government documents and planned decisions), the week (`/api/v1/week`, `/api/v1/weeks`), parties (`/api/v1/party`) and search (`/api/search`) are read from D1 too. Portraits (`/api/photo/{intressent_id}/192`) are Riksdagen's, through the edge cache.
 
 ## Run locally
 

@@ -36,12 +36,11 @@ import {
   summarize,
   toDebates,
   buildTrends,
-  trendKey,
-  trendsIndexKey,
+  trendsKey,
   type DebateSummary,
   type RawSpeech,
 } from "@workspace/shared"
-import { migrate, partyDocTotals, trendRows } from "@workspace/store"
+import { migrate, trendReads } from "@workspace/store"
 import { changedFiles, loadChanged } from "./model.ts"
 import { unzipFiles } from "./unzip.ts"
 
@@ -125,22 +124,12 @@ export class Ingest extends WorkflowEntrypoint<Env, IngestParams | string> {
     return { model, debates, trends }
   }
 
-  /** Every trend, worked out once and stored for the app to serve. */
+  /** Trender, worked out once and stored for the app to serve. */
   private async trends() {
-    const db = this.env.DB
-    const { overview, details } = await buildTrends(
-      (t) => trendRows(db, t),
-      await partyDocTotals(db),
-      new Date().toISOString().slice(0, 7)
-    )
-    const json = { httpMetadata: { contentType: "application/json" } }
-    await Promise.all([
-      this.env.DATA.put(trendsIndexKey, JSON.stringify(overview), json),
-      ...[...details].map(([id, d]) =>
-        this.env.DATA.put(trendKey(id), JSON.stringify(d), json)
-      ),
-    ])
-    return { terms: details.size, built: overview.built }
+    const today = new Date().toISOString().slice(0, 10)
+    const trends = await buildTrends(trendReads(this.env.DB), today)
+    await this.env.DATA.put(trendsKey, JSON.stringify(trends), json)
+    return { up: trends.up.length, down: trends.down.length }
   }
 
   private async ingest(rm: string, force: boolean, step: WorkflowStep) {

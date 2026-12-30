@@ -4,6 +4,7 @@ import { voteFacts, type DocumentRows, type RostRow } from "@workspace/domain"
 import { migrate } from "./migrate.ts"
 import {
   changedReports,
+  decidedMotions,
   constituencies,
   constituencyMembers,
   pointLines,
@@ -14,7 +15,9 @@ import {
   loadedFiles,
   votesBuiltOn,
   memberLines,
+  latestGovernmentDocs,
   nextDecisionDay,
+  plannedReports,
   partyLines,
   readDocuments,
   reportTitles,
@@ -451,10 +454,22 @@ test("v1 reads: changed reports, the next decision day, votes and titles", async
       )
       .bind(id, `T ${id}`, `P ${id}`, date, done)
       .all()
+  const dokument = (id: string, beteckning: string, organ: string) =>
+    db
+      .prepare(
+        `INSERT INTO dokument (dok_id, rm, doktyp, beteckning, organ, titel, subtitel, mottagare, datum, status)
+         VALUES (?, '2026/27', '', ?, ?, '', '', '', '', '')`
+      )
+      .bind(id, beteckning, organ)
+      .all()
   await insert("HE01FiU1", "2026-12-01", "2026-12-09") // decided in the week
   await insert("HE01SoU1", "2026-12-10", "2026-12-15") // published in the week
   await insert("HE01KU1", "2026-12-10", "2026-12-15")
   await insert("HE01JuU3", "2026-11-01", "2026-11-20") // before it
+  await dokument("HE01FiU1", "FiU1", "FiU")
+  await dokument("HE01SoU1", "SoU1", "SoU")
+  await dokument("HE01KU1", "KU1", "KU")
+  await dokument("HE01JuU7", "JuU7", "JuU")
   const changed = await changedReports(db, "2026-12-06", "2026-12-12")
   assert.deepEqual(changed.map((r) => r.id).sort(), [
     "HE01FiU1",
@@ -466,6 +481,74 @@ test("v1 reads: changed reports, the next decision day, votes and titles", async
     reports: 2,
   })
   assert.equal(await nextDecisionDay(db, "2026-12-20"), null)
+  // Planned weeks ahead: the day is an activity before it is `done`.
+  await insert("HE01JuU7", "2026-11-19", null)
+  await db.raw.exec(
+    `INSERT INTO dok_aktivitet VALUES ('HE01JuU7', 1, 'BES', 'Beslut', '2027-01-20'), ('HE01FiU1', 1, 'BES', 'Beslut', '2027-01-20')`
+  )
+  await db.raw.exec(
+    `INSERT INTO dok_referens VALUES
+       ('HE01JuU7', 1, 'behandlar', 'HE0214', 'mot', '2026/27', '14', '', ''),
+       ('HE01FiU1', 1, 'behandlar', 'HE0215', 'mot', '2026/27', '15', '', ''),
+       ('HE01FiU1', 2, 'behandlar', 'HE0216', 'mot', '2026/27', '16', '', '')`
+  )
+  assert.deepEqual(
+    (await plannedReports(db, "2026-12-14")).map((r) => ({ ...r })),
+    [
+      {
+        id: "HE01KU1",
+        title: "P HE01KU1",
+        organ: "KU",
+        date: "2026-12-15",
+        motions: 0,
+      },
+      {
+        id: "HE01SoU1",
+        title: "P HE01SoU1",
+        organ: "SoU",
+        date: "2026-12-15",
+        motions: 0,
+      },
+      {
+        id: "HE01JuU7",
+        title: "P HE01JuU7",
+        organ: "JuU",
+        date: "2027-01-20",
+        motions: 1,
+      },
+    ]
+  )
+  // The motions of what is decided, not of what is only planned.
+  await db.raw.exec(
+    `INSERT INTO utskottsforslag VALUES
+       ('HE01FiU1', '1', '', 'Riksdagen bifaller motion 2026/27:15 av A B (S).', 'röstning', '', '', NULL, 'utskottet'),
+       ('HE01FiU1', '2', '', 'Riksdagen avslår motion 2026/27:16 av A B (S).', 'röstning', '', '', NULL, 'utskottet')`
+  )
+  const [handled, ...others] = await decidedMotions(db, "2026-12-14")
+  assert.deepEqual(others, [])
+  assert.equal(handled!.done, "2026-12-09")
+  assert.deepEqual(handled!.motions.sort(), ["HE0215", "HE0216"])
+  assert.deepEqual(handled!.proposals, [
+    "Riksdagen bifaller motion 2026/27:15 av A B (S).",
+  ])
+  // Newest first, and only what a committee is given.
+  for (const [id, nr, date] of [
+    ["HE0325", "25", "2026-12-22"],
+    ["HE0334", "34", "2026-12-21"],
+    ["HE039", "9", "2026-12-22"],
+    ["HE031d1", "1", "2026-12-23"],
+  ] as const) {
+    await db.raw.exec(
+      `INSERT INTO docs (id, rm, kind, title, preview, summary, people, date)
+       VALUES ('${id}', '2026/27', 'prop', '', '', '', '', '${date}')`
+    )
+    await dokument(id, nr, "")
+    if (id !== "HE031d1")
+      await db.raw.exec(
+        `INSERT INTO dok_uppgift VALUES ('${id}', 'tilldelat', 'Finansutskottet')`
+      )
+  }
+  assert.deepEqual(await latestGovernmentDocs(db, 2), ["HE039", "HE0325"])
   assert.equal(
     (await reportTitles(db, ["HE01FiU1"])).get("HE01FiU1"),
     "P HE01FiU1"

@@ -1,7 +1,7 @@
 /**
  * Politikerkollen's own building blocks, on the tokens in globals.css. The look is
- * a newspaper's: paper, ink, serif headlines, thin rules. Every screen is
- * made of these, so every screen follows the same grammar:
+ * an app's with a newspaper's voice: white panels on a warm ground, serif
+ * headlines, sans labels. Every screen is made of these, so every screen follows the same grammar:
  *
  * 1. One screen is one layer. LayerBar says which layers you came through,
  *    and back names where it goes.
@@ -10,7 +10,7 @@
  * 4. Something you can open ends in a line with →, and that line says what
  *    you will find there (OpenItem, OpenRow).
  * 5. + folds more out on the same layer (Fold, Unfold). ↗ leaves the app.
- * 6. Things are separated by rules, never boxed in boxes.
+ * 6. One panel answers one thing. Inside it, thin rules; never a box in a box.
  */
 import type { ReactNode } from "react"
 import {
@@ -87,7 +87,7 @@ export function LayerBar({
   origin?: string
 }) {
   return (
-    <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-foreground px-5">
+    <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-hairline bg-card px-5">
       {back ? (
         <button
           type="button"
@@ -165,11 +165,9 @@ export function LayerHeader({
   children?: ReactNode
 }) {
   return (
-    <header className="px-5 pt-5">
-      <p className="text-caption font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-        {question}
-      </p>
-      <h1 className="mt-2 font-heading text-title1 font-semibold text-balance">
+    <header className="bg-card p-5">
+      <p className="text-footnote text-muted-foreground">{question}</p>
+      <h1 className="mt-1.5 font-heading text-title1 font-bold text-balance">
         {title}
       </h1>
       {children}
@@ -177,27 +175,22 @@ export function LayerHeader({
   )
 }
 
-/** A section: a rule, and a small-caps label. Plain text, not tappable. */
+/** A section: its own panel, with a label. The label is not tappable. */
 export function Section({
   title,
   note,
-  className,
   children,
 }: {
   title: string
   note?: string
-  /** Room around the rule, where a section needs more than the rhythm. */
-  className?: string
   children: ReactNode
 }) {
   return (
-    <section
-      className={cn("mx-5 mt-8 border-t border-foreground pt-2", className)}
-    >
-      <h2 className="flex items-baseline justify-between gap-3 text-caption font-semibold tracking-[0.08em] uppercase">
+    <section className="mt-2 bg-card px-5 pt-[18px] pb-5">
+      <h2 className="flex items-baseline justify-between gap-3 text-callout font-bold">
         {title}
         {note && (
-          <span className="font-normal tracking-normal text-muted-foreground normal-case">
+          <span className="text-right text-footnote font-normal text-muted-foreground">
             {note}
           </span>
         )}

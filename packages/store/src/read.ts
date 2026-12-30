@@ -286,7 +286,6 @@ export async function decidedDays(
   return results
 }
 
-/** The next day after `today` the chamber decides reports, and how many. */
 /** The day of the latest vote in the store: how fresh the data is. */
 export async function latestVoteDay(db: Database): Promise<string | null> {
   const { results } = await db
@@ -308,19 +307,105 @@ export async function votesBuiltOn(db: Database): Promise<string | null> {
   return results[0]?.day ?? null
 }
 
+/** A report with a day set for its decision. */
+export type PlannedReport = {
+  id: string
+  title: string
+  organ: string
+  date: string
+  /** How many motions it answers. */
+  motions: number
+}
+
+/**
+ * Reports the chamber is to decide after `today`, soonest first. Riksdagen
+ * plans the day as an activity ("BES") weeks before it writes the decision's
+ * own date (`done`), so either counts, the latter first.
+ */
+export async function plannedReports(
+  db: Database,
+  today: string
+): Promise<PlannedReport[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM (
+         SELECT d.id, coalesce(nullif(d.preview, ''), d.title) AS title, k.organ,
+           coalesce(d.done, (SELECT max(datum) FROM dok_aktivitet
+             WHERE dok_id = d.id AND kod = 'BES')) AS date,
+           (SELECT count(*) FROM dok_referens WHERE dok_id = d.id
+             AND referenstyp = 'behandlar' AND ref_dok_typ = 'mot') AS motions
+         FROM docs d JOIN dokument k ON k.dok_id = d.id
+         WHERE d.kind = 'bet' AND (d.done IS NULL OR d.done > ?1))
+       WHERE date > ?1 ORDER BY date, id`
+    )
+    .bind(today)
+    .all<PlannedReport>()
+  return results.map((r) => ({ ...r }))
+}
+
+/**
+ * Every report decided up to `today`: its title, the motions it handled and
+ * the proposals that say yes to one. Read whole, for the motions' odds.
+ */
+export async function decidedMotions(
+  db: Database,
+  today: string
+): Promise<{ done: string; title: string; motions: string[]; proposals: string[] }[]> {
+  const [reports, proposals] = (await db.batch([
+    db
+      .prepare(
+        `SELECT k.dok_id AS id, d.done, k.titel AS title, group_concat(r.ref_dok_id) AS motions
+         FROM docs d JOIN dokument k ON k.dok_id = d.id
+         JOIN dok_referens r ON r.dok_id = d.id
+           AND r.referenstyp = 'behandlar' AND r.ref_dok_typ = 'mot'
+         WHERE d.kind = 'bet' AND d.done <= ?1 GROUP BY k.dok_id`
+      )
+      .bind(today),
+    db.prepare(
+      `SELECT dok_id AS id, forslag FROM utskottsforslag
+       WHERE vinnare = 'utskottet' AND forslag LIKE '%bifaller%motion%'`
+    ),
+  ])) as { results: Record<string, string>[] }[]
+  const byReport = Map.groupBy(proposals!.results, (p) => p.id)
+  return reports!.results.map((r) => ({
+    done: r.done!,
+    title: r.title!,
+    motions: r.motions!.split(","),
+    proposals: (byReport.get(r.id) ?? []).map((p) => p.forslag!),
+  }))
+}
+
+/** The next day after `today` the chamber decides reports, and how many. */
 export async function nextDecisionDay(
   db: Database,
   today: string
 ): Promise<{ date: string; reports: number } | null> {
+  const planned = await plannedReports(db, today)
+  const date = planned[0]?.date
+  return date
+    ? { date, reports: planned.filter((r) => r.date === date).length }
+    : null
+}
+
+/**
+ * The government's latest documents, newest first, by dok_id. The budget's
+ * loose parts are documents too, but no committee is given them on their own.
+ */
+export async function latestGovernmentDocs(
+  db: Database,
+  limit: number
+): Promise<string[]> {
   const { results } = await db
     .prepare(
-      `SELECT done AS date, count(*) AS reports FROM docs
-       WHERE kind = 'bet' AND done > ? GROUP BY done ORDER BY done LIMIT 1`
+      `SELECT d.id FROM docs d
+       JOIN dok_uppgift u ON u.dok_id = d.id AND u.kod = 'tilldelat'
+       JOIN dokument k ON k.dok_id = d.id
+       WHERE d.kind = 'prop'
+       ORDER BY d.date DESC, CAST(k.beteckning AS INTEGER) LIMIT ?`
     )
-    .bind(today)
-    .all<{ date: string; reports: number }>()
-  const r = results[0]
-  return r ? { date: r.date, reports: r.reports } : null
+    .bind(limit)
+    .all<{ id: string }>()
+  return results.map((r) => r.id)
 }
 
 /** Each report's votes on the substance ("sakfrågan"), by `${rm}|${beteckning}`. */

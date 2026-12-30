@@ -6,6 +6,7 @@
  * /ai, have their words here too, for the same reason.
  */
 import { utskottOf } from "@workspace/domain"
+import { aheadLine, type Ahead } from "./ahead.ts"
 import { andList, byMargin, partiesVoting } from "./reading.ts"
 import type { Case, CasePoint } from "./schemas.ts"
 import { weekNumber, type WeekKey } from "./weeks.ts"
@@ -99,6 +100,14 @@ export function caseHead(c: Case): PageHead {
   }
 }
 
+/** An ärende nobody has decided: when it is, and what happens until then. */
+export const aheadHead = (a: Ahead, today: string): PageHead => ({
+  title: named(
+    `${a.title}: ${a.report ? "på väg till beslut" : a.doc?.kind === "skr" ? "ny skrivelse" : "ny proposition"}`
+  ),
+  description: aheadLine(a, today),
+})
+
 /** Words that say what kind of paper a report is, not what it is about. */
 const FORM = new Set(
   "motioner riksdagen regeringen regeringens förslag skrivelse behandlats rapport riksrevisionens utgiftsområde statens ändringar ändring vissa frågor genomförande genom enligt bättre regler införs under mellan andra budget miljarder miljoner kronor möjligheter förutsättningar fråga".split(
@@ -157,7 +166,7 @@ export const HEAD = {
   trender: {
     title: named("Trender: vad riksdagen pratar om"),
     description:
-      "Vilka frågor som tas upp oftare eller mer sällan i riksdagen, och vilka partier som driver dem.",
+      "Vilka ämnen som tas upp oftare eller mer sällan i riksdagen, och vad ledamöterna frågar ministrarna om just nu.",
   },
   om: {
     title: "Om Politikerkollen: se vad riksdagen faktiskt röstade",

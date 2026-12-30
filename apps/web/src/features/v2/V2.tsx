@@ -10,7 +10,6 @@
  * /arende/$id/kallor        Källor: where every fact comes from
  * /parti/$parti             Parti: who it votes with
  * /trender                  Trender: what the Riksdag talks about
- * /trender/$id              One trend over time, and its decisions
  * /om                       Om: why the site exists, and what is in it
  * /ai                       AI-app: how to ask from Claude or ChatGPT
  *
@@ -30,20 +29,20 @@ import { Go, LayerBar, LayerBody, Wordmark } from "@/components/system"
 import { NotFound } from "@/app/NotFound"
 
 import { hrefOf } from "./address"
+import { OpenCase } from "./cards"
 import { usePageTitle } from "./title"
 import {
   BACK,
-  HemLead,
-  LEAD,
+  Hem,
   LAYER,
-  OpenCase,
   ScreenView,
   Share,
   type Nav,
   type Screen,
   thisWeek,
 } from "./screens"
-import { Pulsen, TrendLead } from "./trender"
+import { Sok } from "./sok"
+import { Trender } from "./trender"
 
 /** The layer above this one: where back goes when there is no history. */
 function parentOf(s: Screen): Screen | null {
@@ -52,8 +51,6 @@ function parentOf(s: Screen): Screen | null {
     case "sok":
     case "trender":
       return null
-    case "trend":
-      return { kind: "trender" }
     case "om":
       return { kind: "hem", week: null }
     case "ai":
@@ -102,8 +99,8 @@ export function screenOf(pathname: string, search: string): Screen | null {
     return { kind: "hem", week: b === thisWeek() ? null : b }
   if ((a === "om" || a === "ai") && !b) return { kind: a }
   if (a === "sok" && !b) return { kind: "sok", q: q.get("q") ?? "" }
-  if (a === "trender" && !c)
-    return b ? { kind: "trend", id: b } : { kind: "trender" }
+  // /trender/varg, from when a trend had a page of its own: the list.
+  if (a === "trender" && !c) return { kind: "trender" }
   if (a === "arende" && b) {
     if (!c) return { kind: "arende", id: b }
     if (c === "kallor" && !d) return { kind: "kallor", id: b }
@@ -241,7 +238,7 @@ type Tab = "hem" | "trender" | "sok"
 const tabOf = (s: Screen): Tab | null =>
   s.kind === "om" || s.kind === "ai"
     ? null
-    : s.kind === "trender" || s.kind === "trend"
+    : s.kind === "trender"
       ? "trender"
       : s.kind === "sok"
         ? "sok"
@@ -269,7 +266,7 @@ function TabBar({ s, nav }: { s: Screen; nav: Nav }) {
   return (
     <nav
       aria-label="Huvudmeny"
-      className="flex shrink-0 border-t border-foreground bg-background pb-[env(safe-area-inset-bottom)]"
+      className="flex shrink-0 border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)]"
     >
       {TABS.map(({ tab, label, Icon, to }) => (
         <Go
@@ -283,7 +280,7 @@ function TabBar({ s, nav }: { s: Screen; nav: Nav }) {
         >
           <span
             aria-hidden
-            className="absolute inset-x-6 top-0 h-0.5 origin-center scale-x-0 bg-foreground transition-transform duration-300 ease-out group-aria-[current=page]:scale-x-100 motion-reduce:transition-none"
+            className="absolute inset-x-0 top-0 h-[3px] origin-center scale-x-0 bg-status transition-transform duration-300 ease-out group-aria-[current=page]:scale-x-100 motion-reduce:transition-none"
           />
           <Icon className="size-[22px] transition-transform duration-150 group-active:scale-90" />
           {label}
@@ -331,7 +328,15 @@ export function V2Frame({ s }: { s: Screen }) {
         back={parent ? BACK[parent.kind] : undefined}
         onBack={() => back(parent)}
         trail={trailOf(s)}
-        end={<BarEnd s={s} />}
+        end={
+          s.kind === "hem" ? (
+            <span className="text-footnote text-muted-foreground first-letter:uppercase">
+              {today()}
+            </span>
+          ) : (
+            <BarEnd s={s} />
+          )
+        }
       />
       <LayerBody key={key} direction={slide()} name="v2-layer">
         {/* At the bottom also when the screen is short. */}
@@ -339,11 +344,7 @@ export function V2Frame({ s }: { s: Screen }) {
           <div className="flex-1">
             <ScreenView s={s} nav={nav} />
           </div>
-          <Footer
-            s={s}
-            nav={nav}
-            className="mx-5 border-t border-hairline py-2"
-          />
+          <Footer s={s} nav={nav} className="px-5 py-2" />
         </div>
       </LayerBody>
       <TabBar s={s} nav={nav} />
@@ -356,114 +357,97 @@ const today = () =>
     weekday: "long",
     day: "numeric",
     month: "long",
-    year: "numeric",
     timeZone: "Europe/Stockholm",
   }).format(new Date())
 
 /**
- * A wide screen: a masthead, the week down the left like a front page's
- * index, and the open layer beside it. Hem opens its lead story there, so
- * the page is never half empty.
+ * A wide screen: the places along the top. Hem has the width to itself, in
+ * two columns, as do Trender and Sök; anything opened from it gets the list down the left and the
+ * open layer beside it.
  */
 function Wide({ s, nav }: { s: Screen; nav: Nav }) {
   const { back } = useNav()
-  const week: Screen = {
-    kind: "hem",
-    week: s.kind === "hem" ? s.week : remembered.week,
-  }
   const open =
     s.kind === "arende" || s.kind === "omrostning" || s.kind === "kallor"
       ? s.id
       : s.kind === "parti"
         ? s.from || null
-        : s.kind === "hem"
-          ? LEAD
-          : null
+        : null
   const tab = tabOf(s)
   const parent = parentOf(s)
   // The list is always beside, so back to it is not a step worth a button.
-  const up =
-    parent && parent.kind !== "hem" && parent.kind !== "trender" ? parent : null
+  const up = parent && parent.kind !== "hem" ? parent : null
   const key = layerKey(s)
-  const lead = s.kind === "hem" || s.kind === "trender"
   return (
     <div className="flex h-full flex-col bg-background">
-      <header className="shrink-0 px-8 pt-5">
-        <div className="mx-auto flex max-w-[1240px] items-end gap-8">
-          <button
-            type="button"
-            onClick={() => nav.push({ kind: "hem", week: null })}
-            className="font-heading text-[34px] leading-none font-semibold tracking-tight"
+      <header className="shrink-0 border-b border-hairline bg-card px-6">
+        <div className="mx-auto flex max-w-[1160px] items-center gap-9">
+          <Go
+            href="/"
+            onOpen={() => nav.push({ kind: "hem", week: null })}
+            className="font-heading text-title1 font-bold"
           >
             <Wordmark />
-          </button>
-          <p className="pb-0.5 text-footnote text-muted-foreground">
-            Vad riksdagen beslutade, och vem som ville vad.
-          </p>
-          <nav className="ml-auto flex items-center gap-5 pb-0.5 text-subhead font-medium">
-            {TABS.map(({ tab: t, label, Icon, to }) => (
+          </Go>
+          <nav
+            aria-label="Huvudmeny"
+            className="flex flex-1 items-center gap-6 text-callout font-medium"
+          >
+            {TABS.map(({ tab: t, label, to }) => (
               <Go
                 key={t}
                 href={hrefOf(to)}
                 aria-current={tab === t ? "page" : undefined}
                 onOpen={() => nav.push(to)}
-                className="flex min-h-9 items-center gap-1.5 border-b-2 border-transparent text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+                className="flex min-h-14 items-center border-y-[3px] border-transparent transition-colors hover:border-b-border aria-[current=page]:border-b-status aria-[current=page]:font-bold"
               >
-                <Icon className="size-4" /> {label}
+                {label}
               </Go>
             ))}
           </nav>
-        </div>
-        <div className="mx-auto mt-3 flex max-w-[1240px] justify-between border-t-[3px] border-double border-foreground pt-1 text-caption text-muted-foreground first-letter:uppercase">
-          <span className="first-letter:uppercase">{today()}</span>
-          <span>Källa: Riksdagens öppna data</span>
+          <span className="text-subhead text-muted-foreground first-letter:uppercase">
+            {today()}
+          </span>
         </div>
       </header>
-      <div className="mx-auto flex min-h-0 w-full max-w-[1240px] flex-1 px-8">
-        <aside className="w-[420px] shrink-0 overflow-y-auto border-r border-foreground pr-3">
-          {tab === "trender" ? (
-            <Pulsen
-              current={s.kind === "trend" ? s.id : "lead"}
-              onOpen={(id) =>
-                (s.kind === "trend" ? nav.replace! : nav.push)({
-                  kind: "trend",
-                  id,
-                })
-              }
-            />
-          ) : (
+      {s.kind === "hem" || s.kind === "trender" || s.kind === "sok" ? (
+        <LayerBody key={key} direction={slide()} name="v2-layer">
+          <div className="mx-auto max-w-[1208px] px-6 py-2">
+            {s.kind === "hem" ? (
+              <Hem week={s.week ?? thisWeek()} nav={nav} columns />
+            ) : s.kind === "trender" ? (
+              <Trender nav={nav} columns />
+            ) : (
+              <Sok q0={s.q ?? ""} nav={nav} columns />
+            )}
+          </div>
+        </LayerBody>
+      ) : (
+        <div className="mx-auto flex min-h-0 w-full max-w-[1208px] flex-1 gap-3 px-6">
+          <aside className="w-[400px] shrink-0 overflow-y-auto pt-2">
             <OpenCase.Provider value={open}>
-              <ScreenView s={week} nav={nav} />
-            </OpenCase.Provider>
-          )}
-        </aside>
-        <main className="flex min-w-0 flex-1 flex-col">
-          {!lead && (
-            <div className="px-3">
-              <LayerBar
-                back={up ? BACK[up.kind] : undefined}
-                onBack={() => back(up)}
-                trail={trailOf(s).slice(1)}
-                origin={LAYER[s.kind]}
-                end={<BarEnd s={s} />}
+              <ScreenView
+                s={{ kind: "hem", week: remembered.week }}
+                nav={nav}
               />
-            </div>
-          )}
-          <LayerBody key={key} direction={slide()} name="v2-layer">
-            <div className="mx-auto max-w-[720px] px-3">
-              {s.kind === "hem" ? (
-                <HemLead week={s.week ?? thisWeek()} nav={nav} />
-              ) : s.kind === "trender" ? (
-                <TrendLead onOpen={(id) => nav.push({ kind: "arende", id })} />
-              ) : (
-                <ScreenView key={key} s={s} nav={nav} />
-              )}
-            </div>
-          </LayerBody>
-        </main>
-      </div>
-      <div className="shrink-0 border-t border-foreground px-8">
-        <Footer s={s} nav={nav} className="mx-auto max-w-[1240px] py-1" />
+            </OpenCase.Provider>
+          </aside>
+          <main className="flex min-w-0 flex-1 flex-col pt-4">
+            <LayerBar
+              back={up ? BACK[up.kind] : undefined}
+              onBack={() => back(up)}
+              trail={trailOf(s).slice(1)}
+              origin={LAYER[s.kind]}
+              end={<BarEnd s={s} />}
+            />
+            <LayerBody key={key} direction={slide()} name="v2-layer">
+              <ScreenView key={key} s={s} nav={nav} />
+            </LayerBody>
+          </main>
+        </div>
+      )}
+      <div className="shrink-0 border-t border-hairline px-6">
+        <Footer s={s} nav={nav} className="mx-auto max-w-[1160px] py-1" />
       </div>
     </div>
   )

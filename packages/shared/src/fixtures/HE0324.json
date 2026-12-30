@@ -1,0 +1,127 @@
+{
+  "dokumentstatus": {
+    "dokument": {
+      "hangar_id": "5306327",
+      "dok_id": "HE0324",
+      "rm": "2026/27",
+      "beteckning": "24",
+      "typ": "prop",
+      "subtyp": "skr",
+      "doktyp": "prop",
+      "typrubrik": "Regeringens skrivelse 2026/27:24",
+      "dokumentnamn": "Regeringens skrivelse",
+      "debattnamn": "Proposition",
+      "tempbeteckning": "",
+      "organ": "Justitiedepartementet",
+      "mottagare": "JuU",
+      "nummer": "24",
+      "slutnummer": "0",
+      "datum": "2026-12-22 00:00:00",
+      "systemdatum": "2026-12-22 14:20:50",
+      "publicerad": "2026-12-22 00:00:00",
+      "titel": "Redovisning av användningen av hemliga tvångsmedel under 2025",
+      "subtitel": "",
+      "status": "",
+      "htmlformat": "html-ec",
+      "relaterat_id": "",
+      "source": "prop-RIM",
+      "sourceid": "94830cf0-5f45-4614-a70f-9aa58a1b552b",
+      "dokument_url_text": "https://data.riksdagen.se/dokument/HE0324/text",
+      "dokument_url_html": "https://data.riksdagen.se/dokument/HE0324",
+      "dokumentstatus_url_xml": "https://data.riksdagen.se/dokumentstatus/HE0324",
+      "html": ""
+    },
+    "dokaktivitet": {
+      "aktivitet": [
+        {
+          "kod": "INL",
+          "namn": "Inlämnad",
+          "datum": "2026-12-22 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        },
+        {
+          "kod": "B",
+          "namn": "Bordlagd",
+          "datum": "2027-01-12 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        },
+        {
+          "kod": "HÄN",
+          "namn": "Hänvisad",
+          "datum": "2027-01-13 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        },
+        {
+          "kod": "MOT",
+          "namn": "Motionstid slutar",
+          "datum": "2027-01-27 00:00:00",
+          "status": "inträffat",
+          "ordning": "0",
+          "process": "behandling"
+        }
+      ]
+    },
+    "dokintressent": {
+      "intressent": [
+        {
+          "intressent_id": "0602744999917",
+          "namn": "Elisabeth Thand Ringqvist",
+          "partibet": "C",
+          "ordning": "1",
+          "roll": "Statsråd1"
+        },
+        {
+          "intressent_id": "0897334717419",
+          "namn": "Gunnar Strömmer",
+          "partibet": "M",
+          "ordning": "2",
+          "roll": "Statsråd2"
+        }
+      ]
+    },
+    "dokuppgift": {
+      "uppgift": [
+        {
+          "kod": "inlamnatav",
+          "namn": "Inlämnat av",
+          "text": "Justitiedepartementet",
+          "dok_id": "HE0324",
+          "systemdatum": "2026-12-22 14:20:50"
+        },
+        {
+          "kod": "statustext",
+          "namn": "statustext",
+          "text": "Skrivelsen är inlämnad",
+          "dok_id": "HE0324",
+          "systemdatum": "2026-12-22 14:20:13"
+        },
+        {
+          "kod": "tilldelat",
+          "namn": "Tilldelat",
+          "text": "Justitieutskottet",
+          "dok_id": "HE0324",
+          "systemdatum": "2026-12-22 14:20:50"
+        }
+      ]
+    },
+    "dokbilaga": {
+      "bilaga": [
+        {
+          "dok_id": "HE0324",
+          "subtitel": "",
+          "filnamn": "Skrivelse_24_202627.pdf",
+          "filstorlek": "1065103",
+          "filtyp": "pdf",
+          "titel": "Redovisning av användningen av hemliga tvångsmedel under 2025",
+          "fil_url": "https://data.riksdagen.se/fil/DC6F0AE5-8E47-4070-93D1-E7F8F55A51E7"
+        }
+      ]
+    }
+  }
+}

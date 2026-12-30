@@ -5,6 +5,7 @@
  */
 import {
   addWeeks,
+  aheadLine,
   AI,
   andList,
   asked,
@@ -16,6 +17,7 @@ import {
   voteResult,
   voteSides,
   weekNumber,
+  type Ahead,
   type Case,
   type WeekKey,
 } from "@workspace/shared"
@@ -81,6 +83,39 @@ export function caseHtml(c: Case, related: DecidedReport[]): string {
     ]),
     related.length ? h2("Fler beslut på samma område") : "",
     related.length ? reportList(related) : ""
+  )
+}
+
+/** An ärende still ahead: what it is, the days to come, and the document. */
+export function aheadHtml(x: Ahead, today: string): string {
+  const document = (id: string) =>
+    `https://www.riksdagen.se/sv/dokument-och-lagar/dokument/_${encodeURIComponent(id)}/`
+  return article(
+    x.title,
+    p(aheadLine(x, today)),
+    h2("Var är ärendet nu?"),
+    ul(
+      x.steps.map((s) =>
+        escape(`${s.label}: ${s.date ? longDay(s.date) : "inte satt"}`)
+      ),
+      "ol"
+    ),
+    x.content.length ? h2("Regeringens egen sammanfattning") : "",
+    ...x.content.map(p),
+    h2("Källor"),
+    ul([
+      ...(x.doc
+        ? [
+            a(document(x.doc.id), x.doc.ref) +
+              escape(
+                `, ${x.doc.department}, undertecknad av ${andList(x.doc.signers.map((s) => `${s.name} (${s.party})`))}`
+              ),
+          ]
+        : []),
+      ...(x.report
+        ? [a(document(x.report.id), `Betänkande ${x.report.nr}`)]
+        : []),
+    ])
   )
 }
 

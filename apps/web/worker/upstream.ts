@@ -33,24 +33,31 @@ export class UpstreamError extends Error {
 const MAX_PARALLEL = 6
 const RETRIES = 3
 
-let active = 0
-const queue: Array<() => void> = []
+/**
+ * Each request keeps its own count: a Worker cannot resolve one request's
+ * promise from another, so a queue they shared would leave some hanging.
+ */
+type Queue = { active: number; waiting: Array<() => void> }
+const queues = new WeakMap<Background, Queue>()
 
-async function limited<T>(fn: () => Promise<T>): Promise<T> {
-  if (active >= MAX_PARALLEL) await new Promise<void>((r) => queue.push(r))
-  active++
+async function limited<T>(ctx: Background, fn: () => Promise<T>): Promise<T> {
+  const q = queues.get(ctx) ?? { active: 0, waiting: [] }
+  queues.set(ctx, q)
+  if (q.active >= MAX_PARALLEL)
+    await new Promise<void>((r) => q.waiting.push(r))
+  q.active++
   try {
     return await fn()
   } finally {
-    active--
-    queue.shift()?.()
+    q.active--
+    q.waiting.shift()?.()
   }
 }
 
-async function fetchWithRetry(url: string): Promise<Response> {
+async function fetchWithRetry(url: string, ctx: Background): Promise<Response> {
   let status = 0
   for (let attempt = 0; attempt < RETRIES; attempt++) {
-    const res = await limited(() =>
+    const res = await limited(ctx, () =>
       fetch(url, { headers: { "User-Agent": "riksapp" } })
     ).catch(() => null)
     if (res?.ok) return res
@@ -71,7 +78,7 @@ export async function cachedFetch(
   const hit = await cache.match(url)
   if (hit) return hit
 
-  const res = await fetchWithRetry(url)
+  const res = await fetchWithRetry(url, ctx)
   const stored = new Response(res.body, res)
   stored.headers.set("Cache-Control", `public, max-age=${ttl}`)
   stored.headers.delete("Set-Cookie")

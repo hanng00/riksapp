@@ -52,7 +52,7 @@ export const uppgift = (doc: DocumentRows, kod: string): string | null =>
 
 const day = (datetime: string) => datetime.slice(0, 10)
 
-const personOf = (p: DokIntressentRow): Person => {
+export const personOf = (p: DokIntressentRow): Person => {
   const { name, role } = splitRole(p.namn)
   return { id: p.intressent_id, name, party: p.partibet, role }
 }
@@ -373,7 +373,7 @@ export function toMotion(doc: DocumentRows): Motion {
 
 // ---- the case --------------------------------------------------------------
 
-const refsOf = (doc: DocumentRows, typ: string, dokTyp?: string) =>
+export const refsOf = (doc: DocumentRows, typ: string, dokTyp?: string) =>
   doc.referens.filter(
     (r) => r.referenstyp === typ && (!dokTyp || r.ref_dok_typ === dokTyp)
   )
@@ -447,6 +447,10 @@ export function toCase({
       {
         party: motionParty(m.dokument.subtitel ?? ""),
         yrkanden: new Map(m.forslag.map((f) => [f.nummer, f.lydelse])),
+        signed: {
+          id: m.dokument.dok_id,
+          signers: byRole(m.intressent, "undertecknare").map(personOf),
+        },
       },
     ])
   )
