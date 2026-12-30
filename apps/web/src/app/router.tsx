@@ -1,14 +1,36 @@
+import { lazy, Suspense } from "react"
 import { QueryClient } from "@tanstack/react-query"
 import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
   redirect,
+  useRouterState,
 } from "@tanstack/react-router"
 import { NotFound } from "@/app/NotFound"
 import { RouteError } from "@/app/RouteError"
 import { legacyHref } from "@/features/v2/legacy"
 import { V2Shell, v2Transition } from "@/features/v2/V2"
+
+// The reporter's reel tool: a prototype with no link to it, loaded on its own.
+const ReelTool = lazy(() => import("@/features/reel/ReelTool"))
+
+function Shell() {
+  const reel = useRouterState({
+    select: (r) => r.location.pathname.startsWith("/reel/"),
+  })
+  return (
+    <div className="h-svh bg-background">
+      {reel ? (
+        <Suspense>
+          <ReelTool />
+        </Suspense>
+      ) : (
+        <V2Shell />
+      )}
+    </div>
+  )
+}
 
 // The app: every layer is a URL; the shell reads the screen from the address
 // and lays it out for a phone or a wide screen. Links from before (/v2/…,
@@ -19,11 +41,7 @@ const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     const to = legacyHref(location.pathname, location.searchStr, location.hash)
     if (to !== null) throw redirect({ href: to, replace: true })
   },
-  component: () => (
-    <div className="h-svh bg-background">
-      <V2Shell />
-    </div>
-  ),
+  component: Shell,
   errorComponent: RouteError,
   notFoundComponent: NotFound,
 })
@@ -42,6 +60,7 @@ const routeTree = rootRoute.addChildren(
     "vecka/$week",
     "om",
     "ai",
+    "reel/$dokId/$punkt",
     "$",
   ].map(child)
 )

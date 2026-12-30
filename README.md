@@ -95,6 +95,16 @@ The Worker writes every page before the app takes over (`apps/web/worker/page.ts
 
 **Share cards:** `/arende/…` pages carry the vote's og: tags: "147–146. Vad hade du röstat?", the headline, and `/api/og/{dok_id}?punkt=…`, a 1200×630 PNG with the score, the parties on each side and the question. The link opens the vote.
 
+### The reel tool (prototype)
+
+`/reel/HE01SoU3/2` is a prototype of a tool for reporters: one vote as a reel of about 20 seconds, ready to play, which leads them through the parts only they can add (which take, their comment on film, their name) and makes a video file in the browser. Nothing links to it. It covers this one vote: the takes, the words and what each claim rests on are written by hand in `apps/web/src/features/reel/model.ts`, and the reel refuses to load if the vote's record no longer backs them.
+
+Every member is a dot. `dots.ts` says where all 349 are at any second, `paint.ts` draws a frame from the draft and the time alone, `sound.ts` synthesises the sound from the same shots, and `show.ts` plays it all on one clock and records it. Films stay in the browser; nothing is uploaded.
+
+The preview is a phone with TikTok's, Reels' or Shorts' buttons on top (`AppOverlay.tsx`), which are never in the saved video. Words stay inside `SAFE` in `dots.ts`, the strictest of the margins the three apps give for ads.
+
+To look at it without deploying, `pnpm --filter web preview:reel` builds it as static files in `apps/web/dist/reel-preview`, with the vote's data saved in the page. Filming needs https or localhost.
+
 ### AI apps (MCP)
 
 `/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: people add `https://politikerkollen.org/mcp` as a custom connector in Claude, ChatGPT or another AI app, with no sign-in (step by step for readers at `/ai`), and can then ask about votes in their own words. It only reads, keeps nothing between requests, and answers from the same code as `/api`. The tools are in `apps/web/worker/mcp/server.ts`: `search`, `get_case`, `get_debate`, `get_questions` and `get_week`. To try it locally, with `pnpm dev` running:

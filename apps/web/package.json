@@ -10,10 +10,12 @@
     "test": "vitest run",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "preview:reel": "vite build -c reel-preview/vite.config.ts",
     "deploy": "cf deploy"
   },
   "dependencies": {
     "@cf-wasm/og": "0.8.1",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
     "@modelcontextprotocol/server": "2.6.0",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
