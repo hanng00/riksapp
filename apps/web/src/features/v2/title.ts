@@ -34,9 +34,7 @@ export function usePageTitle(s: Screen | null) {
           : HEAD.hem.title
         : s.kind === "parti"
           ? partyHead(party(s.parti).name).title
-          : s.kind === "trend"
-            ? HEAD.trender.title
-            : HEAD[s.kind as keyof typeof HEAD].title
+          : HEAD[s.kind as keyof typeof HEAD].title
   useEffect(() => {
     if (title) document.title = title
   }, [title])

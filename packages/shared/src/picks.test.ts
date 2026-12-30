@@ -6,6 +6,7 @@ import {
   lastGranted,
   marginLine,
   motionOdds,
+  searchPicks,
   weekPicks,
   whoAsked,
 } from "./picks.ts"
@@ -150,6 +151,24 @@ test("the law picked is one that changes a law, the most argued over first", () 
   ])
   assert.equal(p.law?.id, "HE01SoU3")
   assert.equal(p.vote, null)
+})
+
+test("searchPicks keeps to the votes about what was asked for", () => {
+  const abort = kase("HE01SoU3", {
+    headline: "En förändrad abortlag",
+    points: [point("3", 158, 155, {})],
+  })
+  const mixed = kase("HA01KU26", {
+    title: "Författningsfrågor",
+    points: [
+      point("1", 151, 150, { text: "Fler kungar." }),
+      point("7", 152, 150, { side: "Nej", text: "Skydda aborträtten." }),
+    ],
+  })
+  const p = searchPicks([abort, mixed], "Abort")
+  assert.equal(p.motion?.d.point.punkt, "3")
+  assert.equal(p.vote?.d.point.punkt, "7")
+  assert.equal(searchPicks([abort, mixed], "varg").vote, null)
 })
 
 test("a week with nothing to pick from picks nothing", () => {

@@ -21,8 +21,6 @@ export function hrefOf(s: Screen): string {
       return `/sok${q({ q: s.q })}`
     case "trender":
       return "/trender"
-    case "trend":
-      return `/trender/${id(s.id)}`
     case "arende":
       return `/arende/${id(s.id)}`
     case "omrostning":

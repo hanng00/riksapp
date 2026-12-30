@@ -17,6 +17,8 @@ import {
   FeedItem,
   V1Front,
   V1Home,
+  V1Search,
+  V1Trends,
   VoteDetail,
   weekOf,
 } from "@workspace/shared"
@@ -114,6 +116,32 @@ describe("search", () => {
   it("answers an empty list for words too short to search", async () => {
     const res = await get("/api/search?q=EU")
     expect(await res.json()).toEqual([])
+  })
+
+  it("gives Sök what was decided on the words, as rows and whole cases", async () => {
+    const res = await get(
+      `/api/v1/search?q=${encodeURIComponent("besöksnäringen")}`
+    )
+    const found = V1Search.parse(await res.json())
+    expect(found.decided).toMatchObject([
+      {
+        id: "HC01SoU24",
+        punkt: null,
+        title: "Småskalig gårdsförsäljning av alkoholdrycker tillåts",
+        done: "2025-04-23",
+      },
+    ])
+    expect(found.ahead).toEqual([])
+  })
+
+  it("asks for a longer word when there is none to search on", async () => {
+    expect((await get("/api/v1/search?q=a")).status).toBe(400)
+  })
+
+  it("counts Trender from the model until a night has stored it", async () => {
+    const res = await get("/api/trends")
+    expect(res.status).toBe(200)
+    V1Trends.parse(await res.json())
   })
 })
 

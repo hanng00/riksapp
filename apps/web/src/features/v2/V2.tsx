@@ -10,7 +10,6 @@
  * /arende/$id/kallor        Källor: where every fact comes from
  * /parti/$parti             Parti: who it votes with
  * /trender                  Trender: what the Riksdag talks about
- * /trender/$id              One trend over time, and its decisions
  * /om                       Om: why the site exists, and what is in it
  * /ai                       AI-app: how to ask from Claude or ChatGPT
  *
@@ -42,7 +41,8 @@ import {
   type Screen,
   thisWeek,
 } from "./screens"
-import { Pulsen, TrendLead } from "./trender"
+import { Sok } from "./sok"
+import { Trender } from "./trender"
 
 /** The layer above this one: where back goes when there is no history. */
 function parentOf(s: Screen): Screen | null {
@@ -51,8 +51,6 @@ function parentOf(s: Screen): Screen | null {
     case "sok":
     case "trender":
       return null
-    case "trend":
-      return { kind: "trender" }
     case "om":
       return { kind: "hem", week: null }
     case "ai":
@@ -101,8 +99,8 @@ export function screenOf(pathname: string, search: string): Screen | null {
     return { kind: "hem", week: b === thisWeek() ? null : b }
   if ((a === "om" || a === "ai") && !b) return { kind: a }
   if (a === "sok" && !b) return { kind: "sok", q: q.get("q") ?? "" }
-  if (a === "trender" && !c)
-    return b ? { kind: "trend", id: b } : { kind: "trender" }
+  // /trender/varg, from when a trend had a page of its own: the list.
+  if (a === "trender" && !c) return { kind: "trender" }
   if (a === "arende" && b) {
     if (!c) return { kind: "arende", id: b }
     if (c === "kallor" && !d) return { kind: "kallor", id: b }
@@ -240,7 +238,7 @@ type Tab = "hem" | "trender" | "sok"
 const tabOf = (s: Screen): Tab | null =>
   s.kind === "om" || s.kind === "ai"
     ? null
-    : s.kind === "trender" || s.kind === "trend"
+    : s.kind === "trender"
       ? "trender"
       : s.kind === "sok"
         ? "sok"
@@ -364,7 +362,7 @@ const today = () =>
 
 /**
  * A wide screen: the places along the top. Hem has the width to itself, in
- * two columns; anything opened from it gets the list down the left and the
+ * two columns, as do Trender and Sök; anything opened from it gets the list down the left and the
  * open layer beside it.
  */
 function Wide({ s, nav }: { s: Screen; nav: Nav }) {
@@ -378,8 +376,7 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
   const tab = tabOf(s)
   const parent = parentOf(s)
   // The list is always beside, so back to it is not a step worth a button.
-  const up =
-    parent && parent.kind !== "hem" && parent.kind !== "trender" ? parent : null
+  const up = parent && parent.kind !== "hem" ? parent : null
   const key = layerKey(s)
   return (
     <div className="flex h-full flex-col bg-background">
@@ -413,55 +410,38 @@ function Wide({ s, nav }: { s: Screen; nav: Nav }) {
           </span>
         </div>
       </header>
-      {s.kind === "hem" ? (
+      {s.kind === "hem" || s.kind === "trender" || s.kind === "sok" ? (
         <LayerBody key={key} direction={slide()} name="v2-layer">
           <div className="mx-auto max-w-[1208px] px-6 py-2">
-            <Hem week={s.week ?? thisWeek()} nav={nav} columns />
+            {s.kind === "hem" ? (
+              <Hem week={s.week ?? thisWeek()} nav={nav} columns />
+            ) : s.kind === "trender" ? (
+              <Trender nav={nav} columns />
+            ) : (
+              <Sok q0={s.q ?? ""} nav={nav} columns />
+            )}
           </div>
         </LayerBody>
       ) : (
         <div className="mx-auto flex min-h-0 w-full max-w-[1208px] flex-1 gap-3 px-6">
-          <aside
-            className={cn(
-              "w-[400px] shrink-0 overflow-y-auto",
-              tab === "trender" ? "pt-4" : "pt-2"
-            )}
-          >
-            {tab === "trender" ? (
-              <Pulsen
-                current={s.kind === "trend" ? s.id : "lead"}
-                onOpen={(id) =>
-                  (s.kind === "trend" ? nav.replace! : nav.push)({
-                    kind: "trend",
-                    id,
-                  })
-                }
+          <aside className="w-[400px] shrink-0 overflow-y-auto pt-2">
+            <OpenCase.Provider value={open}>
+              <ScreenView
+                s={{ kind: "hem", week: remembered.week }}
+                nav={nav}
               />
-            ) : (
-              <OpenCase.Provider value={open}>
-                <ScreenView
-                  s={{ kind: "hem", week: remembered.week }}
-                  nav={nav}
-                />
-              </OpenCase.Provider>
-            )}
+            </OpenCase.Provider>
           </aside>
           <main className="flex min-w-0 flex-1 flex-col pt-4">
-            {s.kind !== "trender" && (
-              <LayerBar
-                back={up ? BACK[up.kind] : undefined}
-                onBack={() => back(up)}
-                trail={trailOf(s).slice(1)}
-                origin={LAYER[s.kind]}
-                end={<BarEnd s={s} />}
-              />
-            )}
+            <LayerBar
+              back={up ? BACK[up.kind] : undefined}
+              onBack={() => back(up)}
+              trail={trailOf(s).slice(1)}
+              origin={LAYER[s.kind]}
+              end={<BarEnd s={s} />}
+            />
             <LayerBody key={key} direction={slide()} name="v2-layer">
-              {s.kind === "trender" ? (
-                <TrendLead onOpen={(id) => nav.push({ kind: "arende", id })} />
-              ) : (
-                <ScreenView key={key} s={s} nav={nav} />
-              )}
+              <ScreenView key={key} s={s} nav={nav} />
             </LayerBody>
           </main>
         </div>

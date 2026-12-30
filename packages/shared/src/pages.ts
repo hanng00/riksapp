@@ -166,7 +166,7 @@ export const HEAD = {
   trender: {
     title: named("Trender: vad riksdagen pratar om"),
     description:
-      "Vilka frågor som tas upp oftare eller mer sällan i riksdagen, och vilka partier som driver dem.",
+      "Vilka ämnen som tas upp oftare eller mer sällan i riksdagen, och vad ledamöterna frågar ministrarna om just nu.",
   },
   om: {
     title: "Om Politikerkollen: se vad riksdagen faktiskt röstade",

@@ -9,6 +9,7 @@ import { grantedMotions, grantsProposition } from "./issues.ts"
 import { andList, asked, seated, whatChanges, type Asked } from "./reading.ts"
 import { PARTY_NAMES } from "./pages.ts"
 import type { Case } from "./schemas.ts"
+import { isAbout } from "./search.ts"
 
 /** One vote in one case. */
 export type Picked = { c: Case; d: Asked }
@@ -54,8 +55,24 @@ export const changesLaw = (c: Case) =>
   ) &&
   whatChanges(c) !== null
 
-export function weekPicks(cases: Case[]): Picks {
-  const votes = cases.flatMap((c) => asked(c).map((d) => ({ c, d })))
+/** What a search asks for: the same three, of the cases and votes about it. */
+export function searchPicks(cases: Case[], q: string): Picks {
+  const whole = (c: Case) => isAbout(q, c.title, c.headline)
+  return picksOf(
+    cases.filter(whole),
+    votesIn(cases).filter(
+      ({ c, d }) => whole(c) || isAbout(q, d.point.title, d.text)
+    )
+  )
+}
+
+export const weekPicks = (cases: Case[]): Picks =>
+  picksOf(cases, votesIn(cases))
+
+const votesIn = (cases: Case[]): Picked[] =>
+  cases.flatMap((c) => asked(c).map((d) => ({ c, d })))
+
+function picksOf(cases: Case[], votes: Picked[]): Picks {
   const closest = [...votes].sort((a, b) => margin(a.d) - margin(b.d))
   const won = closest.filter(motionWon)
   const motion = won.find((v) => !v.d.partial) ?? won[0] ?? null

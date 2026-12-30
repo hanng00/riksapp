@@ -17,7 +17,6 @@ import {
   BellRingIcon,
   CheckIcon,
   CalendarDaysIcon,
-  SearchIcon,
   XIcon,
   ShareIcon,
   ArrowUpRightIcon,
@@ -94,7 +93,8 @@ import { AheadView, Coming, Steps, useFront } from "./ahead"
 import { DateRow, LawCard, MotionCard, quotedFrom, VoteCard } from "./cards"
 import { get, today } from "./data"
 import { Ai, Om } from "./about"
-import { Pulsen, Tidslinje } from "./trender"
+import { Sok } from "./sok"
+import { Trender } from "./trender"
 
 /* ---------- Data: the same endpoints the app uses ---------- */
 
@@ -135,7 +135,6 @@ export type Screen =
   /** What was searched for, so back to Sök finds the same hits. */
   | { kind: "sok"; q?: string }
   | { kind: "trender" }
-  | { kind: "trend"; id: string }
   | { kind: "om" }
   | { kind: "ai" }
 
@@ -147,7 +146,6 @@ export const LAYER: Record<Screen["kind"], string> = {
   kallor: "Källor",
   sok: "Sök",
   trender: "Trender",
-  trend: "Trend",
   om: "Om",
   ai: "I din AI-app",
 }
@@ -159,7 +157,6 @@ export const BACK: Record<Screen["kind"], string> = {
   kallor: "Källor",
   sok: "Sökningen",
   trender: "Trender",
-  trend: "Trenden",
   om: "Om",
   ai: "I din AI-app",
 }
@@ -184,16 +181,7 @@ export function ScreenView({ s, nav }: { s: Screen; nav: Nav }) {
   if (s.kind === "kallor")
     return <WithCase id={s.id}>{(c) => <Kallor c={c} />}</WithCase>
   if (s.kind === "sok") return <Sok q0={s.q ?? ""} nav={nav} />
-  if (s.kind === "trender")
-    return <Pulsen onOpen={(id) => nav.push({ kind: "trend", id })} />
-  if (s.kind === "trend")
-    return (
-      <Tidslinje
-        key={s.id}
-        id={s.id}
-        onOpen={(id) => nav.push({ kind: "arende", id })}
-      />
-    )
+  if (s.kind === "trender") return <Trender nav={nav} />
   if (s.kind === "om") return <Om nav={nav} />
   if (s.kind === "ai") return <Ai />
   return <Parti s={s} nav={nav} />
@@ -894,200 +882,6 @@ function WeekCalendar({
         ))}
       </div>
     </dialog>
-  )
-}
-
-/* =====================================================================
- * Sök: Hem suggests the week; a reader may want something else.
- * ===================================================================== */
-
-type Hit = {
-  id: string
-  kind: string
-  title: string
-  date: string | null
-  done: string | null
-  from: string | null
-  snippet?: string
-}
-const KIND: Record<string, string> = {
-  bet: "Beslut",
-  prop: "Regeringens förslag",
-  mot: "Motion",
-  ip: "Interpellation",
-  fr: "Skriftlig fråga",
-}
-/** Kinds that lead to a decision in the app; questions live at Riksdagen. */
-const DECIDES = new Set(["bet", "prop", "mot"])
-const when = (h: Hit) =>
-  h.done
-    ? ` · ${h.kind === "bet" ? "beslutat" : DECIDES.has(h.kind) ? "behandlad" : "besvarad"} ${dated(h.done)}`
-    : h.date
-      ? ` · ${dated(h.date)}`
-      : ""
-
-/** "En förändrad «abort»lag" → the match in bold. */
-const Snippet = ({ text }: { text: string }) => (
-  <>
-    {text.split(/(«[^»]*»)/).map((part, i) =>
-      part.startsWith("«") ? (
-        <b key={i} className="font-semibold text-foreground">
-          {part.slice(1, -1)}
-        </b>
-      ) : (
-        part
-      )
-    )}
-  </>
-)
-
-/** Search hits a page at a time. */
-const PAGE = 40
-
-function Sok({ q0, nav }: { q0: string; nav: Nav }) {
-  const [q, setQ] = useState(q0)
-  const [term, setTerm] = useState(q0.trim())
-  useEffect(() => {
-    const t = setTimeout(() => setTerm(q.trim()), 250)
-    return () => clearTimeout(t)
-  }, [q])
-  // The term in the address: back from a hit, or a shared link, searches again.
-  useEffect(() => {
-    if (term !== q0.trim()) (nav.replace ?? nav.push)({ kind: "sok", q: term })
-  }, [term, q0, nav])
-  // Decisions first: the question is "what happened to …", a decision
-  // answers it. A page at a time; asking one more than it shows says if
-  // there is more.
-  const hits = useInfiniteQuery({
-    queryKey: ["flow", "search", term],
-    queryFn: ({ pageParam }) =>
-      get(
-        `/search?q=${encodeURIComponent(term)}&beslut=forst&offset=${pageParam}&limit=${PAGE + 1}`,
-        (x) => x as Hit[]
-      ),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) =>
-      last.length > PAGE ? pages.length * PAGE : undefined,
-    enabled: term.length >= 3,
-    placeholderData: (prev) => prev,
-  })
-  const list = (hits.data?.pages ?? []).flatMap((p) => p.slice(0, PAGE))
-  return (
-    <div className="pb-2">
-      <LayerHeader
-        question="Sök bland beslut, förslag och motioner"
-        title="Vad letar du efter?"
-      >
-        <label className="mt-4 flex items-center gap-2 border-b-2 border-foreground pb-1">
-          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-          <input
-            autoFocus
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="abort, a-kassa, vargjakt …"
-            className="min-h-11 w-full bg-transparent text-reading outline-none placeholder:text-muted-foreground"
-          />
-        </label>
-      </LayerHeader>
-      {term.length < 3 ? (
-        <>
-          <div className="mx-5 mt-6 flex flex-wrap gap-2 text-subhead">
-            {["abort", "a-kassa", "bostadsrätt", "snatteri", "filmpolitik"].map(
-              (t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setQ(t)}
-                  className="min-h-9 rounded-sm border border-border px-2.5 hover:border-foreground"
-                >
-                  {t}
-                </button>
-              )
-            )}
-          </div>
-          <Section title="Hellre fråga med egna ord?">
-            <OpenItem
-              href="/ai"
-              onOpen={() => nav.push({ kind: "ai" })}
-              action="Så kopplar du Claude eller ChatGPT"
-            >
-              <p className="text-subhead text-muted-foreground">
-                Din AI-app kan söka här åt dig och länka till källan.
-              </p>
-            </OpenItem>
-          </Section>
-        </>
-      ) : hits.isError ? (
-        <Oops error={hits.error} />
-      ) : (
-        <Section
-          title={
-            hits.isPending
-              ? "Söker …"
-              : `${list.length}${hits.hasNextPage ? "+" : ""} träffar`
-          }
-          note={list.some((h) => h.kind === "bet") ? "Beslut först" : undefined}
-        >
-          {!hits.isPending && list.length === 0 && (
-            <p className="py-4 text-subhead text-muted-foreground">
-              Inget hittades. Prova ett annat ord.
-            </p>
-          )}
-          <OpenList>
-            {list.map((h) => {
-              const body = (
-                <span className="block">
-                  <span className="text-caption tracking-wide text-muted-foreground uppercase">
-                    {KIND[h.kind] ?? h.kind}
-                    {when(h)}
-                  </span>
-                  <span className="mt-0.5 block font-heading text-headline">
-                    {h.title}
-                  </span>
-                  {h.snippet && h.snippet.replace(/[«»]/g, "") !== h.title && (
-                    <span className="mt-0.5 line-clamp-2 block text-footnote text-muted-foreground">
-                      <Snippet text={h.snippet} />
-                    </span>
-                  )}
-                </span>
-              )
-              return DECIDES.has(h.kind) ? (
-                <OpenRow
-                  key={h.id}
-                  href={hrefOf({ kind: "arende", id: h.id })}
-                  onOpen={() => nav.push({ kind: "arende", id: h.id })}
-                >
-                  {body}
-                </OpenRow>
-              ) : (
-                <div
-                  key={h.id}
-                  className="border-b border-hairline last:border-0"
-                >
-                  <a
-                    href={`https://www.riksdagen.se/sv/dokument-och-lagar/dokument/_${h.id}/`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex min-h-11 items-center justify-between gap-3 py-3"
-                  >
-                    {body}
-                    <ArrowUpRightIcon className="size-4 shrink-0" />
-                  </a>
-                </div>
-              )
-            })}
-          </OpenList>
-          {hits.hasNextPage && (
-            <ShowMore
-              shown={list.length}
-              pending={hits.isFetchingNextPage}
-              onMore={() => void hits.fetchNextPage()}
-            />
-          )}
-        </Section>
-      )}
-    </div>
   )
 }
 

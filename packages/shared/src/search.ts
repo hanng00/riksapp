@@ -23,6 +23,39 @@ export const toFeedItem = (r: IndexRow & { snippet?: string }): FeedItem => ({
   ...(r.snippet ? { snippet: r.snippet } : {}),
 })
 
+/** Trigrams need three characters; "AI" is matched as a word of its own. */
+export const isShortWord = (w: string) => [...w].length < 3
+
+/**
+ * The words of a search: letters, digits and inner hyphens. Two-letter words
+ * count only when there is nothing longer, so "AI" is a search and the "av"
+ * in "skydd av djur" is not.
+ */
+export function searchWords(input: string): string[] {
+  const words = input
+    .normalize("NFC")
+    .split(/[^\p{L}\p{N}-]+/u)
+    .map((w) => w.replace(/^-+|-+$/g, ""))
+    .filter((w) => [...w].length >= 2)
+  const long = words.filter((w) => !isShortWord(w))
+  return long.length ? long : words
+}
+
+/** Whether a text has a word: inside a longer one, unless it is short. */
+export const hasWord = (text: string, word: string) =>
+  isShortWord(word)
+    ? new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, "iu").test(
+        text
+      )
+    : text.toLowerCase().includes(word.toLowerCase())
+
+/** Whether a text is about a search: every word is in it, as in the index. */
+export const isAbout = (input: string, ...texts: (string | null)[]) => {
+  const text = texts.join(" ")
+  const words = searchWords(input)
+  return words.length > 0 && words.every((w) => hasWord(text, w))
+}
+
 /**
  * What the user typed → an FTS5 query: every word must match, as a literal.
  * A hyphen inside a word is part of it ("a-kassa", not "kassa"). Trigrams
@@ -30,11 +63,7 @@ export const toFeedItem = (r: IndexRow & { snippet?: string }): FeedItem => ({
  * left to search for.
  */
 export function ftsQuery(input: string): string | null {
-  const words = input
-    .normalize("NFC")
-    .split(/[^\p{L}\p{N}-]+/u)
-    .map((w) => w.replace(/^-+|-+$/g, ""))
-    .filter((w) => [...w].length >= 3)
+  const words = searchWords(input).filter((w) => !isShortWord(w))
   return words.length ? words.map((w) => `"${w}"`).join(" ") : null
 }
 

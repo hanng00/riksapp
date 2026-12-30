@@ -9,6 +9,7 @@ import {
   canSwitch,
   closeCall,
   countWord,
+  isShortWord,
   demandsSent,
   ifSwitched,
   margin,
@@ -17,6 +18,7 @@ import {
   whatChanges,
   whoAsked,
   type Asked,
+  type Burst,
   type Case,
   type MotionOdds,
   type Picked,
@@ -350,6 +352,168 @@ export function LawCard({
         <p className="mt-3 text-subhead font-bold">Gäller från {w.from}.</p>
       )}
     </Card>
+  )
+}
+
+const partyIn = (name: string) => name.match(/\(([^)]+)\)\s*$/)?.[1] ?? ""
+const DAY = 86_400_000
+const nth = (iso: string, from: string) =>
+  Math.round((Date.parse(iso) - Date.parse(from)) / DAY)
+
+/** Members' questions day by day, one dot each, and the day of the answers. */
+function QuestionDots({ b }: { b: Burst }) {
+  const span = Math.max(1, nth(b.to, b.from))
+  const [W, H, R] = [350, 128, 6]
+  // The days take the left part, the answers stand past a break in the line.
+  const right = b.answers ? W - 92 : W
+  const x = (iso: string) => R + (nth(iso, b.from) / span) * (right - 2 * R)
+  const base = H - 24
+  const stacks = Map.groupBy(b.questions, (q) => q.date)
+  const step = Math.min(
+    2 * R + 2,
+    (base - 8) / Math.max(...[...stacks.values()].map((s) => s.length))
+  )
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="mt-4 block w-full"
+      role="img"
+      aria-label={`${b.questions.length} frågor mellan ${dayOf(b.from)} och ${dayOf(b.to)}${b.answers ? `, ${b.answers.n} svar väntas ${dayOf(b.answers.date)}` : ""}`}
+    >
+      <line
+        x1={0}
+        x2={right}
+        y1={base}
+        y2={base}
+        className="stroke-foreground"
+      />
+      {[...stacks].map(([date, qs]) =>
+        [...qs]
+          .sort((m, n) => partyIn(m.from).localeCompare(partyIn(n.from)))
+          .map((q, i) => (
+            <circle
+              key={q.id}
+              cx={x(date)}
+              cy={base - R - 2 - i * step}
+              r={R}
+              fill={party(partyIn(q.from)).color}
+            />
+          ))
+      )}
+      <g className="fill-muted-foreground text-[13px]">
+        <text x={0} y={H - 5}>
+          {dayOf(b.from)}
+        </text>
+        {b.to !== b.from && (
+          <text x={right} y={H - 5} textAnchor="end">
+            {dayOf(b.to)}
+          </text>
+        )}
+      </g>
+      {b.answers && (
+        <g className="fill-foreground text-[13px]">
+          <line
+            x1={right + 4}
+            x2={W - 60}
+            y1={base}
+            y2={base}
+            strokeDasharray="2 5"
+            className="stroke-foreground"
+          />
+          <line
+            x1={W - 60}
+            x2={W}
+            y1={base}
+            y2={base}
+            className="stroke-foreground"
+          />
+          <rect x={W - 27} y={26} width={4} height={base - 26} />
+          <text x={W - 25} y={17} textAnchor="middle">
+            {b.answers.n} svar
+          </text>
+          <text x={W} y={H - 5} textAnchor="end" className="font-bold">
+            {dayOf(b.answers.date)}
+          </text>
+        </g>
+      )}
+    </svg>
+  )
+}
+
+const dayOf = (iso: string) => formatShortDate(iso).replace(/\.$/, "")
+
+/** Many questions on one matter in a few weeks: who asks, and when they get answers. */
+export function QuestionsCard({
+  topic,
+  b,
+  kind,
+  why = false,
+  nav,
+}: {
+  topic: string
+  b: Burst
+  kind: string
+  /** On Trender: why it leads, and the way to all there is on it. */
+  why?: boolean
+  nav: Nav
+}) {
+  const n = b.questions.length
+  // "fjärrvärme" inside a sentence, but "AI" and "EU" as they are written.
+  const word = isShortWord(topic) ? topic.toUpperCase() : topic.toLowerCase()
+  const by = [...Map.groupBy(b.questions, (q) => partyIn(q.from))].sort(
+    (x, y) => y[1].length - x[1].length
+  )
+  const latest = b.questions.at(-1)!
+  const ministers = [...new Set(b.questions.map((q) => q.to))]
+  const body = (
+    <>
+      <h3 className="-mt-2 font-heading text-title1 font-bold text-balance">
+        {countWord(n).replace(/^./, (c) => c.toUpperCase())} frågor om{" "}
+        {word}
+      </h3>
+      <p className="mt-2 text-reading">
+        Ledamöterna frågar{" "}
+        {ministers.length === 1
+          ? personName(ministers[0]!)
+          : `${countWord(ministers.length)} ministrar`}
+        . Senast: ”{latest.title.trim()}”.
+      </p>
+      <QuestionDots b={b} />
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-footnote">
+        {by.map(([p, qs]) => (
+          <li key={p} className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="size-2.5 rounded-full"
+              style={{ backgroundColor: party(p).color }}
+            />
+            {party(p).name} {qs.length}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+  if (!why)
+    return (
+      <Section title={kind}>
+        <div className="pt-4">{body}</div>
+      </Section>
+    )
+  const to: Screen = { kind: "sok", q: word }
+  return (
+    <Section title={kind}>
+      <OpenItem
+        href={hrefOf(to)}
+        onOpen={() => nav.push(to)}
+        action={`Allt om ${word}`}
+      >
+        {body}
+        <p className="mt-4 border-t border-hairline pt-3.5 text-subhead">
+          <strong>Därför:</strong> inget annat ämne har ökat så mycket bland
+          frågorna till ministrarna de senaste fyra veckorna.
+        </p>
+      </OpenItem>
+    </Section>
   )
 }
 
