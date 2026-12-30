@@ -4,14 +4,7 @@
  * flows answer, in order: what was decided, who wanted what, why, can I
  * trust it. No polls, no chat: the log is a list of sources at the end.
  */
-import {
-  createContext,
-  use,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react"
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   useInfiniteQuery,
   useQuery,
@@ -60,8 +53,11 @@ import {
   andList,
   asked,
   byMargin,
-  gotWord,
   type Asked,
+  countWord,
+  weekPicks,
+  whatChanges,
+  whoAsked,
   shareLine,
   voteCard,
 } from "@workspace/shared"
@@ -94,14 +90,8 @@ import {
 
 import { Hemicycle } from "./Hemicycle"
 import { hrefOf } from "./address"
-import {
-  AheadView,
-  GovernmentLead,
-  GovernmentMore,
-  Planned,
-  Steps,
-  useFront,
-} from "./ahead"
+import { AheadView, Coming, Steps, useFront } from "./ahead"
+import { DateRow, LawCard, MotionCard, quotedFrom, VoteCard } from "./cards"
 import { get, today } from "./data"
 import { Ai, Om } from "./about"
 import { Pulsen, Tidslinje } from "./trender"
@@ -252,36 +242,6 @@ function Askers({ d }: { d: Demand }) {
   )
 }
 
-/** The outcome with its subject: "L, KD, M och SD fick inte igenom det 155–156". */
-function Who({ d, score = true }: { d: Asked; score?: boolean }) {
-  return (
-    <p className="text-subhead">
-      {d.government ? "Regeringen" : andList(d.askers)}{" "}
-      <span
-        className={cn(
-          "font-semibold",
-          d.got ? "text-vote-ja" : "text-vote-nej"
-        )}
-      >
-        {gotWord(d)}
-      </span>{" "}
-      sitt förslag
-      {score && (
-        <>
-          ,{" "}
-          <span className="font-semibold tabular-nums">
-            {d.votesFor}–{d.votesAgainst}
-          </span>
-        </>
-      )}
-      {Math.abs(d.votesFor - d.votesAgainst) <= 5 && (
-        <span className="text-muted-foreground"> (knappt)</span>
-      )}
-      .
-    </p>
-  )
-}
-
 const Verdict = ({ d }: { d: Asked }) => (
   <Outcome
     got={d.got}
@@ -290,20 +250,6 @@ const Verdict = ({ d }: { d: Asked }) => (
     votesAgainst={d.votesAgainst}
   />
 )
-
-/**
- * Where the quote comes from, said plainly: whose motion, and that it is one
- * demand of several when the side asked for more than one.
- */
-function quotedFrom(d: Asked): string {
-  const whose =
-    d.from && (d.askers.length > 1 || d.from !== d.askers[0])
-      ? `Ur ${d.from}:s motion`
-      : "Ur deras motion"
-  return d.of > 1
-    ? `${whose}, ordagrant: ett av ${d.of} krav i samma omröstning`
-    : `${whose}, ordagrant`
-}
 
 /** A first-round vote between reservations, with each reservation's parties. */
 type Round = {
@@ -372,62 +318,6 @@ function sides(d: Asked) {
     : { forParties: nej, against: ja, abstained }
 }
 
-/**
- * "Vad ändras": the decision's effect, in Riksdagen's own plain words, with
- * the procedure taken out. "Riksdagen sa ja till regeringens förslag som
- * innebär att X" → "X"; a list the summary announces becomes points.
- */
-export function whatChanges(c: Case): {
-  lead: string
-  points: string[]
-  from: string | null
-} | null {
-  const paras = c.summary.flatMap((p) => p.split(/(?<=\.)\s+(?=[A-ZÅÄÖ])/))
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
-  const rewrite = (t: string): string | null => {
-    if (
-      /^Riksdagen sa (?:också )?ja till (?:regeringens|utskottets) förslag\.$/.test(
-        t
-      )
-    )
-      return null
-    let m = t.match(
-      /^Riksdagen sa ja till regeringens förslag som innebär att (.+)$/
-    )
-    if (m) return cap(m[1]!)
-    m = t.match(
-      /^Riksdagen riktar (?:ett|flera) tillkännagivanden?, (?:en|flera) uppmaning(?:ar)?, till regeringen om att (.+)$/
-    )
-    if (m) return `Regeringen uppmanas att ${m[1]}`
-
-    if (/^Riksdagen sa nej till/.test(t))
-      return "Inget ändras: riksdagen sa nej till förslagen."
-    return t
-  }
-  let lead: string | null = null
-  let i = 0
-  for (; i < paras.length && !lead; i++) lead = rewrite(paras[i]!)
-  if (!lead) return null
-  // "Riksdagen sa ja till regeringens förslag till ändringar i abortlagen."
-  // names the law, not the change: the next sentence says what it does.
-  if (lead.length < 90 && paras[i] && !/(?:\batt|:)$/.test(paras[i]!))
-    lead = `${lead} ${paras[i++]}`
-  // "Lagändringarna innebär bland annat att" / "…följande krav:" announce a list.
-  const points: string[] = []
-  const at = paras.findIndex((p, k) => k >= i && /(?:\batt|:)$/.test(p))
-  if (at >= 0)
-    for (const p of paras.slice(at + 1, at + 4))
-      if (p.length < 220 && !/(?:\batt|:)$/.test(p))
-        points.push(cap(p.replace(/[.;,]*$/, "")))
-  const from =
-    c.summary
-      .join(" ")
-      .match(
-        /(?:träder i kraft|börja[r]? gälla) (?:den )?(\d{1,2} \w+ \d{4})/
-      )?.[1] ?? null
-  return { lead, points, from }
-}
-
 function Changes({ c }: { c: Case }) {
   const w = whatChanges(c)
   if (!w) return null
@@ -449,14 +339,6 @@ function Changes({ c }: { c: Case }) {
     </div>
   )
 }
-
-/**
- * What matters most first: a government bill before a reservation on a
- * motion, then the closest vote. A 20–267 vote on film policy is not the
- * week's story; a 155–156 vote on the abortion law is.
- */
-const weight = (c: Case, d: Asked) =>
-  (c.propositions.length ? 0 : 1000) + Math.abs(d.votesFor - d.votesAgainst)
 
 /* =====================================================================
  * Layer 1 · Hem: what was decided this week? The lead, the rest, the end.
@@ -490,176 +372,108 @@ function useWeek(week: WeekKey) {
   })
 }
 
-type Week = NonNullable<ReturnType<typeof useWeek>["data"]>
-
-/** The week's decisions: contested ones by weight, then the quiet ones. */
-function weekRows(w: Week) {
-  const decided = w.home.items.filter((i) => i.decided)
-  const rows = decided.map((i) => {
-    const c = w.cases.get(i.id)
-    return { i, c, d: c ? byMargin(c)[0] : undefined }
-  })
-  const contested = rows
-    .filter((r) => r.c && r.d)
-    .sort((a, b) => weight(a.c!, a.d!) - weight(b.c!, b.d!))
-  // No vote we hold is not "everyone agreed" while the votes may be on
-  // their way.
-  const unknown = (r: (typeof rows)[number]) => !r.d && r.i.pending
-  return {
-    decided,
-    contested,
-    quiet: rows.filter((r) => !r.d && !unknown(r)),
-    awaiting: rows.filter(unknown),
-  }
-}
-
-/** The case open beside the list on a wide screen, so the list can mark it. */
-export const OpenCase = createContext<string | null>(null)
-/** Decisions that went to a vote: the first in full, the rest in brief. */
-function Contested({
-  rows,
-  title,
+/** Hem's decisions, whatever happened to them: the whole week, unpicked. */
+function AllDecisions({
+  week,
+  items,
   nav,
 }: {
-  rows: ReturnType<typeof weekRows>["contested"]
-  title: string
+  week: WeekKey
+  items: V1Home["items"]
   nav: Nav
 }) {
-  const openCase = use(OpenCase)
-  const [top, ...rest] = rows
-  const open = (id: string) => nav.push({ kind: "arende", id })
+  const [open, setOpen] = useState(false)
+  if (!items.length) return null
   return (
-    <>
-      {top && (
-        <Section title={title} note="Vårt urval">
-          <OpenItem
-            current={openCase === top.i.id}
-            href={hrefOf({ kind: "arende", id: top.i.id })}
-            onOpen={() => open(top.i.id)}
-            action="Vem ville vad, och varför"
-          >
-            <h2 className="font-heading text-title2 font-semibold">
-              {top.c!.headline ?? top.i.title}
-            </h2>
-            {top.d!.fromMotion ? (
-              <>
-                <p className="mt-2 text-footnote text-muted-foreground">
-                  {top.d!.point.title}. {andList(top.d!.askers)} ville:
-                </p>
-                <Quote className="mt-1 line-clamp-3">{top.d!.text}</Quote>
-              </>
-            ) : (
-              <p className="mt-2 line-clamp-4 text-callout">
-                {whatChanges(top.c!)?.lead ?? top.d!.point.title}
-              </p>
-            )}
-            <div className="mt-2">
-              <Who d={top.d!} />
-            </div>
-            <CloseCall p={top.d!.point} side={top.d!.side} />
-            <div className="mt-3">
-              <Sides {...sides(top.d!)} onParty={partyFrom(nav, top.c!)} />
-            </div>
-          </OpenItem>
-          <p className="mt-3 text-caption text-muted-foreground">
-            Regeringens förslag först, sedan jämnast omröstning.
-          </p>
-        </Section>
-      )}
-
-      {rest.length > 0 && (
-        <Section title="Också omröstning">
-          {rest.map(({ i, c, d }) => (
-            <OpenItem
-              key={i.id}
-              current={openCase === i.id}
-              href={hrefOf({ kind: "arende", id: i.id })}
-              onOpen={() => open(i.id)}
-              action="Vem ville vad"
-            >
-              <h3 className="font-heading text-title3 font-semibold">
-                {c!.headline ?? i.title}
-              </h3>
-              <div className="mt-1.5">
-                <Who d={d!} />
-              </div>
-            </OpenItem>
-          ))}
-        </Section>
-      )}
-    </>
-  )
-}
-
-/** A vote as one bar, the demand's side to the left; the winner in ink. */
-function VoteBar({ d }: { d: Asked }) {
-  const { forParties, against } = sides(d)
-  const side = (
-    votes: number,
-    parties: string[],
-    won: boolean,
-    end = false
-  ) => (
-    <div style={{ flexGrow: votes }} className="min-w-0 basis-0">
-      <strong
-        className={cn("block text-title3 tabular-nums", end && "text-right")}
-      >
-        {votes}
-      </strong>
-      <span
-        className={cn(
-          "block h-2.5",
-          won ? "bg-foreground" : "bg-foreground/30"
-        )}
+    <Section title={`Allt som beslutades vecka ${weekNumber(week)}`}>
+      <Fold
+        label={open ? "Visa färre" : `Visa alla ${items.length} beslut`}
+        open={open}
+        onToggle={() => setOpen(!open)}
       />
-      <span className={cn("mt-1.5 flex flex-wrap gap-1", end && "justify-end")}>
-        {parties.map((p) => (
-          <PartyChip key={p} code={p} size="sm" />
-        ))}
-      </span>
-    </div>
-  )
-  return (
-    <div className="mt-3 flex gap-1">
-      {side(d.votesFor, forParties, d.got)}
-      {side(d.votesAgainst, against, !d.got, true)}
-    </div>
+      {open && (
+        <Unfold>
+          {items.map((i) => (
+            <DateRow
+              key={i.id}
+              date={i.changed}
+              title={i.title}
+              note={i.line}
+              to={{ kind: "arende", id: i.id }}
+              nav={nav}
+            />
+          ))}
+        </Unfold>
+      )}
+    </Section>
   )
 }
 
-/** Hem when this week has had no votes: the last one there was. */
-function LatestVote({ week, nav }: { week: WeekKey; nav: Nav }) {
+/** This week has decided nothing: the last time a motion got its way. */
+function LastTime({ week, nav }: { week: WeekKey; nav: Nav }) {
   const data = useWeek(week).data
   if (!data || data.home.from !== weekRange(week).from) return null
-  // The last day's; of those, the one that would lead its week.
-  const { contested } = weekRows(data)
-  const last = contested
-    .map((r) => r.i.changed)
-    .sort()
-    .at(-1)
-  const top = contested.find((r) => r.i.changed === last)
+  const { motion, vote } = weekPicks([...data.cases.values()])
+  const top = motion ?? vote
   if (!top) return null
-  const { i, c, d } = top
+  const { c, d } = top
   return (
-    <Section title="Senaste omröstningen" note={formatShortDate(i.changed)}>
+    <Section title="Senast det hände" note={weekName(week)}>
+      <DateRow
+        date={c.decided}
+        title={
+          motion
+            ? `${whoAsked(d)} fick riksdagen att säga ${d.partial ? "delvis ja" : "ja"}`
+            : (c.headline ?? c.title)
+        }
+        note={`${d.votesFor}–${d.votesAgainst}, ${motion ? "motionen" : "jämnast"} den veckan`}
+        to={{ kind: "omrostning", id: c.id, punkt: d.point.punkt }}
+        nav={nav}
+      />
       <Go
-        href={hrefOf({ kind: "arende", id: i.id })}
-        onOpen={() => nav.push({ kind: "arende", id: i.id })}
-        className="block pt-1 text-left"
+        href={hrefOf({ kind: "hem", week })}
+        onOpen={() => nav.push({ kind: "hem", week })}
+        className="mt-1 flex min-h-11 items-center gap-1.5 text-subhead font-medium underline decoration-foreground/30 underline-offset-[3px]"
       >
-        <h3 className="mb-1 font-heading text-title3 font-bold">
-          {c!.headline ?? i.title}
-        </h3>
-        <Who d={d!} score={false} />
-        <VoteBar d={d!} />
+        Se hela {weekName(week).toLowerCase()}
       </Go>
     </Section>
   )
 }
 
+/** The rules behind the picks, for whoever wonders. */
+function HowWePick() {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="mt-2 bg-card px-5 py-2">
+      <Fold label="Så väljer vi" open={open} onToggle={() => setOpen(!open)} />
+      {open && (
+        <Unfold className="flex flex-col gap-2 pb-3 text-subhead">
+          <p>
+            Vi lyfter det som gjorde skillnad mot oddsen, efter samma regler
+            varje vecka.
+          </p>
+          <p>
+            <strong>Motionen:</strong> en motion som riksdagen sa ja till efter
+            omröstning. Helt ja går före delvis, sedan den jämnaste. Budgeten
+            räknas inte, för där följer rösterna majoriteten.
+          </p>
+          <p>
+            <strong>Omröstningen:</strong> veckans jämnaste, utöver motionens.
+          </p>
+          <p>
+            <strong>Propositionen:</strong> en som ändrar en lag. Den som flest
+            partier hade egna förslag om går först.
+          </p>
+        </Unfold>
+      )}
+    </section>
+  )
+}
+
 /**
- * Hem: this week, what is new and what is coming; any week, what was
- * decided. On a wide screen with nothing open beside it, in two columns.
+ * Hem: what made a difference in a week, and what is coming. On a wide
+ * screen with nothing open beside it, in two columns.
  */
 export function Hem({
   week: key,
@@ -671,128 +485,64 @@ export function Hem({
   columns?: boolean
 }) {
   const week = useWeek(key)
-  const openCase = use(OpenCase)
   // Another week starts at its top, wherever the last one was read to.
   const top0 = useRef<HTMLDivElement>(null)
   useEffect(() => {
     top0.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 })
   }, [key])
-  const [quietOpen, setQuietOpen] = useState(false)
-  const before = useVotesBefore(key)
-  const now = key === thisWeek()
-  const front = useFront(now).data
+  const front = useFront().data
   if (week.isPending) return <Wait />
   if (week.isError) return <Oops error={week.error} />
   const h = week.data.home
-  const { decided, contested, quiet, awaiting } = weekRows(week.data)
-  const latest = now && !contested.length ? before?.week : undefined
-  const n = h.signal.decided
-  const summary = !n
-    ? "Inga beslut den här veckan."
-    : !contested.length && !awaiting.length
-      ? `${n} beslut, ${n === 1 ? "utan omröstning" : "alla utan omröstning"}.`
-      : [
-          contested.length
-            ? `${n} beslut, ${contested.length} efter omröstning.`
-            : `${n} beslut.`,
-          awaiting.length === n
-            ? "Röstsiffrorna har inte kommit än."
-            : awaiting.length
-              ? `För ${awaiting.length} har röstsiffrorna inte kommit än.`
-              : "",
-        ]
-          .filter(Boolean)
-          .join(" ")
-  const open = (id: string) => nav.push({ kind: "arende", id })
+  const now = key === thisWeek()
+  const decided = h.items.filter((i) => i.decided)
+  const { motion, vote, law } = weekPicks([...week.data.cases.values()])
+  const n = decided.length
+  const quiet = !motion && !vote && !law
 
-  const [newest, ...older] = front?.government ?? []
-  const lead = newest && (
-    <GovernmentLead
-      large={columns}
-      d={newest}
-      content={front!.content}
-      nav={nav}
-    />
-  )
-  const planned = !!front?.planned.length && (
-    <Planned days={front.planned} nav={nav} />
-  )
-  const more = older.length > 0 && (
-    <GovernmentMore
-      docs={older}
-      shown={[newest!.signers.at(-1)?.id ?? ""]}
-      nav={nav}
-    />
-  )
-  const vote = latest && <LatestVote week={latest} nav={nav} />
-  const decisions = (
-    <>
-      <Contested rows={contested} title="Veckans viktigaste" nav={nav} />
-      {quiet.length > 0 && (
-        <Section title="Alla var överens">
-          <Fold
-            label={`${quiet.length} beslut utan omröstning`}
-            open={quietOpen}
-            onToggle={() => setQuietOpen(!quietOpen)}
-          />
-          {quietOpen && (
-            <Unfold>
-              <OpenList>
-                {quiet.map(({ i, c }) => (
-                  <OpenRow
-                    key={i.id}
-                    current={openCase === i.id}
-                    href={hrefOf({ kind: "arende", id: i.id })}
-                    onOpen={() => open(i.id)}
-                  >
-                    <span className="block text-subhead">
-                      {c?.headline ?? i.title}
-                    </span>
-                  </OpenRow>
-                ))}
-              </OpenList>
-            </Unfold>
-          )}
-        </Section>
+  const picks = quiet ? (
+    <header className="mt-2 bg-card p-5">
+      <h2 className="font-heading text-title1 font-bold text-balance">
+        {n
+          ? h.signal.pending
+            ? "Röstsiffrorna är på väg"
+            : "Ingen vecka för överraskningar"
+          : "Inga beslut den här veckan"}
+      </h2>
+      <p className="mt-2 text-reading">
+        {!n
+          ? now
+            ? h.signal.next
+              ? `Nästa beslut tas ${dayMonth(h.signal.next.date)}.`
+              : "Riksdagen har inte beslutat om något än."
+            : "Riksdagen beslutade inte om något."
+          : h.signal.pending
+            ? `Riksdagen fattade ${countWord(n)} beslut. Vi hämtar omröstningarna varje natt.`
+            : `Riksdagen fattade ${countWord(n).replace(/^en$/, "ett")} beslut och alla var överens.`}
+      </p>
+    </header>
+  ) : (
+    // Keyed by week: a party switched in one vote is not switched in the next.
+    <Fragment key={h.from}>
+      {motion && (
+        <MotionCard
+          kind="Veckans motion"
+          picked={motion}
+          odds={front?.odds}
+          nav={nav}
+        />
       )}
-      {awaiting.length > 0 && (
-        <Section
-          title="Röstsiffrorna kommer"
-          note="Vi hämtar omröstningarna varje natt"
-        >
-          <OpenList>
-            {awaiting.map(({ i, c }) => (
-              <OpenRow
-                key={i.id}
-                current={openCase === i.id}
-                href={hrefOf({ kind: "arende", id: i.id })}
-                onOpen={() => open(i.id)}
-              >
-                <span className="block text-subhead">
-                  {c?.headline ?? i.title}
-                </span>
-              </OpenRow>
-            ))}
-          </OpenList>
-        </Section>
+      {vote && (
+        <VoteCard kind="Veckans omröstning" picked={vote} why nav={nav} />
       )}
-    </>
+      {law && <LawCard kind="Veckans proposition" c={law} why nav={nav} />}
+    </Fragment>
   )
-  const weeks = (
-    <Section
-      title={now ? "Vecka för vecka" : "Fler veckor"}
-      note="Mörkt: omröstning"
-    >
-      {now && (
-        <>
-          <WeekPicker week={key} nav={nav} />
-          <p className="text-subhead text-muted-foreground">{summary}</p>
-        </>
-      )}
-      <WeekStrip week={key} nav={nav} />
-      <EarlierWeek week={key} nav={nav} />
-    </Section>
+  const last = quiet && now && front?.lastGranted && (
+    <LastTime week={weekOf(front.lastGranted)} nav={nav} />
   )
+  const coming = now && front && <Coming front={front} nav={nav} />
+  const all = <AllDecisions key={key} week={key} items={decided} nav={nav} />
   const source = (
     <p className="mx-5 mt-4 text-caption text-muted-foreground">
       {h.updated && `Omröstningar till och med ${shortDay(h.updated)}. `}
@@ -805,23 +555,8 @@ export function Hem({
       >
         Riksdagens öppna data
       </a>
-      .
+      . Foto: Sveriges riksdag.
     </p>
-  )
-  const top = now ? (
-    <>
-      <h1 className="sr-only">Vad händer i riksdagen?</h1>
-      <FollowedNews decided={decided} onOpen={open} />
-    </>
-  ) : (
-    <header className="mt-2 bg-card px-5 pt-5 pb-4">
-      <h1 className="font-heading text-title1 font-bold text-balance">
-        Vad riksdagen beslutade
-      </h1>
-      <WeekPicker week={key} nav={nav} />
-      <p className="mt-1 text-callout">{summary}</p>
-      <FollowedNews decided={decided} onOpen={open} />
-    </header>
   )
 
   return (
@@ -832,30 +567,34 @@ export function Hem({
         week.isPlaceholderData && "opacity-50"
       )}
     >
+      <h1 className="sr-only">
+        {now ? "Vad händer i riksdagen?" : "Vad riksdagen beslutade"}
+      </h1>
+      <div className="bg-card px-5 py-1">
+        <WeekPicker week={key} nav={nav} />
+        <FollowedNews
+          decided={decided}
+          onOpen={(id) => nav.push({ kind: "arende", id })}
+        />
+      </div>
       {columns ? (
-        <div className="grid grid-cols-[2fr_1fr] items-start gap-x-3 pt-2">
+        <div className="grid grid-cols-[2fr_1fr] items-start gap-x-3">
+          <div className="min-w-0">{picks}</div>
           <div className="min-w-0">
-            {top}
-            {decisions}
-            {lead}
-            {more}
-          </div>
-          <div className="min-w-0">
-            {planned}
-            {vote}
-            {weeks}
+            {last}
+            {coming}
+            {all}
+            <HowWePick />
             {source}
           </div>
         </div>
       ) : (
         <>
-          {top}
-          {decisions}
-          {lead}
-          {planned}
-          {more}
-          {vote}
-          {weeks}
+          {picks}
+          {last}
+          {coming}
+          {all}
+          <HowWePick />
           {source}
         </>
       )}
@@ -900,8 +639,6 @@ function weekName(k: WeekKey) {
 /** Go to a week: this week is /, any other its own address. */
 const toWeek = (nav: Nav, k: WeekKey) =>
   (nav.replace ?? nav.push)({ kind: "hem", week: k === thisWeek() ? null : k })
-
-const STRIP = 12
 
 /**
  * Which week this is, and the way to the others: the name opens the calendar
@@ -964,43 +701,6 @@ function WeekPicker({ week, nav }: { week: WeekKey; nav: Nav }) {
       )}
     </div>
   )
-}
-
-/**
- * The weeks around this one, each bar how much was decided (dark: put to a
- * vote), so a quiet week is visible before you step into it.
- */
-function WeekStrip({ week, nav }: { week: WeekKey; nav: Nav }) {
-  const all = [...(useWeeks().data ?? [])].reverse() // oldest first
-  const at = all.findIndex((w) => w.week === week)
-  // The strip follows the week: up to three after it, the rest before.
-  const end = at < 0 ? all.length : Math.min(all.length, at + 4)
-  const strip = all.slice(Math.max(0, end - STRIP), end)
-  if (!strip.length) return null
-  const max = Math.max(1, ...strip.map((w) => w.decided))
-  return (
-    <div
-      className="mt-3 flex h-16 items-end gap-1"
-      role="group"
-      aria-label="Veckorna runt den här"
-    >
-      {strip.map((w) => (
-        <WeekBar
-          key={w.week}
-          w={w}
-          max={max}
-          on={w.week === week}
-          onPick={() => toWeek(nav, w.week)}
-          label
-        />
-      ))}
-    </div>
-  )
-}
-
-/** The nearest week before this one with a vote, once the weeks are here. */
-function useVotesBefore(week: WeekKey) {
-  return useWeeks().data?.find((w) => w.week < week && w.contested > 0)
 }
 
 /** One week as a bar: its height what was decided, dark what was voted on. */
@@ -1194,39 +894,6 @@ function WeekCalendar({
         ))}
       </div>
     </dialog>
-  )
-}
-
-/**
- * The end of a week leads on: to the nearest week before it that had votes,
- * saying how many quiet weeks it skips, so reading back is never a hunt.
- */
-function EarlierWeek({ week, nav }: { week: WeekKey; nav: Nav }) {
-  const weeks = useWeeks()
-  const before = (weeks.data ?? []).filter((w) => w.week < week)
-  const target = before.find((w) => w.contested > 0)
-  if (!target) return null
-  const skipped = before.indexOf(target)
-  return (
-    <Go
-      href={hrefOf({ kind: "hem", week: target.week })}
-      onOpen={() => nav.push({ kind: "hem", week: target.week })}
-      className="group mt-3 flex items-center gap-3 border-t border-hairline py-3 text-left"
-    >
-      <ChevronLeftIcon className="size-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-subhead font-semibold underline decoration-foreground/30 underline-offset-[3px] group-hover:decoration-foreground">
-          {weekName(target.week)} · {dayMonth(target.from)} –{" "}
-          {dayMonth(target.to)}
-        </span>
-        <span className="block text-footnote text-muted-foreground">
-          {target.contested} av {target.decided} beslut gick till omröstning
-          {skipped > 0 &&
-            `. Hoppar över ${skipped} ${skipped === 1 ? "vecka" : "veckor"} utan omröstningar`}
-          .
-        </span>
-      </span>
-    </Go>
   )
 }
 

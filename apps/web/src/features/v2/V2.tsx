@@ -30,12 +30,12 @@ import { Go, LayerBar, LayerBody, Wordmark } from "@/components/system"
 import { NotFound } from "@/app/NotFound"
 
 import { hrefOf } from "./address"
+import { OpenCase } from "./cards"
 import { usePageTitle } from "./title"
 import {
   BACK,
   Hem,
   LAYER,
-  OpenCase,
   ScreenView,
   Share,
   type Nav,

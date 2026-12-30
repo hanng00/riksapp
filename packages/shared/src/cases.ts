@@ -447,6 +447,10 @@ export function toCase({
       {
         party: motionParty(m.dokument.subtitel ?? ""),
         yrkanden: new Map(m.forslag.map((f) => [f.nummer, f.lydelse])),
+        signed: {
+          id: m.dokument.dok_id,
+          signers: byRole(m.intressent, "undertecknare").map(personOf),
+        },
       },
     ])
   )

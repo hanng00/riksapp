@@ -231,6 +231,8 @@ export const CasePoint = z.object({
       of: z.number().default(1),
       /** Granted only in part ("bifaller delvis"): see Issue.partial. */
       partial: z.boolean().default(false),
+      /** The motion quoted, and who signed it: see SignedMotion. */
+      motion: z.object({ id: z.string(), signers: z.array(Person) }).optional(),
     })
     .nullable()
     .default(null),

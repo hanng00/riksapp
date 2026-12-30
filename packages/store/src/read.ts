@@ -313,6 +313,8 @@ export type PlannedReport = {
   title: string
   organ: string
   date: string
+  /** How many motions it answers. */
+  motions: number
 }
 
 /**
@@ -329,7 +331,9 @@ export async function plannedReports(
       `SELECT * FROM (
          SELECT d.id, coalesce(nullif(d.preview, ''), d.title) AS title, k.organ,
            coalesce(d.done, (SELECT max(datum) FROM dok_aktivitet
-             WHERE dok_id = d.id AND kod = 'BES')) AS date
+             WHERE dok_id = d.id AND kod = 'BES')) AS date,
+           (SELECT count(*) FROM dok_referens WHERE dok_id = d.id
+             AND referenstyp = 'behandlar' AND ref_dok_typ = 'mot') AS motions
          FROM docs d JOIN dokument k ON k.dok_id = d.id
          WHERE d.kind = 'bet' AND (d.done IS NULL OR d.done > ?1))
        WHERE date > ?1 ORDER BY date, id`
@@ -337,6 +341,38 @@ export async function plannedReports(
     .bind(today)
     .all<PlannedReport>()
   return results.map((r) => ({ ...r }))
+}
+
+/**
+ * Every report decided up to `today`: its title, the motions it handled and
+ * the proposals that say yes to one. Read whole, for the motions' odds.
+ */
+export async function decidedMotions(
+  db: Database,
+  today: string
+): Promise<{ done: string; title: string; motions: string[]; proposals: string[] }[]> {
+  const [reports, proposals] = (await db.batch([
+    db
+      .prepare(
+        `SELECT k.dok_id AS id, d.done, k.titel AS title, group_concat(r.ref_dok_id) AS motions
+         FROM docs d JOIN dokument k ON k.dok_id = d.id
+         JOIN dok_referens r ON r.dok_id = d.id
+           AND r.referenstyp = 'behandlar' AND r.ref_dok_typ = 'mot'
+         WHERE d.kind = 'bet' AND d.done <= ?1 GROUP BY k.dok_id`
+      )
+      .bind(today),
+    db.prepare(
+      `SELECT dok_id AS id, forslag FROM utskottsforslag
+       WHERE vinnare = 'utskottet' AND forslag LIKE '%bifaller%motion%'`
+    ),
+  ])) as { results: Record<string, string>[] }[]
+  const byReport = Map.groupBy(proposals!.results, (p) => p.id)
+  return reports!.results.map((r) => ({
+    done: r.done!,
+    title: r.title!,
+    motions: r.motions!.split(","),
+    proposals: (byReport.get(r.id) ?? []).map((p) => p.forslag!),
+  }))
 }
 
 /** The next day after `today` the chamber decides reports, and how many. */

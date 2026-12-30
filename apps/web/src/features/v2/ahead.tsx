@@ -6,7 +6,6 @@ import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ActivityIcon,
-  ArrowRightIcon,
   ArrowUpRightIcon,
   CalendarIcon,
   LandmarkIcon,
@@ -17,24 +16,23 @@ import {
   V1Front,
   type Ahead,
   type GovernmentDoc,
-  type Person,
   type Step,
 } from "@workspace/shared"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { Fold, Go, Section, Unfold } from "@/components/system"
-import { excerpt, formatDate, initials, personName } from "@/lib/riksdag"
+import { Fold, Section, Unfold } from "@/components/system"
+import { excerpt, formatDate, personName } from "@/lib/riksdag"
 
-import { hrefOf } from "./address"
+import { DateRow } from "./cards"
 import { get, today } from "./data"
+import { Portrait } from "./Portrait"
 import type { Nav } from "./screens"
 
-/** What Hem opens with besides the votes. */
-export function useFront(enabled: boolean) {
+/** What Hem shows besides the week: what is coming, and a motion's odds. */
+export function useFront() {
   return useQuery({
     queryKey: ["flow", "front"],
     queryFn: () => get("/v1/front", (x) => V1Front.parse(x)),
-    enabled,
   })
 }
 
@@ -51,45 +49,6 @@ const dayShort = (iso: string) =>
 
 const KIND = { skr: "Skrivelse", prop: "Proposition" }
 const THE = { skr: "skrivelsen", prop: "propositionen" }
-
-/** The words that say what is new, in the one colour for status. */
-const Lead = ({ d }: { d: GovernmentDoc }) => (
-  <span className="text-status">Ny {KIND[d.kind].toLowerCase()}:</span>
-)
-
-/* ---------- Pictures ---------- */
-
-/** A portrait from Riksdagen, on a warm ground; initials where there is none. */
-function Portrait({
-  p,
-  size = 192,
-  className,
-}: {
-  p: Person
-  size?: 192 | "max"
-  className?: string
-}) {
-  const [missing, setMissing] = useState(!p.id)
-  return (
-    <span
-      className={cn(
-        "grid shrink-0 place-items-center overflow-hidden bg-tint text-footnote font-semibold",
-        className
-      )}
-    >
-      {missing ? (
-        <span aria-hidden>{initials(p.name)}</span>
-      ) : (
-        <img
-          src={`/api/photo/${p.id}/${size}`}
-          alt={personName(p.name)}
-          onError={() => setMissing(true)}
-          className="size-full object-cover object-[50%_12%] mix-blend-multiply"
-        />
-      )}
-    </span>
-  )
-}
 
 /**
  * The document's first page, set from its own text: what it is called, who
@@ -151,211 +110,76 @@ function Paper({
 
 /* ---------- Hem ---------- */
 
-/** The government's newest document, told as the first thing on Hem. */
-export function GovernmentLead({
-  d,
-  content,
-  large,
-  nav,
-}: {
-  d: GovernmentDoc
-  content: string[]
-  /** Hem has the whole width: a headline to match. */
-  large: boolean
-  nav: Nav
-}) {
-  const minister = d.signers.at(-1)
-  return (
-    <section className="mt-2 bg-card">
-      <Go
-        href={hrefOf({ kind: "arende", id: d.id })}
-        onOpen={() => nav.push({ kind: "arende", id: d.id })}
-        className="block text-left"
-      >
-        <span className="block px-5 pt-5 pb-[18px]">
-          <h2
-            className={cn(
-              "font-heading font-bold text-balance",
-              large ? "text-large" : "text-title1"
-            )}
-          >
-            <Lead d={d} /> {d.title}
-          </h2>
-          {content[0] && (
-            <span className="mt-2.5 block text-reading">
-              {excerpt(content[0], 220)}
-            </span>
-          )}
-          <span className="mt-3.5 flex items-center gap-2.5">
-            <span className="flex -space-x-2">
-              {d.signers.map((s) => (
-                <Portrait
-                  key={s.name}
-                  p={s}
-                  className="size-9 rounded-full outline-2 outline-card"
-                />
-              ))}
-            </span>
-            <span className="text-footnote text-muted-foreground">
-              {d.department}, {dayMonth(d.date)}
-              <br />
-              {d.ref}
-            </span>
-          </span>
-        </span>
-        <span
-          className={cn(
-            "flex items-end justify-between overflow-hidden bg-tint",
-            large ? "aspect-[2/1]" : "aspect-[16/10]"
-          )}
-        >
-          <Paper
-            d={d}
-            content={content}
-            className="mt-[6%] ml-[7%] w-[43%] self-start"
-          />
-          {minister && (
-            <Portrait
-              p={minister}
-              size="max"
-              className="h-[92%] w-[44%] text-title1"
-            />
-          )}
-        </span>
-      </Go>
-      {minister && (
-        <p className="px-5 pt-2 pb-3 text-footnote text-muted-foreground">
-          {personName(minister.name)} ({minister.party}). Foto: Sveriges riksdag
-        </p>
-      )}
-    </section>
-  )
-}
+/** Days listed before "Visa alla". */
+const DAYS = 3
 
-/** The government's documents before that one. */
-export function GovernmentMore({
-  docs,
-  shown,
-  nav,
-}: {
-  docs: GovernmentDoc[]
-  /** Ministers already pictured above: a second portrait says nothing new. */
-  shown: string[]
-  nav: Nav
-}) {
-  const seen = new Set(shown)
-  const rows = docs.map((d) => {
-    const minister = d.signers.at(-1)
-    const face = minister && !seen.has(minister.id) ? minister : null
-    if (minister) seen.add(minister.id)
-    return { d, face }
-  })
-  return (
-    <Section title="Mer från regeringen">
-      {rows.map(({ d, face }) => (
-        <Go
-          key={d.id}
-          href={hrefOf({ kind: "arende", id: d.id })}
-          onOpen={() => nav.push({ kind: "arende", id: d.id })}
-          className="flex justify-between gap-3.5 border-t border-hairline py-3.5 text-left last:pb-0"
-        >
-          <span className="min-w-0">
-            <span className="block font-heading text-headline font-bold">
-              <Lead d={d} /> {d.title}
-            </span>
-            <span className="mt-1 block text-footnote text-muted-foreground">
-              {dayShort(d.date)}, {d.department}
-            </span>
-          </span>
-          {face ? (
-            <Portrait p={face} className="size-[76px]" />
-          ) : (
-            <span className="flex size-[76px] shrink-0 justify-center overflow-hidden bg-tint pt-2">
-              <Paper d={d} className="h-fit w-12" />
-            </span>
-          )}
-        </Go>
-      ))}
-    </Section>
-  )
-}
-
-/** Decisions listed for a day before "Visa alla". */
-const FIRST = 3
-
-/** The days the chamber is to decide, and what: one day at a time. */
-export function Planned({ days, nav }: { days: V1Front["planned"]; nav: Nav }) {
-  const [picked, setPicked] = useState(days[0]!.date)
+/** The decisions to come, by day, and what the government has just sent. */
+export function Coming({ front, nav }: { front: V1Front; nav: Nav }) {
   const [all, setAll] = useState(false)
-  const day = days.find((d) => d.date === picked) ?? days[0]!
-  const left = Math.round(
-    (Date.parse(day.date) - Date.parse(today())) / 86_400_000
-  )
-  const total = days.reduce((n, d) => n + d.items.length, 0)
+  const { planned } = front
+  const total = planned.reduce((n, d) => n + d.items.length, 0)
+  const newest = front.government.find((d) => d.kind === "prop")
+  const note = (i: V1Front["planned"][number]["items"][number]) =>
+    i.motions > 0
+      ? `${i.motions} ${i.motions === 1 ? "motion" : "motioner"}`
+      : i.committee
+  if (!total && !newest) return null
   return (
     <Section
       title="Kommande beslut"
-      note={`${total} ${total === 1 ? "ärende" : "ärenden"}`}
+      note={
+        total ? `${total} ${total === 1 ? "ärende" : "ärenden"}` : undefined
+      }
     >
-      <div
-        role="group"
-        aria-label="Välj dag"
-        className="mt-2 flex gap-1.5 overflow-x-auto"
-      >
-        {days.map((d) => (
-          <button
-            key={d.date}
-            type="button"
-            aria-pressed={d === day}
-            aria-label={dayMonth(d.date)}
-            onClick={() => {
-              setPicked(d.date)
-              setAll(false)
-            }}
-            className="min-h-16 min-w-14 flex-1 rounded-md bg-background transition-colors hover:bg-border aria-pressed:bg-foreground aria-pressed:text-card"
-          >
-            <span className="block text-title2 leading-tight font-bold tabular-nums">
-              {Number(d.date.slice(8))}
-            </span>
-            <span className="block text-footnote">
-              {format(d.date, { month: "short" })}
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="mt-3.5 mb-1.5 text-subhead" aria-live="polite">
-        <strong className="inline-block first-letter:uppercase">
-          {format(day.date, { weekday: "long", day: "numeric", month: "long" })}
-        </strong>{" "}
-        <span className="text-muted-foreground">
-          {left === 1 ? "i morgon" : `om ${left} dagar`}
-        </span>
-      </p>
-      {(all ? day.items : day.items.slice(0, FIRST)).map((i) => (
-        <Go
-          key={i.id}
-          href={hrefOf({ kind: "arende", id: i.id })}
-          onOpen={() => nav.push({ kind: "arende", id: i.id })}
-          className="group flex items-center justify-between gap-3 border-t border-hairline py-2.5 text-left"
-        >
-          <span className="min-w-0">
-            <span className="block text-callout font-semibold">{i.title}</span>
-            <span className="mt-0.5 block text-footnote text-muted-foreground">
-              {i.committee}
-            </span>
-          </span>
-          <ArrowRightIcon className="size-4 shrink-0 transition duration-fast group-hover:translate-x-0.5" />
-        </Go>
-      ))}
-      {day.items.length > FIRST && (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-          className="mt-2 min-h-11 w-full rounded-full bg-background text-subhead font-semibold transition-colors hover:bg-border"
-        >
-          {all ? "Visa färre" : `Visa alla ${day.items.length}`}
-        </button>
+      {all
+        ? planned.flatMap((d) =>
+            d.items.map((i) => (
+              <DateRow
+                key={i.id}
+                date={d.date}
+                title={i.title}
+                note={note(i)}
+                to={{ kind: "arende", id: i.id }}
+                nav={nav}
+              />
+            ))
+          )
+        : planned.slice(0, DAYS).map((d) => {
+            // The one most members had a say on speaks for its day.
+            const top = d.items.reduce((a, b) =>
+              b.motions > a.motions ? b : a
+            )
+            const more = d.items.length - 1
+            return (
+              <DateRow
+                key={d.date}
+                date={d.date}
+                title={top.title}
+                note={
+                  more
+                    ? `${note(top)}, och ${more} ${more === 1 ? "ärende" : "ärenden"} till`
+                    : note(top)
+                }
+                to={{ kind: "arende", id: top.id }}
+                nav={nav}
+              />
+            )
+          })}
+      {newest && (
+        <DateRow
+          date={null}
+          title={newest.title}
+          note={`Proposition ${dayMonth(newest.date)}`}
+          to={{ kind: "arende", id: newest.id }}
+          nav={nav}
+        />
+      )}
+      {total > Math.min(DAYS, planned.length) && (
+        <Fold
+          label={all ? "Visa färre" : `Visa alla ${total} ärenden`}
+          open={all}
+          onToggle={() => setAll(!all)}
+        />
       )}
     </Section>
   )

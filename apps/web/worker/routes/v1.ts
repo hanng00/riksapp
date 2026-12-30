@@ -7,7 +7,8 @@ import { Hono } from "hono"
 import {
   committeeName,
   governmentDoc,
-  mainContent,
+  lastGranted,
+  motionOdds,
   pairHistory,
   parseWeek,
   weekOf,
@@ -25,6 +26,7 @@ import {
 import {
   changedReports,
   decidedDays,
+  decidedMotions,
   datedPartyLines,
   latestGovernmentDocs,
   latestVoteDay,
@@ -38,7 +40,6 @@ import {
 } from "@workspace/store"
 import { stockholmDay } from "../clock.ts"
 import type { AppEnv } from "../env.ts"
-import { riksdagen } from "../riksdagen.ts"
 import { cachedJson, TTL } from "../upstream.ts"
 import { cases } from "./cases.ts"
 
@@ -155,38 +156,30 @@ v1.get("/home", async (c) => {
   return c.json(body)
 })
 
-/** What Hem leads with and one row for each of the rest. */
-const GOVERNMENT_DOCS = 4
+/** How many of the government's newest documents Hem lists. */
+const GOVERNMENT_DOCS = 3
 
-/** What is new from the government, and every decision with a day set. */
+/** What is coming (new from the government, days set), and a motion's odds. */
 v1.get("/front", (c) => {
   const db = c.env.DB
   const today = stockholmDay()
   return cachedJson(
-    `https://front-1.riksapp/${today}`,
+    `https://front-3.riksapp/${today}`,
     TTL.minutes,
     c.executionCtx,
     async (): Promise<V1Front> => {
-      const [ids, reports] = await Promise.all([
+      const [ids, reports, handled] = await Promise.all([
         latestGovernmentDocs(db, GOVERNMENT_DOCS),
         plannedReports(db, today),
+        decidedMotions(db, today),
       ])
-      const [docs, html] = await Promise.all([
-        readDocuments(db, ids),
-        // How the newest describes itself; Hem works without it.
-        ids[0]
-          ? riksdagen(c.executionCtx)
-              .html(ids[0])
-              .catch(() => null)
-          : null,
-      ])
+      const docs = await readDocuments(db, ids)
       const days = [...new Set(reports.map((r) => r.date))]
       return {
         government: ids.flatMap((id) => {
           const doc = docs.get(id)
           return doc ? [governmentDoc(doc)] : []
         }),
-        content: html ? mainContent(html) : [],
         planned: days.map((date) => ({
           date,
           items: reports
@@ -195,8 +188,11 @@ v1.get("/front", (c) => {
               id: r.id,
               title: r.title,
               committee: committeeName(r.organ),
+              motions: r.motions,
             })),
         })),
+        lastGranted: lastGranted(handled),
+        odds: motionOdds(handled),
       }
     }
   )

@@ -4,6 +4,7 @@ import { voteFacts, type DocumentRows, type RostRow } from "@workspace/domain"
 import { migrate } from "./migrate.ts"
 import {
   changedReports,
+  decidedMotions,
   constituencies,
   constituencyMembers,
   pointLines,
@@ -465,6 +466,7 @@ test("v1 reads: changed reports, the next decision day, votes and titles", async
   await insert("HE01SoU1", "2026-12-10", "2026-12-15") // published in the week
   await insert("HE01KU1", "2026-12-10", "2026-12-15")
   await insert("HE01JuU3", "2026-11-01", "2026-11-20") // before it
+  await dokument("HE01FiU1", "FiU1", "FiU")
   await dokument("HE01SoU1", "SoU1", "SoU")
   await dokument("HE01KU1", "KU1", "KU")
   await dokument("HE01JuU7", "JuU7", "JuU")
@@ -484,10 +486,50 @@ test("v1 reads: changed reports, the next decision day, votes and titles", async
   await db.raw.exec(
     `INSERT INTO dok_aktivitet VALUES ('HE01JuU7', 1, 'BES', 'Beslut', '2027-01-20'), ('HE01FiU1', 1, 'BES', 'Beslut', '2027-01-20')`
   )
-  assert.deepEqual(await plannedReports(db, "2026-12-14"), [
-    { id: "HE01KU1", title: "P HE01KU1", organ: "KU", date: "2026-12-15" },
-    { id: "HE01SoU1", title: "P HE01SoU1", organ: "SoU", date: "2026-12-15" },
-    { id: "HE01JuU7", title: "P HE01JuU7", organ: "JuU", date: "2027-01-20" },
+  await db.raw.exec(
+    `INSERT INTO dok_referens VALUES
+       ('HE01JuU7', 1, 'behandlar', 'HE0214', 'mot', '2026/27', '14', '', ''),
+       ('HE01FiU1', 1, 'behandlar', 'HE0215', 'mot', '2026/27', '15', '', ''),
+       ('HE01FiU1', 2, 'behandlar', 'HE0216', 'mot', '2026/27', '16', '', '')`
+  )
+  assert.deepEqual(
+    (await plannedReports(db, "2026-12-14")).map((r) => ({ ...r })),
+    [
+      {
+        id: "HE01KU1",
+        title: "P HE01KU1",
+        organ: "KU",
+        date: "2026-12-15",
+        motions: 0,
+      },
+      {
+        id: "HE01SoU1",
+        title: "P HE01SoU1",
+        organ: "SoU",
+        date: "2026-12-15",
+        motions: 0,
+      },
+      {
+        id: "HE01JuU7",
+        title: "P HE01JuU7",
+        organ: "JuU",
+        date: "2027-01-20",
+        motions: 1,
+      },
+    ]
+  )
+  // The motions of what is decided, not of what is only planned.
+  await db.raw.exec(
+    `INSERT INTO utskottsforslag VALUES
+       ('HE01FiU1', '1', '', 'Riksdagen bifaller motion 2026/27:15 av A B (S).', 'röstning', '', '', NULL, 'utskottet'),
+       ('HE01FiU1', '2', '', 'Riksdagen avslår motion 2026/27:16 av A B (S).', 'röstning', '', '', NULL, 'utskottet')`
+  )
+  const [handled, ...others] = await decidedMotions(db, "2026-12-14")
+  assert.deepEqual(others, [])
+  assert.equal(handled!.done, "2026-12-09")
+  assert.deepEqual(handled!.motions.sort(), ["HE0215", "HE0216"])
+  assert.deepEqual(handled!.proposals, [
+    "Riksdagen bifaller motion 2026/27:15 av A B (S).",
   ])
   // Newest first, and only what a committee is given.
   for (const [id, nr, date] of [

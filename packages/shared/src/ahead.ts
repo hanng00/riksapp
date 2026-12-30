@@ -56,17 +56,25 @@ export const isAhead = (m: Matter): m is Ahead => "kind" in m
 export const V1Front = z.object({
   /** The government's latest documents, newest first. */
   government: z.array(GovernmentDoc),
-  /** How the newest one describes itself. */
-  content: z.array(z.string()),
   /** Every day with a planned decision, soonest first. */
   planned: z.array(
     z.object({
       date: z.string(),
       items: z.array(
-        z.object({ id: z.string(), title: z.string(), committee: z.string() })
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          committee: z.string(),
+          /** How many motions it answers. */
+          motions: z.number(),
+        })
       ),
     })
   ),
+  /** The last day a motion got a yes: see lastGranted. */
+  lastGranted: z.string().nullable(),
+  /** What a motion's chances are: see motionOdds. */
+  odds: z.object({ handled: z.number(), granted: z.number() }),
 })
 export type V1Front = z.infer<typeof V1Front>
 

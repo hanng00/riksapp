@@ -276,10 +276,12 @@ describe("what is ahead", () => {
             id: "HE01JuU7",
             title: expect.any(String),
             committee: "Justitieutskottet",
+            motions: expect.any(Number),
           },
         ],
       },
     ])
+    expect(front.odds.granted).toBeLessThanOrEqual(front.odds.handled)
   })
 
   it("tells of a document before any committee has reported on it", async () => {
